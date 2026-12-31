@@ -200,3 +200,57 @@ textarea:focus-visible {
 .handle-s { left: calc(50% - 6px); bottom: -7px; cursor: ns-resize; }
 .handle-w { left: -7px; top: calc(50% - 6px); cursor: ew-resize; }
 .handle-e { right: -7px; top: calc(50% - 6px); cursor: ew-resize; }
+
+.overlay .note-selection.line {
+  border-color: transparent;
+}
+
+.overlay .one-line .handle,
+.overlay .line-end,
+.overlay .link {
+  display: none;
+}
+
+.overlay .one-line:not(.locked) .line-end {
+  display: block;
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.overlay .linkable:not(.locked, .compact) .link {
+  display: block;
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.45;
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.overlay .linkable .link:hover {
+  opacity: 1;
+}
+
+/* A wider target than the dot, for fingers and quick hands. */
+.overlay .link::after,
+.overlay .line-end::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.link-top { left: calc(50% - 6px); top: -28px; }
+.link-right { right: -28px; top: calc(50% - 6px); }
+.link-bottom { left: calc(50% - 6px); bottom: -28px; }
+.link-left { left: -28px; top: calc(50% - 6px); }

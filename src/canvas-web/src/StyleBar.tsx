@@ -1,8 +1,10 @@
-import { NO_PAINT, SHAPES, type BoardItem, type ItemPatch, type ShapeName } from "board-model";
+import { LINE_HEADS, NO_PAINT, ROUTES, SHAPES, type BoardItem, type ItemPatch, type LineHead, type ShapeName } from "board-model";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardState } from "./board-state.ts";
+import { headParts } from "./connector-line.ts";
 import { Icon, type IconName } from "./Icon.tsx";
+import { isBox } from "./item-shape.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
 import { SHAPE_LABELS, ShapeIcon } from "./ToolRail.tsx";
 
@@ -35,7 +37,24 @@ function Swatches({ label, colours, value, none, onPick }: SwatchesProps) {
   );
 }
 
-type Panel = "colour" | "line" | "letters" | "shape" | "arrange";
+const HEAD_LABELS: Record<LineHead, string> = { none: "None", arrow: "Arrow", triangle: "Triangle", circle: "Circle", diamond: "Diamond", bar: "One", many: "Many" };
+const ROUTE_LABELS = { elbow: "Right angles", straight: "Straight", curved: "Curved" } as const;
+
+/** A short line with one head, drawn as the board draws it. */
+function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
+  const parts = headParts(head, { x: 22, y: 10 }, { x: 2, y: 10 }, 10);
+  return (
+    <svg width="24" height="20" viewBox="0 0 24 20" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={flip ? { transform: "scaleX(-1)" } : undefined} aria-hidden="true">
+      <path d="M2 10h20" />
+      {parts.map(({ points, closed }, i) => {
+        const path = points.map(({ x, y }) => `${x},${y}`).join(" ");
+        return closed ? <polygon key={i} points={path} fill="currentColor" /> : <polyline key={i} points={path} fill="none" />;
+      })}
+    </svg>
+  );
+}
+
+type Panel = "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -60,6 +79,26 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
             Dashed
           </button>
         </div>
+      </>
+    );
+  }
+  if (panel === "ends") {
+    return (
+      <>
+        <div className="panel-row" role="group" aria-label="Route">
+          {ROUTES.map((route) => (
+            <Action key={route} icon={route} label={ROUTE_LABELS[route]} testId={`route-${route}`} pressed={sharedValue(items, "route") === route} onClick={() => set({ route })} />
+          ))}
+        </div>
+        {(["startHead", "endHead"] as const).map((field) => (
+          <div key={field} className="panel-row" role="group" aria-label={field === "startHead" ? "Start" : "End"}>
+            {LINE_HEADS.map((head) => (
+              <button key={head} type="button" className="icon-button" data-testid={`${field}-${head}`} aria-label={HEAD_LABELS[head]} title={HEAD_LABELS[head]} aria-pressed={sharedValue(items, field) === head} onClick={() => set({ [field]: head })}>
+                <HeadIcon head={head} flip={field === "startHead"} />
+              </button>
+            ))}
+          </div>
+        ))}
       </>
     );
   }
@@ -108,6 +147,7 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
       <div className="panel-row" role="group" aria-label="Order and group">
         <Action icon="front" label="Bring to front" onClick={() => editor.order("front")} />
         <Action icon="back" label="Send to back" onClick={() => editor.order("back")} />
+        {items.filter(isBox).length > 1 && <Action icon="connect" label="Connect in order" testId="connect" onClick={() => editor.connect()} />}
         {items.length > 1 && <Action icon="group" label="Group (Ctrl+G)" testId="group" onClick={() => editor.group()} />}
         {items.some((item) => item.group) && <Action icon="ungroup" label="Ungroup (Ctrl+Shift+G)" onClick={() => editor.ungroup()} />}
       </div>
@@ -115,7 +155,8 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
   );
 }
 
-const BAR_GAP = 14;
+/** Clears the connector dots above and below the outline. */
+const BAR_GAP = 34;
 const BAR_HEIGHT = 48;
 const TOP_BAR = 64;
 
@@ -132,11 +173,19 @@ function barPlace(box: NonNullable<BoardState["selectionBox"]>): { left: number;
 /** The controls for the selected items. It shows only what every one of them has. */
 export function StyleBar({ editor }: { editor: BoardEditor }) {
   const { selected, selectionBox } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
-  const [open, setOpen] = useState<Panel | null>(null);
   if (!selectionBox || selected.length === 0) return null;
+  // A new selection gets a new bar, so an open panel never covers the next thing that a person picks.
+  return <Bar key={selected.map((item) => item.id).join()} editor={editor} selected={selected} selectionBox={selectionBox} />;
+}
+
+type BarProps = { editor: BoardEditor; selected: readonly BoardItem[]; selectionBox: NonNullable<BoardState["selectionBox"]> };
+
+function Bar({ editor, selected, selectionBox }: BarProps) {
+  const [open, setOpen] = useState<Panel | null>(null);
   const locked = selected.every((item) => item.locked);
   const panels: [Panel, string, ReactNode, boolean][] = [
     ["shape", "Shape", <Icon key="i" name="shapes" size={18} />, allHave(selected, "shape")],
+    ["ends", "Route and ends", <Icon key="i" name="connector" size={18} />, allHave(selected, "route")],
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
     ["line", "Line", <Dot key="i" ring colour={sharedValue(selected, "stroke")} />, allHave(selected, "stroke")],
     ["letters", "Text size and colour", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],
@@ -148,7 +197,7 @@ export function StyleBar({ editor }: { editor: BoardEditor }) {
   // In the lower half of the window, a panel opens upwards.
   const up = place.top > window.innerHeight / 2;
   return (
-    <div className={up ? "style-bar bar up" : "style-bar bar"} role="toolbar" aria-label="Selected items" data-testid="style-bar" style={place}>
+    <div className={up ? "style-bar bar up" : "style-bar bar"} role="toolbar" aria-label="Selected items" data-testid="style-bar" style={place} onClick={editor.focusAfterPointer}>
       {shown.map(([name, label, icon]) => (
         <button key={name} type="button" className="icon-button" data-testid={`style-${name}`} aria-label={label} title={label} aria-expanded={panel === name} onClick={() => setOpen(panel === name ? null : name)}>
           {icon}
@@ -157,7 +206,7 @@ export function StyleBar({ editor }: { editor: BoardEditor }) {
       {!locked && allHave(selected, "bold") && (
         <>
           <Action icon="bold" label="Bold" pressed={sharedValue(selected, "bold") === true} onClick={() => editor.style({ bold: sharedValue(selected, "bold") !== true })} />
-          {(["left", "center", "right"] as const).map((align) => (
+          {selected.every(isBox) && (["left", "center", "right"] as const).map((align) => (
             <Action key={align} icon={align} label={`Text ${align === "center" ? "centre" : align}`} pressed={sharedValue(selected, "align") === align} onClick={() => editor.style({ align })} />
           ))}
         </>

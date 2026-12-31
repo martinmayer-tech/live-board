@@ -13,6 +13,12 @@ export const SHAPES = [
 ] as const;
 export type ShapeName = (typeof SHAPES)[number];
 export const ALIGNS = ["left", "center", "right"] as const;
+/** Where a connector meets an object. With `auto`, it picks the side that looks at the other end. */
+export const LINK_SIDES = ["auto", "top", "right", "bottom", "left"] as const;
+export const ROUTES = ["elbow", "straight", "curved"] as const;
+export const LINE_HEADS = ["none", "arrow", "triangle", "circle", "diamond", "bar", "many"] as const;
+export type RouteName = (typeof ROUTES)[number];
+export type LineHead = (typeof LINE_HEADS)[number];
 /** The paint that draws nothing. */
 export const NO_PAINT = "none";
 
@@ -49,9 +55,10 @@ const liveText: Rule<string> = { ok: (value) => typeof value === "string" && val
 /** The fields that a note shares with every element. A note stores them only once they differ from the fallback. */
 export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag };
 
+const PLACE = number(-POSITION_LIMIT, POSITION_LIMIT);
 const BOX = {
-  x: number(-POSITION_LIMIT, POSITION_LIMIT),
-  y: number(-POSITION_LIMIT, POSITION_LIMIT),
+  x: PLACE,
+  y: PLACE,
   w: number(1, MAX_ELEMENT_SIZE),
   h: number(1, MAX_ELEMENT_SIZE),
   ...ARRANGE,
@@ -76,6 +83,26 @@ export const KINDS = {
     dashed: flag,
   },
   text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24) },
+  // Each end holds the id of its object, and the place it rests at without one (ADR-0114).
+  connector: {
+    ...ARRANGE,
+    ...LABEL,
+    fontSize: number(6, 400, 14),
+    from: reference,
+    to: reference,
+    fromSide: oneOf(LINK_SIDES, "auto"),
+    toSide: oneOf(LINK_SIDES, "auto"),
+    fromX: PLACE,
+    fromY: PLACE,
+    toX: PLACE,
+    toY: PLACE,
+    route: oneOf(ROUTES, "elbow"),
+    startHead: oneOf(LINE_HEADS, "none"),
+    endHead: oneOf(LINE_HEADS, "arrow"),
+    stroke: colour("#1f2328"),
+    strokeWidth: number(1, 40, 2),
+    dashed: flag,
+  },
 } as const;
 
 export type ElementKind = keyof typeof KINDS;
@@ -83,8 +110,8 @@ type ValueOf<R> = R extends Rule<infer T> ? T : never;
 type FieldsOf<K extends ElementKind> = { -readonly [F in keyof (typeof KINDS)[K]]: ValueOf<(typeof KINDS)[K][F]> };
 export type ElementOf<K extends ElementKind> = { id: string; kind: K } & FieldsOf<K>;
 export type BoardElement = { [K in ElementKind]: ElementOf<K> }[ElementKind];
-type RequiredField = "x" | "y" | "w" | "h";
-type NewOf<K extends ElementKind> = { kind: K; id?: string } & Pick<ElementOf<K>, RequiredField> & Partial<FieldsOf<K>>;
+type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY";
+type NewOf<K extends ElementKind> = { kind: K; id?: string } & Pick<ElementOf<K>, RequiredField & keyof FieldsOf<K>> & Partial<FieldsOf<K>>;
 export type NewElement = { [K in ElementKind]: NewOf<K> }[ElementKind];
 
 /** The rules of a kind as plain entries, for code that handles every kind alike. */

@@ -6,7 +6,7 @@ import { Icon } from "./Icon.tsx";
 export function ViewBar({ editor }: { editor: BoardEditor }) {
   const { zoom, canUndo, canRedo } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   return (
-    <div className="view-bar bar" role="toolbar" aria-label="Undo and zoom">
+    <div className="view-bar bar" role="toolbar" aria-label="Undo and zoom" onClick={editor.focusAfterPointer}>
       <button type="button" className="icon-button" data-testid="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => editor.undo()}>
         <Icon name="undo" />
       </button>

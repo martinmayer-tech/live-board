@@ -5,7 +5,7 @@ import { BoardEditor, type Surface } from "./board-editor.ts";
 import { diffItems, gridLayout, sameLook, textResolution, wheelSteps } from "./board-input.ts";
 import { screenToWorld, worldToScreen, zoomAt } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
-import type { Box, GuideLine, Handle } from "./geometry.ts";
+import type { Box, GuideLine } from "./geometry.ts";
 import { drawItem, labelStyle } from "./item-draw.ts";
 import { watchPixelRatio } from "./pixel-ratio.ts";
 import { SelectionOutline } from "./selection-outline.ts";
@@ -51,7 +51,11 @@ export class BoardView {
     private readonly onNotesChange: (notes: Note[], items: readonly BoardItem[]) => void,
   ) {
     this.editor = new BoardEditor(doc, this.surface());
-    this.outline = new SelectionOutline((e, handle) => this.onHandleDown(e, handle));
+    this.outline = new SelectionOutline({
+      resize: (e, handle) => this.onGrip(e, () => this.editor.resize(e, handle, this.worldPoint(e))),
+      link: (e, side) => this.onGrip(e, () => this.editor.linkFrom(e, side)),
+      moveEnd: (e, end) => this.onGrip(e, () => this.editor.moveEnd(e, end)),
+    });
     this.editor.state.subscribe(() => this.outline.show(this.editor.state.get()));
   }
 
@@ -181,11 +185,11 @@ export class BoardView {
     return screenToWorld(this.camera, this.screenPoint(e));
   }
 
-  private onHandleDown(e: PointerEvent, handle: Handle): void {
+  private onGrip(e: PointerEvent, start: () => void): void {
     if (e.button !== 0) return;
     e.preventDefault();
     this.app.canvas.focus({ preventScroll: true });
-    this.editor.resize(e, handle, this.worldPoint(e));
+    start();
   }
 
   private onWheel(e: WheelEvent): void {

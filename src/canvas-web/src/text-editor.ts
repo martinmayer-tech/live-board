@@ -1,6 +1,7 @@
 import type { BoardItem, TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
+import { labelBox } from "./connector-line.ts";
 import { LABEL_PADDING, LINE_HEIGHT } from "./item-draw.ts";
 
 const MAX_TEXT = 2000;
@@ -25,7 +26,7 @@ export function openTextEditor(item: BoardItem, edit: TextEdit, overlay: HTMLEle
   let current = item;
 
   const place = () => {
-    const box = editorBox(camera, current);
+    const box = editorBox(camera, current.kind === "connector" ? labelBox(current) : current);
     const { style } = element;
     style.left = `${box.left}px`;
     style.top = `${box.top}px`;

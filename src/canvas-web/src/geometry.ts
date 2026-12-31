@@ -164,3 +164,18 @@ export function segmentDistance(at: Point, a: Point, b: Point): number {
   const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length));
   return Math.hypot(at.x - a.x - t * dx, at.y - a.y - t * dy);
 }
+
+/** True when a line segment touches a box. It clips the segment against each pair of sides. */
+export function segmentMeets(a: Point, b: Point, box: Box): boolean {
+  let [from, to] = [0, 1];
+  for (const [start, step, low, high] of [[a.x, b.x - a.x, box.x, box.x + box.w], [a.y, b.y - a.y, box.y, box.y + box.h]] as const) {
+    if (step === 0) {
+      if (start < low || start > high) return false;
+      continue;
+    }
+    const [t1, t2] = [(low - start) / step, (high - start) / step];
+    from = Math.max(from, Math.min(t1, t2));
+    to = Math.min(to, Math.max(t1, t2));
+  }
+  return from <= to;
+}

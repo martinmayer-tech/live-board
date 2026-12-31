@@ -1,15 +1,15 @@
 import {
-  BoardModelError, addItem, beginTextEdit, deleteItems, groupItems, hasText, itemsFromJson, itemsToJson, pasteItems, reorderItems, ungroupItems,
-  updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type DepthMove, type ItemPatch, type NewItem,
+  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, ungroupItems,
+  updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type Tool } from "./board-state.ts";
 import { keyCommand, type KeyCommand } from "./board-keys.ts";
 import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
 import {
-  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, snapBox, spreadBoxes, tidyBoxes, unionOf, type Box, type Edge, type GuideLine, type Handle, type Moves,
+  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, type Box, type Edge, type GuideLine, type Handle, type Moves,
 } from "./geometry.ts";
-import { itemAt, itemsIn } from "./item-shape.ts";
+import { isBox, itemAt, itemsIn } from "./item-shape.ts";
 import { itemsFromText } from "./paste-text.ts";
 import { openTextEditor, type TextEditor } from "./text-editor.ts";
 
@@ -39,6 +39,11 @@ const DRAG_START = 3;
 const PRESS_REACH = 4;
 const SNAP_REACH = 6;
 const PASTE_STEP = 24;
+/** Screen pixels around the middle of a side that pin a connector to that side. */
+const SIDE_REACH = 14;
+const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
+/** The gap that a grown copy leaves, which fits a short label. */
+const GROW_GAP = 80;
 const NOTE_SIDES: [number, number] = [40, 2000];
 const ELEMENT_SIDES: [number, number] = [8, 20_000];
 const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 } } as const;
@@ -66,6 +71,10 @@ function copiedItems(html: string): BoardItem[] | undefined {
     return undefined;
   }
 }
+
+/** The patch that joins one end of a connector to an object. */
+const endAt = (end: "from" | "to", id: string, side: Side | "auto"): ItemPatch => ({ [end]: id, [`${end}Side`]: side });
+const point = (end: "from" | "to", { x, y }: Point): ItemPatch => ({ [`${end}X`]: x, [`${end}Y`]: y });
 
 /** Turns presses, keys, and buttons into board-model writes. It owns the tool, the selection, and undo (ADR-0113). */
 export class BoardEditor {
@@ -98,6 +107,14 @@ export class BoardEditor {
   focus(): void {
     this.surface.canvas.focus({ preventScroll: true });
   }
+
+  /**
+   * Gives the keyboard back after a click with a pointer, so the next key reaches the board.
+   * A click from the keyboard has no detail, and there the button keeps the focus.
+   */
+  readonly focusAfterPointer = (e: { detail: number }): void => {
+    if (e.detail > 0 && !this.text) this.focus();
+  };
 
   get isWriting(): boolean {
     return this.text !== null;
@@ -145,7 +162,7 @@ export class BoardEditor {
     this.closeText(true);
     if (tool.name !== "select") this.select([]);
     this.state.set({ tool });
-    this.surface.canvas.style.cursor = { select: "default", hand: "grab", note: "crosshair", shape: "crosshair", text: "text" }[tool.name];
+    this.surface.canvas.style.cursor = { select: "default", hand: "grab", note: "crosshair", shape: "crosshair", connector: "crosshair", text: "text" }[tool.name];
   }
 
   /** Runs one write as one undo step. */
@@ -200,8 +217,9 @@ export class BoardEditor {
     this.step(() => ungroupItems(this.doc, this.movable().map((item) => item.id)));
   }
 
-  private arrange(plan: (items: BoardItem[]) => Moves): void {
-    this.step(() => updateItems(this.doc, plan(this.movable())));
+  /** Places items anew. Connectors follow by themselves. */
+  private arrange(plan: (items: BoxItem[]) => Moves): void {
+    this.step(() => updateItems(this.doc, plan(this.movable().filter(isBox))));
   }
 
   align(edge: Edge): void {
@@ -217,7 +235,7 @@ export class BoardEditor {
   }
 
   nudge(dx: number, dy: number): void {
-    this.arrange((items) => new Map(items.map(({ id, x, y }) => [id, { x: x + dx, y: y + dy }])));
+    this.step(() => updateItems(this.doc, new Map(this.movable().map((item) => [item.id, movePatch(item, dx, dy)]))));
   }
 
   duplicate(): void {
@@ -240,6 +258,109 @@ export class BoardEditor {
   /** Adds one item, and selects it. */
   add(item: NewItem): void {
     this.step(() => this.select([addItem(this.doc, item)]));
+  }
+
+  // Connectors
+
+  /** Joins the selected objects one after another, in reading order. */
+  connect(): void {
+    const boxes = this.selectedItems().filter(isBox).sort((a, b) => a.y - b.y || a.x - b.x);
+    this.step(() =>
+      this.doc.transact(() => {
+        boxes.slice(1).forEach((box, i) => this.addConnector({ ...endAt("from", (boxes[i] as BoxItem).id, "auto"), ...endAt("to", box.id, "auto") }));
+      }),
+    );
+  }
+
+  private addConnector(ends: ItemPatch): string {
+    return addItem(this.doc, { ...this.looks.get("connector"), fromX: 0, fromY: 0, toX: 0, toY: 0, ...ends, kind: "connector" });
+  }
+
+  /** Adds an empty copy of the selected object on one side, with a connector to it, and starts writing in it. */
+  grow(side: Side): void {
+    const [item, more] = this.selectedItems();
+    if (!item || more || !isBox(item)) return;
+    const across = side === "left" || side === "right";
+    const forward = side === "right" || side === "bottom" ? 1 : -1;
+    const place = across ? { x: item.x + forward * (item.w + GROW_GAP), y: item.y } : { x: item.x, y: item.y + forward * (item.h + GROW_GAP) };
+    const boxes = this.surface.items.filter(isBox);
+    // It steps aside until nothing is in the way, so a second press makes a branch.
+    for (let i = 0; i < 50 && boxes.some((box) => overlaps(box, { ...place, w: item.w, h: item.h })); i++) {
+      if (across) place.y += item.h + PASTE_STEP;
+      else place.x += item.w + PASTE_STEP;
+    }
+    let id = "";
+    this.step(() =>
+      this.doc.transact(() => {
+        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false });
+        this.addConnector({ ...endAt("from", item.id, side), ...endAt("to", id, "auto") });
+      }),
+    );
+    this.select([id]);
+    this.openText(id);
+  }
+
+  /** Starts at the dot on one side of the selected object. A drag draws a connector, and a click grows a copy. */
+  linkFrom(e: PointerEvent, side: Side): void {
+    const [item] = this.selectedItems();
+    if (!item || !isBox(item) || this.gesture) return;
+    const gesture = this.drawConnector(e, () => ({ ...endAt("from", item.id, side), ...point("from", anchorOf(item, side)) }), () => this.grow(side));
+    this.hold(e, gesture);
+  }
+
+  /** Starts moving one end of the selected connector. */
+  moveEnd(e: PointerEvent, end: "from" | "to"): void {
+    const [item] = this.movable();
+    if (item?.kind !== "connector" || this.gesture) return;
+    this.undoer.stopCapturing();
+    const move = (_: PointerEvent, world: Point) => this.placeEnd(item.id, end, world);
+    this.hold(e, { move });
+  }
+
+  private hold(e: PointerEvent, run: Gesture): void {
+    this.gesture = { pointerId: e.pointerId, run };
+    this.surface.canvas.setPointerCapture(e.pointerId);
+  }
+
+  /** The end of a connector at a world point: on the object there, or loose. It never joins an object to itself. */
+  private endFor(end: "from" | "to", world: Point, except: string): { patch: ItemPatch; target: BoxItem | undefined } {
+    const reach = SIDE_REACH / this.surface.camera.zoom;
+    const boxes = this.surface.items.filter((item): item is BoxItem => isBox(item) && item.id !== except);
+    const sideOf = (box: BoxItem) =>
+      SIDES.find((side) => {
+        const anchor = anchorOf(box, side);
+        return Math.hypot(anchor.x - world.x, anchor.y - world.y) <= reach;
+      });
+    // The point on a side lies on the edge, so a press there may miss the object itself.
+    const target = itemAt(boxes, world) ?? boxes.filter((box) => sideOf(box) !== undefined).at(-1);
+    const side = (target && sideOf(target)) ?? "auto";
+    return { patch: { ...endAt(end, target?.id ?? "", side), ...point(end, world) }, target };
+  }
+
+  private placeEnd(id: string, end: "from" | "to", world: Point): void {
+    const line = this.surface.items.find((item) => item.id === id);
+    if (line?.kind !== "connector") return;
+    const { patch, target } = this.endFor(end, world, end === "from" ? line.to : line.from);
+    tryWrite(() => updateItems(this.doc, new Map([[id, patch]])));
+    this.surface.drawHelpers([], target ?? null);
+  }
+
+  private drawConnector(e: PointerEvent, start: () => ItemPatch, onClick: () => void): Gesture {
+    const from = { x: e.clientX, y: e.clientY };
+    let id = "";
+    this.undoer.stopCapturing();
+    return {
+      move: (event, world) => {
+        if (!id && Math.hypot(event.clientX - from.x, event.clientY - from.y) < DRAG_START) return;
+        if (!id) tryWrite(() => (id = this.addConnector({ ...start(), ...point("to", world) })));
+        this.placeEnd(id, "to", world);
+      },
+      end: () => {
+        if (!id) return onClick();
+        this.setTool({ name: "select" });
+        this.select([id]);
+      },
+    };
   }
 
   // Clipboard
@@ -351,8 +472,7 @@ export class BoardEditor {
     const run = this.gestureFor(e, world);
     if (!run) return;
     this.undoer.stopCapturing();
-    this.gesture = { pointerId: e.pointerId, run };
-    this.surface.canvas.setPointerCapture(e.pointerId);
+    this.hold(e, run);
   }
 
   pointerMove(e: PointerEvent, world: Point): void {
@@ -393,6 +513,7 @@ export class BoardEditor {
     if (e.button === 1 || e.button === 2 || tool.name === "hand" || this.spaceDown) return this.pan(e);
     if (e.button !== 0) return null;
     if (tool.name === "select") return this.press(e, world);
+    if (tool.name === "connector") return this.drawConnector(e, () => this.endFor("from", world, "").patch, () => {});
     return this.draw(tool, world);
   }
 
@@ -446,20 +567,21 @@ export class BoardEditor {
       began = true;
       if (copy) tryWrite(() => this.select(pasteItems(this.doc, this.selectedItems(), 0, 0)));
       movers = this.movable();
-      others = itemsIn(this.surface.items, this.viewBox()).filter((item) => !this.selected.has(item.id));
+      others = itemsIn(this.surface.items, this.viewBox()).filter((item) => isBox(item) && !this.selected.has(item.id));
     };
     return {
       move: (event, world) => {
         if (!began && Math.hypot(event.clientX - from.x, event.clientY - from.y) < DRAG_START) return;
         if (!began) begin();
-        const box = unionOf(movers);
+        const boxes = movers.filter(isBox);
+        const box = unionOf(boxes.length ? boxes : movers);
         if (!box) return;
         let [dx, dy] = [world.x - start.x, world.y - start.y];
         // Control or Command lets the items go anywhere.
         const free = event.ctrlKey || event.metaKey;
         const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, free ? [] : others, SNAP_REACH / this.surface.camera.zoom);
         [dx, dy] = [dx + snap.dx, dy + snap.dy];
-        tryWrite(() => updateItems(this.doc, new Map(movers.map((item) => [item.id, { x: item.x + dx, y: item.y + dy }]))));
+        tryWrite(() => updateItems(this.doc, new Map(movers.map((item) => [item.id, movePatch(item, dx, dy)]))));
         this.surface.drawHelpers(snap.lines, null);
       },
       end: () => {
@@ -470,7 +592,8 @@ export class BoardEditor {
 
   /** Starts a resize from a handle of the selection outline. */
   resize(e: PointerEvent, handle: Handle, start: Point): void {
-    const movers = this.movable();
+    const movers = this.movable().filter(isBox);
+    const lines = this.movable().filter((item) => item.kind === "connector");
     const from = unionOf(movers);
     if (!from || this.gesture) return;
     this.undoer.stopCapturing();
@@ -487,10 +610,15 @@ export class BoardEditor {
         if (item.kind === "text" && corner) patch["fontSize"] = clamp((item.fontSize * to.w) / from.w, [6, 400]);
         return [item.id, patch];
       });
+      // A joined end follows its object, and a loose end scales with the rest.
+      const scaled = (x: number, y: number) => scaleBox({ x, y, w: 0, h: 0 }, from, to);
+      for (const line of lines) {
+        const [start, end] = [scaled(line.fromX, line.fromY), scaled(line.toX, line.toY)];
+        patches.push([line.id, { ...(line.from ? {} : point("from", start)), ...(line.to ? {} : point("to", end)) }]);
+      }
       tryWrite(() => updateItems(this.doc, new Map(patches)));
     };
-    this.gesture = { pointerId: e.pointerId, run: { move, end: () => this.fitTexts(movers.map((item) => item.id)) } };
-    this.surface.canvas.setPointerCapture(e.pointerId);
+    this.hold(e, { move, end: () => this.fitTexts(movers.map((item) => item.id)) });
   }
 
   /** Draws a new item. A click without a drag places one of the usual size around the pointer. */
@@ -543,6 +671,7 @@ export class BoardEditor {
       case "tool": return this.setTool(command.tool);
       case "order": return this.order(command.move);
       case "nudge": return this.nudge(command.dx, command.dy);
+      case "grow": return this.grow(command.side);
       case "cycle": return this.cycle(command.by);
       case "undo": return this.undo();
       case "redo": return this.redo();
