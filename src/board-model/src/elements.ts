@@ -83,6 +83,8 @@ export const KINDS = {
     dashed: flag,
   },
   text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24) },
+  // A frame stores no list of its contents. It holds what lies inside it (ADR-0115).
+  frame: { ...BOX, text: liveText, fill: paint("#ffffff") },
   // Each end holds the id of its object, and the place it rests at without one (ADR-0114).
   connector: {
     ...ARRANGE,

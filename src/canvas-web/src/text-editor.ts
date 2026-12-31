@@ -2,9 +2,14 @@ import type { BoardItem, TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
-import { LABEL_PADDING, LINE_HEIGHT } from "./item-draw.ts";
+import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-draw.ts";
+import { FRAME_TITLE, frameTitleBox } from "./item-shape.ts";
 
 const MAX_TEXT = 2000;
+const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
+
+/** Where the textarea of an item goes, in world units. */
+const textBox = (item: BoardItem) => (item.kind === "connector" ? labelBox(item) : item.kind === "frame" ? frameTitleBox(item) : item);
 
 /** The textarea over the item that a person writes in. */
 export interface TextEditor {
@@ -26,7 +31,7 @@ export function openTextEditor(item: BoardItem, edit: TextEdit, overlay: HTMLEle
   let current = item;
 
   const place = () => {
-    const box = editorBox(camera, current.kind === "connector" ? labelBox(current) : current);
+    const box = editorBox(camera, textBox(current));
     const { style } = element;
     style.left = `${box.left}px`;
     style.top = `${box.top}px`;
@@ -38,13 +43,13 @@ export function openTextEditor(item: BoardItem, edit: TextEdit, overlay: HTMLEle
       style.padding = `${box.padding}px`;
       return;
     }
-    const label = current;
+    const label = current.kind === "frame" ? { ...current, ...FRAME_LABEL } : current;
     style.fontSize = `${label.fontSize * camera.zoom}px`;
     style.lineHeight = `${LINE_HEIGHT}`;
     style.color = label.textColour;
     style.textAlign = label.align;
     style.fontWeight = label.bold ? "700" : "400";
-    style.padding = `0 ${LABEL_PADDING * camera.zoom}px`;
+    style.padding = `0 ${label.kind === "frame" ? 0 : LABEL_PADDING * camera.zoom}px`;
     if (label.kind === "text") {
       style.height = "auto";
       style.height = `${Math.max(box.height, element.scrollHeight)}px`;

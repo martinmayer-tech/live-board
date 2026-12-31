@@ -9,7 +9,7 @@ import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./cam
 import {
   alignBoxes, boxOf, centreOf, resizeBox, scaleBox, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, type Box, type Edge, type GuideLine, type Handle, type Moves,
 } from "./geometry.ts";
-import { isBox, itemAt, itemsIn } from "./item-shape.ts";
+import { isBox, itemAt, itemsIn, withContents } from "./item-shape.ts";
 import { itemsFromText } from "./paste-text.ts";
 import { openTextEditor, type TextEditor } from "./text-editor.ts";
 
@@ -44,9 +44,10 @@ const SIDE_REACH = 14;
 const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 /** The gap that a grown copy leaves, which fits a short label. */
 const GROW_GAP = 80;
+const TEMPLATE_GAP = 160;
 const NOTE_SIDES: [number, number] = [40, 2000];
 const ELEMENT_SIDES: [number, number] = [8, 20_000];
-const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 } } as const;
+const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 } } as const;
 
 const sidesOf = (item: Pick<BoardItem, "kind">) => (item.kind === "note" ? NOTE_SIDES : ELEMENT_SIDES);
 const clamp = (value: number, [min, max]: [number, number]) => Math.min(max, Math.max(min, value));
@@ -162,7 +163,7 @@ export class BoardEditor {
     this.closeText(true);
     if (tool.name !== "select") this.select([]);
     this.state.set({ tool });
-    this.surface.canvas.style.cursor = { select: "default", hand: "grab", note: "crosshair", shape: "crosshair", connector: "crosshair", text: "text" }[tool.name];
+    this.surface.canvas.style.cursor = { select: "default", hand: "grab", note: "crosshair", shape: "crosshair", connector: "crosshair", frame: "crosshair", text: "text" }[tool.name];
   }
 
   /** Runs one write as one undo step. */
@@ -217,9 +218,22 @@ export class BoardEditor {
     this.step(() => ungroupItems(this.doc, this.movable().map((item) => item.id)));
   }
 
-  /** Places items anew. Connectors follow by themselves. */
+  /** What a move takes along: the selected items, and what lies in a selected frame. */
+  private movers(): BoardItem[] {
+    return withContents(this.surface.items, this.movable()).filter((item) => !item.locked);
+  }
+
+  /** Places items anew. Connectors follow by themselves, and the contents of a frame go with it. */
   private arrange(plan: (items: BoxItem[]) => Moves): void {
-    this.step(() => updateItems(this.doc, plan(this.movable().filter(isBox))));
+    const chosen = this.movable().filter(isBox);
+    const placed = plan(chosen);
+    const patches = new Map<string, ItemPatch>(placed);
+    for (const frame of chosen.filter((item) => item.kind === "frame")) {
+      const { x = frame.x, y = frame.y } = placed.get(frame.id) ?? {};
+      const inside = withContents(this.surface.items, [frame]).filter((item) => !item.locked && !this.selected.has(item.id));
+      for (const item of inside) patches.set(item.id, movePatch(item, x - frame.x, y - frame.y));
+    }
+    this.step(() => updateItems(this.doc, patches));
   }
 
   align(edge: Edge): void {
@@ -235,11 +249,11 @@ export class BoardEditor {
   }
 
   nudge(dx: number, dy: number): void {
-    this.step(() => updateItems(this.doc, new Map(this.movable().map((item) => [item.id, movePatch(item, dx, dy)]))));
+    this.step(() => updateItems(this.doc, new Map(this.movers().map((item) => [item.id, movePatch(item, dx, dy)]))));
   }
 
   duplicate(): void {
-    this.paste(this.selectedItems(), PASTE_STEP, PASTE_STEP);
+    this.paste(withContents(this.surface.items, this.selectedItems()), PASTE_STEP, PASTE_STEP);
   }
 
   private paste(items: readonly BoardItem[], dx: number, dy: number): void {
@@ -253,6 +267,19 @@ export class BoardEditor {
     if (!box) return;
     const middle = this.viewMiddle();
     this.paste(items, middle.x - box.x - box.w / 2, middle.y - box.y - box.h / 2);
+  }
+
+  /** Adds a ready board beside what is there, and shows it whole. */
+  insertTemplate(items: readonly BoardItem[]): void {
+    const box = unionOf(items);
+    if (!box) return;
+    const board = unionOf(this.surface.items);
+    if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y);
+    else this.insert(items);
+    this.setTool({ name: "select" });
+    this.zoomFit(this.selectedItems());
+    this.select([]);
+    this.focus();
   }
 
   /** Adds one item, and selects it. */
@@ -366,7 +393,7 @@ export class BoardEditor {
   // Clipboard
 
   copy(data: DataTransfer): boolean {
-    const items = this.selectedItems();
+    const items = withContents(this.surface.items, this.selectedItems());
     if (items.length === 0) return false;
     this.pastes = 0;
     data.setData("text/plain", items.filter(hasText).map((item) => item.text).join("\n"));
@@ -565,9 +592,10 @@ export class BoardEditor {
     let others: BoardItem[] = [];
     const begin = () => {
       began = true;
-      if (copy) tryWrite(() => this.select(pasteItems(this.doc, this.selectedItems(), 0, 0)));
-      movers = this.movable();
-      others = itemsIn(this.surface.items, this.viewBox()).filter((item) => isBox(item) && !this.selected.has(item.id));
+      if (copy) tryWrite(() => this.select(pasteItems(this.doc, withContents(this.surface.items, this.selectedItems()), 0, 0)));
+      movers = this.movers();
+      const moving = new Set(movers.map((item) => item.id));
+      others = itemsIn(this.surface.items, this.viewBox()).filter((item) => isBox(item) && !moving.has(item.id));
     };
     return {
       move: (event, world) => {
@@ -622,7 +650,7 @@ export class BoardEditor {
   }
 
   /** Draws a new item. A click without a drag places one of the usual size around the pointer. */
-  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" }>, start: Point): Gesture {
+  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" }>, start: Point): Gesture {
     let box: Box | null = null;
     return {
       move: (e, world) => {
@@ -686,6 +714,7 @@ export class BoardEditor {
       case "zoomOut": return this.zoomBy(-2);
       case "zoomReset": return this.zoomReset();
       case "zoomFit": return this.zoomFit();
+      case "zoomSelection": return this.zoomFit(this.selectedItems());
     }
   }
 

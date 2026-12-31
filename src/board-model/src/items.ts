@@ -22,9 +22,10 @@ export function noteItem(note: Note): NoteItem {
   return { kind: "note", z: 0, group: "", locked: false, fontSize: 14, ...note };
 }
 
-/** Back to front. Items at the same height keep the order of their ids, so every page draws alike. */
-export function byDepth(a: { id: string; z: number }, b: { id: string; z: number }): number {
-  return a.z - b.z || (a.id < b.id ? -1 : 1);
+/** Back to front. Frames lie behind everything else. Items at the same height keep the order of their ids, so every page draws alike. */
+type Depth = { id: string; z: number; kind?: string };
+export function byDepth(a: Depth, b: Depth): number {
+  return Number(b.kind === "frame") - Number(a.kind === "frame") || a.z - b.z || (a.id < b.id ? -1 : 1);
 }
 
 /** Every object on the board, from back to front. */

@@ -2,12 +2,14 @@ import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
 import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
+import { FRAME_TITLE, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
 const NOTE_RADIUS = 8;
 export const FONT = "system-ui, sans-serif";
 export const LINE_HEIGHT = 1.3;
 export const LABEL_PADDING = 8;
+export const FRAME_TITLE_COLOUR = "#5b616b";
 
 type Labelled = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "align" | "bold" | "w" | "h">;
 
@@ -17,8 +19,17 @@ export function drawItem(item: BoardItem, resolution: number): Container {
   if (item.kind === "note") container.addChild(...drawNote(item, resolution));
   else if (item.kind === "shape") container.addChild(drawShape(item), drawLabel(item, resolution, true));
   else if (item.kind === "connector") container.addChild(...drawConnector(item, resolution));
+  else if (item.kind === "frame") container.addChild(...drawFrame(item, resolution));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   return container;
+}
+
+function drawFrame(item: FrameItem, resolution: number): Container[] {
+  const body = new Graphics().rect(0, 0, item.w, item.h);
+  if (item.fill !== NO_PAINT) body.fill(item.fill);
+  body.stroke({ width: 1, color: 0x1a1a1a, alpha: 0.25 });
+  const title = new Text({ text: item.text || "Frame", style: { fontSize: FRAME_TITLE.fontSize, fontFamily: FONT, fill: FRAME_TITLE_COLOUR }, y: -FRAME_TITLE.height + 4, resolution });
+  return [body, title];
 }
 
 function drawNote(note: NoteItem, resolution: number): Container[] {
