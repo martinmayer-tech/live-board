@@ -78,7 +78,7 @@ describe("req-002-view-only: a viewer sees the board and changes nothing", () =>
     expect(await answer(call("POST", "/alpha/members/grace", grace, viewer))).toBe("403 not-owner");
     expect(await answer(call("POST", "/alpha/members/ada", ada, viewer))).toBe("409 owner-stays");
     expect(await answer(call("POST", "/alpha/members/nobody", ada, viewer))).toBe("404 not-found");
-    expect(await answer(call("POST", "/alpha/members/grace", ada, { role: "owner" }))).toBe("400 invalid-request");
+    expect(await answer(call("POST", "/alpha/members/grace", ada, { role: "admin" }))).toBe("400 invalid-request");
     expect(await answer(call("POST", "/alpha/invites", ada, { role: "owner" }))).toBe("400 invalid-request");
     expect(await h.members.role("board:alpha", "grace")).toBe("member");
   });

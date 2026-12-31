@@ -54,6 +54,7 @@ Each board has one owner and up to 99 other members (ADR-0093). The routes take 
 - The first signed-in person to open a board with no recorded member owns it. Only the WebSocket claims a board. No HTTP route and no agent token does.
 - `GET /members` gives the caller's role and the member list, owner first. Any member may read it.
 - `POST /members` takes `{ invite }` and joins the board. A used, expired, cancelled, or unknown code gets 403 `invite-invalid`, and a full board 409 `board-full`. A person who already is a member keeps their role, and the code stays open.
+- `POST /members/{userId}` with the role `owner` hands the board on. The former owner stays as a member. A person who owns 200 boards gets no further one, and the answer is 409 `too-many-boards` (ADR-0134).
 - `DELETE /members/{userId}` removes a member and voids every open invite of the board. The owner can't leave and gets 409 `owner-stays`.
 - A member or viewer may send `DELETE /members/{userId}` for their own account, to leave the board (ADR-0125).
 - `DELETE /api/v1/boards/{id}` deletes the board for everyone. Only the owner may, and others get 403 `not-owner`. Each open connection closes with `not-a-member`.

@@ -20,6 +20,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - The agent note routes and event stream under `/api/v1/boards/{id}` (0000031).
 - Board owners, members, and one-time invites, with a membership check on every way into a board (0000095).
 - The pictures of each board, for its members (0000138).
+- A new owner for a board, chosen by the present one (0000150).
 - Older versions of each board, for its members (0000149).
 - The list of a person's boards with their titles, and the role `viewer` (0000139).
 - Deleted boards, and the erase of their contents after 30 days (0000143).
@@ -32,7 +33,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - Audio, voice states, and relays for voice.
 - Storing presence.
 - Note deletion.
-- Ownership transfer, and roles other than owner, member, and viewer.
+- Roles other than owner, member, and viewer.
 - Rendering the board.
 
 ## Deferred

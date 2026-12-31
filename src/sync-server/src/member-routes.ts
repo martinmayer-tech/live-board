@@ -13,7 +13,7 @@ const MAX_BODY_BYTES = 4096;
 
 const givenRole = z.enum(["member", "viewer"]);
 const inviteRequest = z.object({ role: givenRole }).strict();
-const roleRequest = inviteRequest;
+const roleRequest = z.object({ role: z.enum(["owner", "member", "viewer"]) }).strict();
 const joinRequest = z.object({ invite: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 
 export interface MemberRouteOptions {
@@ -94,8 +94,20 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
       const parsed = roleRequest.safeParse(await readJson(request, MAX_BODY_BYTES));
       if (!parsed.success) throw new RouteError(400, "invalid-request");
       if (route.userId === person.userId) throw new RouteError(409, "owner-stays");
-      if (!(await stored(members.setRole(documentName, route.userId, parsed.data.role)))) throw new RouteError(404, "not-found");
-      log(`role-${parsed.data.role}`, route.userId);
+      const { role } = parsed.data;
+      if (role === "owner") {
+        const before = await stored(members.transfer(documentName, person.userId, route.userId));
+        if (before === "not-owner") throw new RouteError(403, before);
+        if (before === "not-found") throw new RouteError(404, before);
+        if (before === "too-many-boards") throw new RouteError(409, before);
+        log("transfer", route.userId);
+        // A viewer's open pages can't write yet, so they join again. The others can write before and after.
+        if (before === "viewer") options.onRoleChange(documentName, route.userId);
+        send(response, 204);
+        return true;
+      }
+      if (!(await stored(members.setRole(documentName, route.userId, role)))) throw new RouteError(404, "not-found");
+      log(`role-${role}`, route.userId);
       options.onRoleChange(documentName, route.userId);
       send(response, 204);
     } else if (route.kind === "board" && request.method === "DELETE") {

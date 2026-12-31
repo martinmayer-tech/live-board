@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicy } from "./csp.ts";
+import { contentSecurityPolicy, requireTls } from "./csp.ts";
 
 /** Splits the policy into a map of directive name to its sources. */
 function directives(policy: string): Map<string, string[]> {
@@ -44,5 +44,18 @@ describe("req-001-csp-policy: the policy names known origins only", () => {
 
   it("refuses a sync URL that does not parse", () => {
     expect(() => contentSecurityPolicy({ syncUrl: "not a url" })).toThrow();
+  });
+});
+
+describe("0000150 req-004-web-headers: a page for other computers needs TLS", () => {
+  it("AC-2: refuses a plain address of another computer, and names it", () => {
+    expect(() => requireTls({ syncUrl: "ws://sync.example.com" })).toThrow("syncUrl needs https: or wss: for sync.example.com");
+    expect(() => requireTls({ syncUrl: "wss://sync.example.com", oidcAuthority: "http://localhost.example.com/realms/x" })).toThrow("oidcAuthority");
+    expect(() => requireTls({ syncUrl: "ws://192.168.1.5:1234" })).toThrow("192.168.1.5");
+  });
+
+  it("AC-2: takes TLS anywhere, and plain addresses on this computer", () => {
+    expect(() => requireTls({ syncUrl: "wss://sync.example.com", oidcAuthority: "https://auth.example.com/realms/x", proximityUrl: undefined })).not.toThrow();
+    for (const host of ["localhost:1234", "127.0.0.1:1234", "[::1]:1234", "board.localhost"]) expect(() => requireTls({ syncUrl: `ws://${host}` })).not.toThrow();
   });
 });

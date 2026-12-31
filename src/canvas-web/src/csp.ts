@@ -22,6 +22,16 @@ function socketOrigin(address: string): string {
   return url.origin;
 }
 
+/** Refuses a build whose page would send boards or sign-ins without TLS to another computer (ADR-0134). */
+export function requireTls(input: PolicyInput): void {
+  for (const [name, address] of Object.entries(input) as [string, string | undefined][]) {
+    if (!address) continue;
+    const { protocol, hostname } = new URL(address);
+    const local = /^(127\.\d+\.\d+\.\d+|\[::1\]|(.+\.)?localhost)$/.test(hostname);
+    if (!local && !["https:", "wss:"].includes(protocol)) throw new Error(`${name} needs https: or wss: for ${hostname}`);
+  }
+}
+
 /**
  * Returns the Content-Security-Policy for the built page.
  * Scripts and styles come from the page's own origin only, and no source may use eval.

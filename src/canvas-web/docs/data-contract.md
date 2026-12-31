@@ -35,6 +35,7 @@ version: "0.2.0"
 | Key | Holds | Written |
 |-----|-------|---------|
 | `live-board:recent` | The last 50 boards of a page without sign-in: id, title, and time | When a board opens or its title changes (ADR-0121) |
+| `live-board:shared-computer` | A mark that other people use this browser too. The page then writes no offline copy, and keeps the mark below for the tab only (ADR-0134) | When a person ticks or clears the choice |
 | `live-board:view-only:{offline copy name}` | A mark that the account only views this board | When the server names the role |
 
 ## Invariants

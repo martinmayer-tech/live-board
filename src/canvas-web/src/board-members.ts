@@ -32,7 +32,8 @@ export function createMemberClient(base: string, boardName: string, accessToken:
     async join(invite: string): Promise<void> {
       await call(`${board}/members`, "POST", { invite });
     },
-    async setRole(userId: string, role: GivenRole): Promise<void> {
+    /** With the role `owner`, the caller hands the board on and stays as a member (ADR-0134). */
+    async setRole(userId: string, role: BoardRole): Promise<void> {
       await call(`${board}/members/${encodeURIComponent(userId)}`, "POST", { role });
     },
     async remove(userId: string): Promise<void> {

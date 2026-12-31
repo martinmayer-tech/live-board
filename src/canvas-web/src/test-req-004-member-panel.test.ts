@@ -41,13 +41,13 @@ function openPanel(client: MemberClient) {
   const view = () => render(() => MembersPanel({ client, boardName: "board:team-a" }));
   view();
   return {
-    list: () => find(view(), "MemberList")[0] as { members: BoardMember[]; onRemove: (userId: string) => void; onRole: (userId: string, role: "viewer") => void } | undefined,
+    list: () => find(view(), "MemberList")[0] as { members: BoardMember[]; onRemove: (userId: string) => void; onRole: (userId: string, role: "viewer") => void; onHandOver: (member: BoardMember) => void } | undefined,
     role: () => find(view(), "RoleChoice")[0] as { value: string; onChange: (role: "viewer") => void } | undefined,
     link: () => find(view(), "code")[0]?.children,
     alert: () => find(view(), "p").find((props) => props.role === "alert")?.children,
     buttons: () => find(view(), "button").map((props) => props.children),
-    async click(text: string) {
-      const button = find(view(), "button").find((props) => props.children === text);
+    async click(text: string | string[]) {
+      const button = find(view(), "button").find((props) => String(props.children) === String(text));
       (button?.onClick as () => void)();
       await settle();
     },
@@ -92,6 +92,24 @@ describe("req-004-member-page: the member panel", () => {
     expect(client.list).toHaveBeenCalledTimes(3);
     // A change of role voids no invite.
     expect(panel.link()).toBeDefined();
+  });
+
+  it("0000150 REQ-002 AC-3: the owner hands the board on after a second look, or stays", async () => {
+    const client = fakeClient();
+    const panel = openPanel(client);
+    await settle();
+    panel.list()?.onHandOver(grace);
+    await panel.click("Stay the owner");
+    expect(client.setRole).not.toHaveBeenCalled();
+    panel.list()?.onHandOver(grace);
+    await panel.click(["Make ", "Grace", " the owner"]);
+    expect(client.setRole).toHaveBeenCalledWith("grace", "owner");
+    expect(panel.buttons()).not.toContain("Stay the owner");
+    expect(client.list).toHaveBeenCalledTimes(2);
+    client.setRole.mockRejectedValueOnce(new TokenApiError("too-many-boards"));
+    panel.list()?.onHandOver(grace);
+    await panel.click(["Make ", "Grace", " the owner"]);
+    expect(panel.alert()).toContain("200 boards");
   });
 
   it("AC-3: a member sees the list and no owner button", async () => {

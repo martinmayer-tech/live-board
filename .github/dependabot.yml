@@ -15,7 +15,7 @@ updates:
     schedule:
       interval: "weekly"
   - package-ecosystem: "docker-compose"
-    directory: "/"
+    directories: ["/", "/deploy/production"]
     schedule:
       interval: "weekly"
     groups:

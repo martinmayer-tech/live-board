@@ -322,3 +322,22 @@ body,
   word-break: break-all;
   margin: 6px 0;
 }
+
+.shared-computer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.shared-computer input {
+  margin-top: 3px;
+}
+
+.shared-computer small {
+  display: block;
+  color: #57606a;
+}

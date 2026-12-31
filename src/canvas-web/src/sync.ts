@@ -42,6 +42,8 @@ export interface SyncAuth {
   onRenewed?: (listener: () => void) => () => void;
   /** The signed-in account's subject, which names its offline copy (ADR-0049). */
   subject: string;
+  /** True on a shared computer, where no board may stay behind (ADR-0134). */
+  keepsNoCopy?: boolean;
   /** The name that others read on a comment. */
   name?: string;
 }
@@ -99,8 +101,10 @@ export function createSync(
 ): Sync {
   const doc = new Y.Doc();
   const copyName = offlineCopyName(boardName, auth?.subject);
-  const offlineCopy = new IndexeddbPersistence(copyName, doc);
-  const mark = createViewOnlyMark(() => localStorage, copyName);
+  const shared = auth?.keepsNoCopy === true;
+  const offlineCopy = shared ? null : new IndexeddbPersistence(copyName, doc);
+  const clearCopy = () => offlineCopy?.clearData() ?? Promise.resolve();
+  const mark = createViewOnlyMark(() => (shared ? sessionStorage : localStorage), copyName);
   let viewOnly = mark.get();
   const viewListeners = new Set<() => void>();
   const refusal = createRefusal();
@@ -124,7 +128,7 @@ export function createSync(
         // A change of role drops what the server didn't take, since a viewer may not send it.
         const pending = action.kind === "role" ? [] : pendingNotes(doc, { isSynced: provider.isSynced, unsyncedChanges: provider.unsyncedChanges });
         const next = action.kind === "reset" ? recovery?.onReset : recovery?.onRenew;
-        if (action.clearOfflineCopy) void offlineCopy.clearData().finally(() => next?.(pending));
+        if (action.clearOfflineCopy) void clearCopy().finally(() => next?.(pending));
         else next?.(pending);
       }
     },
@@ -134,7 +138,7 @@ export function createSync(
         if (!resetHandled) {
           resetHandled = true;
           const pending = recovery?.pending?.length ? recovery.pending : allItems(doc);
-          resetRetry = setTimeout(() => void offlineCopy.clearData().finally(() => recovery?.onReset?.(pending)), RESET_RETRY_MS);
+          resetRetry = setTimeout(() => void clearCopy().finally(() => recovery?.onReset?.(pending)), RESET_RETRY_MS);
         }
         return;
       }
@@ -161,11 +165,16 @@ export function createSync(
     // The page of a new viewer can hold what they wrote while away, which nobody else will ever see.
     if (!next || !kept || resetHandled || allItems(doc).length === 0) return;
     resetHandled = true;
-    void offlineCopy.clearData().finally(() => recovery?.onRenew?.([]));
+    void clearCopy().finally(() => recovery?.onRenew?.([]));
   });
   const stopRenewals = auth ? sendRenewedTokens(provider, auth) : () => {};
   // The provider's pagehide removes the own presence, so a return from the cache restores it (ADR-0032).
   const stopReturn = provider.awareness && typeof window !== "undefined" ? restorePresenceOnReturn(provider.awareness, window) : () => {};
+  // With no copy here, what the server doesn't have yet goes with the page, so the browser asks first.
+  const askBeforeClose = (event: Event) => {
+    if (provider.unsyncedChanges > 0) event.preventDefault();
+  };
+  if (shared) window.addEventListener("beforeunload", askBeforeClose);
   const flushes = new Set<() => void>();
   return {
     doc,
@@ -197,8 +206,9 @@ export function createSync(
       clearTimeout(resetRetry);
       stopRenewals();
       stopReturn();
+      if (shared) window.removeEventListener("beforeunload", askBeforeClose);
       provider.destroy();
-      void offlineCopy.destroy();
+      void offlineCopy?.destroy();
       doc.destroy();
     },
   };

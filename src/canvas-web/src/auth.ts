@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clientIdFrom } from "./settings.ts";
 import { boardNameFromHash } from "./board-name.ts";
 import { clearViewOnlyMarks } from "./view-only.ts";
+import { isShared } from "./shared-computer.ts";
 import { clearOfflineCopies } from "./offline-copy.ts";
 
 /** OIDC settings from the build. With no authority, the page skips sign-in (ADR-0007). */
@@ -156,7 +157,8 @@ export function useAuth(manager: UserManager): AuthState {
   if (user === null || user === STARTED_ELSEWHERE) {
     return {
       status: "signed-out",
-      signIn: () => void manager.signinRedirect({ state: { hash: location.hash } }),
+      // Keycloak remembers the last person until the browser closes, so a shared computer asks again (ADR-0134).
+      signIn: () => void manager.signinRedirect({ state: { hash: location.hash }, ...(isShared(() => localStorage) ? { prompt: "login" } : {}) }),
       startedElsewhere: user === STARTED_ELSEWHERE,
     };
   }

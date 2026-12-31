@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "sync-server"
 name: "Sync Server"
-feature: "0000149-version-history"
-version: "0.108.0"
+feature: "0000150-ready-to-host"
+version: "0.109.0"
 status: "active"
 type: "microservice"
 domain: "board"

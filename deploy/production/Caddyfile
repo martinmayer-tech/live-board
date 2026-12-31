@@ -1,0 +1,50 @@
+# The five public hosts of Live Board (ADR-0134). Caddy gets a certificate for each.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+{$DOMAIN} {
+	import common
+	encode
+	reverse_proxy canvas-web:5173
+}
+
+sync.{$DOMAIN} {
+	import common
+	reverse_proxy sync-server:1234
+}
+
+auth.{$DOMAIN} {
+	import common
+	encode
+	# An operator reaches the admin console through an SSH tunnel to port 8081.
+	@admin path_regexp (?i)^/+(admin|metrics|health)(/|$)
+	respond @admin 404
+	reverse_proxy keycloak:8080
+}
+
+chat.{$DOMAIN} {
+	import common
+	# LiveKit calls this path from inside the stack only.
+	@internal path /api/v1/livekit/*
+	respond @internal 404
+	reverse_proxy proximity-server:1300
+}
+
+media.{$DOMAIN} {
+	import common
+	@rtc path /rtc /rtc/*
+	handle @rtc {
+		reverse_proxy livekit:7880
+	}
+	handle {
+		respond 404
+	}
+}

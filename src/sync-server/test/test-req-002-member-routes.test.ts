@@ -111,6 +111,34 @@ describe("req-002-invites-and-members: the owner decides who joins", () => {
     expect(await answer(call("DELETE", "alpha", ada))).toBe("403 not-a-member");
   });
 
+  it("0000150 REQ-002 AC-1: the owner hands the board on, and only the page of a viewer joins again", async () => {
+    const { ada, grace, alan } = await start();
+    await h.admit(grace);
+    await h.admit(alan);
+    await h.members.setRole("board:alpha", "alan", "viewer");
+    const [adas, graces, alans] = [await visit("alpha", ada), await visit("alpha", grace), await visit("alpha", alan)];
+    const hand = (token: string, to: string) => call("POST", `alpha/members/${to}`, token, { role: "owner" });
+    expect(await answer(hand(grace, "alan"))).toBe("403 not-owner");
+    expect(await answer(hand(ada, "nobody"))).toBe("404 not-found");
+    expect(await answer(hand(ada, "ada"))).toBe("409 owner-stays");
+    expect((await hand(ada, "grace")).status).toBe(204);
+    expect(await answer(hand(ada, "grace"))).toBe("403 not-owner");
+    expect((await hand(grace, "alan")).status).toBe(204);
+    await vi.waitFor(() => expect(alans.closed()).toMatch(/:role-changed$/), { timeout: 1500 });
+    expect([adas.closed(), graces.closed()]).toEqual(["", ""]);
+    expect((await h.members.list("board:alpha")).map(({ userId, role }) => `${userId} ${role}`).sort()).toEqual(["ada member", "alan owner", "grace member"]);
+  });
+
+  it("0000150 REQ-002 AC-2: an account at its cap, or a move in the same moment, changes nothing", async () => {
+    const { ada, grace } = await start();
+    await h.admit(grace);
+    const transfer = vi.spyOn(h.members, "transfer");
+    for (const [result, expected] of [["too-many-boards", "409 too-many-boards"], ["not-owner", "403 not-owner"]] as const) {
+      transfer.mockResolvedValueOnce(result);
+      expect(await answer(call("POST", "alpha/members/grace", ada, { role: "owner" }))).toBe(expected);
+    }
+  });
+
   it("0000143 REQ-001 AC-2: a member leaves by themselves, and nobody else goes", async () => {
     const { ada, grace, alan } = await start();
     await h.admit(grace);
