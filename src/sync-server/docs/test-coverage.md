@@ -126,3 +126,6 @@ For 0000138, `test/test-req-001-pictures.test.ts` holds 11 tests for the type ch
 For 0000139, `test/test-req-002-view-only.test.ts` holds 10 tests for viewers, changes of role, and the board list.
 
 For 0000140, `test/test-req-001-item-routes.test.ts` holds 7 tests for objects, comments, and private writing.
+- `test/test-req-001-working-copy.test.ts`: agent edits share one copy that follows the board, and one store.
+- `test/test-req-002-sync-bytes.test.ts`: a person past the byte budget loses the connection, and others edit on.
+- `test/test-req-003-shared-feed.test.ts`: one message per board and window, slow readers, and the cap per person.

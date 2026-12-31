@@ -122,8 +122,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | shipped | [#22](https://github.com/martinmayer-tech/live-board/pull/22) |
 | 109 | 0000142-touch-and-trackpad | Touch and trackpad | Two fingers move and zoom the board on a touch screen and on a trackpad. A press that the system ends takes back what it did. | shipped | [#23](https://github.com/martinmayer-tech/live-board/pull/23) |
 | 110 | 0000143-board-care | Board care | The owner deletes a board for everyone, a member leaves one, and anyone copies a board that they see. | shipped | [#24](https://github.com/martinmayer-tech/live-board/pull/24) |
-| 111 | 0000144-steady-checks | Steady checks | The mutation run of the server always gives a score (0000112). One place holds each shared limit (0000103), and the secret scan loses an old exception (0000113). | active | pending |
-| 112 | 0000145-lighter-server | Lighter server | An agent edit no longer copies the board (0000099). Repeated boards have a cap (0000100), and open streams share one message (0000111). | planned | pending |
+| 111 | 0000144-steady-checks | Steady checks | The mutation run of the server always gives a score (0000112). One place holds each shared limit (0000103), and the secret scan loses an old exception (0000113). | shipped | [#25](https://github.com/martinmayer-tech/live-board/pull/25) |
+| 112 | 0000145-lighter-server | Lighter server | An agent edit no longer copies the board (0000099). Repeated boards have a cap (0000100), and open streams share one message (0000111). | active | pending |
 | 113 | 0000146-people-and-tokens | People and tokens | An owner hands a board to another member (0000109). Old tokens go, and the list has pages (0000106). A shared computer can keep no copy (0000107). | planned | pending |
 | 114 | 0000147-page-and-hosting | Page and hosting | Cursors redraw only when they move (0000101), the page has tests for its gaps (0000102), the web host sends safer headers (0000104), and Compose has a production profile (0000105). | planned | pending |
 
@@ -369,3 +369,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T16:30:32Z: 0000143-board-care set to shipped (PR 24). It closes the eleventh goal, so its own pull request carries the record.
 - 2026-12-31T20:19:51Z: rows 111 to 114 added for the twelfth goal, which clears the backlog (ADR-0127).
 - 2026-12-31T20:19:52Z: 0000144-steady-checks set to active (first planned row).
+- 2026-12-31T20:48:35Z: 0000144-steady-checks set to shipped (PR 25).
+- 2026-12-31T20:48:53Z: 0000145-lighter-server set to active (first planned row).

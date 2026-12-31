@@ -1,6 +1,6 @@
 ---
 title: "Backlog index"
-summary: "10 backlog entries across 4 themes."
+summary: "7 backlog entries across 4 themes."
 ---
 # Backlog index
 
@@ -16,7 +16,6 @@ summary: "10 backlog entries across 4 themes."
 
 | Id | Entry | Priority | Status | Filed |
 |----|-------|----------|--------|-------|
-| 0000099 | Agent edit cost | medium | open | 2026-12-26 |
 | 0000101 | Cursor redraw cost | low | open | 2026-12-26 |
 
 ## quality
@@ -30,8 +29,6 @@ summary: "10 backlog entries across 4 themes."
 
 | Id | Entry | Priority | Status | Filed |
 |----|-------|----------|--------|-------|
-| 0000100 | Sync message cap | medium | open | 2026-12-26 |
 | 0000105 | Compose production profile | medium | open | 2026-12-26 |
 | 0000107 | Shared computer copy | medium | open | 2026-12-26 |
-| 0000111 | Event stream limits | medium | open | 2026-12-28 |
 | 0000104 | Web header hardening | low | open | 2026-12-26 |

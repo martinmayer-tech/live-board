@@ -10,7 +10,8 @@ info:
     The event stream at GET /api/v1/boards/{id}/events is a WebSocket. It needs the same agent bearer token
     on the upgrade, sends {"type":"notes","notes":[...]} on open and after changes at most 10 times per second,
     takes no messages, and closes with code 4401 when the token is revoked. Any data frame closes it with 1008,
-    or 1009 past 1 KiB. A token holds at most 5 open streams, and the next upgrade gets 429 too-many-streams.
+    or 1009 past 1 KiB. A token holds at most 5 open streams, and all tokens of one person 25. The next upgrade
+    gets 429 too-many-streams. A stream with more than 1 MiB unread skips lists, and gets the latest one after that.
 servers:
   - url: http://127.0.0.1:1234
 paths:
