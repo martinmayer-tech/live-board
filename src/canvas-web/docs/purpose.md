@@ -11,7 +11,9 @@ canvas-web does these things:
 - Signs people in and out through Keycloak, and shows the user's name.
 - Shows a board's members, lets its owner invite and remove people, and joins a board through an invite link (ADR-0093).
 - Renders the board with pan and zoom on one full-window canvas.
-- Adds, edits, and moves notes.
+- Adds, edits, and moves notes, shapes, and text blocks.
+- Selects many items at once, and resizes, styles, lines up, groups, locks, orders, and copies them.
+- Undoes and redoes the person's own changes.
 - Shows a banner while the sync connection is down.
 - Keeps an offline copy of each board in IndexedDB.
 - Sends the local cursor and draws the others' cursors with their names and colours.

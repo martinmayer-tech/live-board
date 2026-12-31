@@ -1,0 +1,81 @@
+import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
+import { NO_PAINT, type BoardItem, type ElementOf, type NoteItem } from "board-model";
+import { NOTE_PADDING } from "./board-input.ts";
+import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
+
+const NOTE_RADIUS = 8;
+export const FONT = "system-ui, sans-serif";
+export const LINE_HEIGHT = 1.3;
+export const LABEL_PADDING = 8;
+
+type Labelled = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "align" | "bold" | "w" | "h">;
+
+/** One container per item, with its text in the second place, so a zoom can sharpen it. */
+export function drawItem(item: BoardItem, resolution: number): Container {
+  const container = new Container({ x: item.x, y: item.y });
+  if (item.kind === "note") container.addChild(...drawNote(item, resolution));
+  else if (item.kind === "shape") container.addChild(drawShape(item), drawLabel(item, resolution, true));
+  else container.addChild(new Graphics(), drawLabel(item, resolution, false));
+  return container;
+}
+
+function drawNote(note: NoteItem, resolution: number): Container[] {
+  const card = () => new Graphics().roundRect(0, 0, note.w, note.h, NOTE_RADIUS);
+  const text = new Text({
+    text: note.text,
+    style: {
+      fontSize: note.fontSize,
+      fontFamily: FONT,
+      fill: 0x222222,
+      wordWrap: true,
+      breakWords: true,
+      wordWrapWidth: note.w - 2 * NOTE_PADDING,
+    },
+    x: NOTE_PADDING,
+    y: NOTE_PADDING,
+    resolution,
+  });
+  // The mask keeps long text inside the note (ADR-0059). The editor shows the full text.
+  const mask = card().fill(0xffffff);
+  text.mask = mask;
+  return [card().fill(note.colour).stroke({ width: 1, color: 0x1a1a1a, alpha: 0.12, alignment: 1 }), text, mask];
+}
+
+export function labelStyle(item: Labelled): TextStyleOptions {
+  return {
+    fontSize: item.fontSize,
+    fontFamily: FONT,
+    fontWeight: item.bold ? "700" : "400",
+    fill: item.textColour,
+    align: item.align,
+    lineHeight: item.fontSize * LINE_HEIGHT,
+    wordWrap: true,
+    breakWords: true,
+    wordWrapWidth: Math.max(1, item.w - 2 * LABEL_PADDING),
+  };
+}
+
+function drawLabel(item: Labelled, resolution: number, middle: boolean): Text {
+  const side = { left: 0, center: 0.5, right: 1 }[item.align];
+  return new Text({
+    text: item.text,
+    style: labelStyle(item),
+    anchor: { x: side, y: middle ? 0.5 : 0 },
+    x: LABEL_PADDING + (item.w - 2 * LABEL_PADDING) * side,
+    y: middle ? item.h / 2 : 0,
+    resolution,
+  });
+}
+
+function drawShape(item: ElementOf<"shape">): Graphics {
+  const outline = shapeOutline(item.shape, item.w, item.h);
+  const lines = [outline, ...shapeDetails(item.shape, item.w, item.h)];
+  const body = new Graphics();
+  if (item.fill !== NO_PAINT) body.poly(outline).fill(item.fill);
+  if (item.stroke === NO_PAINT || item.strokeWidth === 0) return body;
+  for (const [index, line] of lines.entries()) {
+    if (item.dashed) for (const [a, b] of dashes(line, index === 0, 8, 6)) body.moveTo(a.x, a.y).lineTo(b.x, b.y);
+    else body.poly(line, index === 0);
+  }
+  return body.stroke({ width: item.strokeWidth, color: item.stroke, join: "round", cap: "round" });
+}

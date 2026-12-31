@@ -144,7 +144,31 @@ The SDK places each voice and decides who hears whom. The distances of the board
 - Enter commits and closes the editor. Shift+Enter adds a line, and Escape closes without a commit.
 - During an input method composition, the editor ignores Enter and Escape (ADR-0036).
 - When the editor closes by a key, the canvas takes focus, so Delete and Backspace reach the selected note.
-- If the selected note is under 48 pixels on a side on screen, the delete button sits outside its top-right corner (ADR-0045).
+
+## Drawing toolkit (ADR-0113)
+
+| Gesture | Result |
+|---|---|
+| Press an item | Selects it, with its group. Shift adds or removes it |
+| Drag an item | Moves the selection and snaps it to its neighbours. Control or Command stops the snap, and Alt moves a copy |
+| Drag a handle | Resizes the selection. Shift keeps its shape |
+| Drag empty board | Pans. With Shift, it selects what the box touches |
+| Double-click empty board | Adds a note |
+| Double-click an item, or press Enter | Opens its text |
+
+| Key | Result |
+|---|---|
+| V, H, N, T, R, O, D | Select, move around, note, text, rectangle, ellipse, diamond |
+| Control or Command with Z, Shift+Z, A, C, X, V, D | Undo, redo, select all, copy, cut, paste, duplicate |
+| Control or Command with G, Shift+G | Group, ungroup |
+| `[` and `]` | Send to back, bring to front. With Control or Command, one step |
+| Arrow keys | Move by 1, or by 10 with Shift |
+| Tab, Shift+Tab, Escape | Next item, previous item, clear the selection |
+| +, -, 0, 1 | Zoom in, zoom out, 100%, whole board |
+
+- A locked item doesn't move, change, or go until someone unlocks it.
+- Undo takes back the person's own changes only.
+- Pasted lines become one note each. A single line, or long text, becomes a text block.
 
 ## Test identifiers
 
@@ -152,9 +176,13 @@ The SDK places each voice and decides who hears whom. The distances of the board
 |---|---|---|
 | `board-canvas` | PixiJS canvas | The board mounts |
 | `note-editor` | Textarea over a note | A note is in edit mode |
-| `note-selection` | Outline around the selected note | A note is selected and not in edit mode |
-| `note-delete` | **Delete note** button on the outline | A note is selected and not in edit mode |
-| `empty-hint` | Text "Double-click to add a note" | The board has no notes and draws |
+| `note-selection` | Outline around the selection | An item is selected and not in edit mode |
+| `style-bar` | Controls for the selection | An item is selected and not in edit mode |
+| `style-shape`, `style-colour`, `style-line`, `style-letters`, `style-arrange` | Buttons that open a panel | Every selected item has that style, and one is unlocked |
+| `note-delete` | **Delete note** or **Delete 3 items** button in the style bar | The selection isn't locked |
+| `tool-select`, `tool-hand`, `tool-note`, `tool-text`, `tool-shapes` | Tool rail buttons | The board draws |
+| `undo`, `redo`, `zoom-level`, `zoom-fit` | View bar buttons | The board draws |
+| `empty-hint` | Text "Double-click to add a note" | The board has no items and draws |
 | `connection-banner` | Alert with `data-kind` `refused` and the refusal sentence, or `offline` and "Disconnected, retrying" | The server refused the board, or the provider is not connected |
 | `board-error` | Alert that says the board can't start or its drawing surface stopped | The board start failed or took over 10 seconds, or the WebGL context is lost |
 | `sign-in` | **Sign in** button | Sign-in is on and the person has no session |
@@ -185,6 +213,7 @@ The hooks exist on the Vite dev server only. A production build drops them (ADR-
 canvas-web sets `window.__board` after it creates the PixiJS view. It removes the hook on unmount.
 
 - `listNotes()` returns the notes from board-model.
+- `listItems()` returns every item from board-model.
 - `camera()` returns the camera as `{ x, y, zoom }`.
 - `setNoteText(id, text)` writes the note text through board-model.
 - `remoteCursors()` returns each drawn remote cursor as `{ name, colour, x, y, voice }`. `x` and `y` are in world units.

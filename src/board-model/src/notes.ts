@@ -29,6 +29,14 @@ export interface Note {
   h: number;
   text: string;
   colour: string;
+  /** Height in the stack. Absent at the lowest level, as in boards from before ADR-0112. */
+  z?: number;
+  /** The id that ties grouped items together. Absent outside a group. */
+  group?: string;
+  /** True while nobody can move or change the note. */
+  locked?: boolean;
+  /** Text size in world units. Absent at the default of 14. */
+  fontSize?: number;
 }
 
 export interface NewNote {
@@ -39,13 +47,42 @@ export interface NewNote {
   text?: string;
   colour?: string;
   id?: string;
+  z?: number;
+  group?: string;
+  locked?: boolean;
+  fontSize?: number;
+}
+
+/** The optional fields, with the value that stays out of the store. */
+const EXTRAS = {
+  z: { ok: (value: unknown) => isFiniteNumber(value) && Math.abs(value) <= 1e12, fallback: 0 },
+  group: { ok: (value: unknown) => typeof value === "string" && ID_PATTERN.test(value), fallback: "" },
+  locked: { ok: (value: unknown) => typeof value === "boolean", fallback: false },
+  fontSize: { ok: (value: unknown) => isFiniteNumber(value) && value >= 6 && value <= 400, fallback: 14 },
+} as const;
+export const EXTRA_FIELDS = Object.keys(EXTRAS) as (keyof typeof EXTRAS)[];
+
+/** The rules of the fields that a group edit may change on a note. The items module adds the rest. */
+export const NOTE_RULES = {
+  x: { ok: isPosition },
+  y: { ok: isPosition },
+  w: { ok: isSize },
+  h: { ok: isSize },
+  colour: { ok: (value: unknown) => typeof value === "string" && COLOUR_PATTERN.test(value) },
+  fontSize: EXTRAS.fontSize,
+};
+
+/** The optional fields of `source` that are valid and differ from their fallback. */
+function extrasOf(read: (field: string) => unknown): Partial<Note> {
+  const entries = EXTRA_FIELDS.map((field) => [field, read(field)] as const);
+  return Object.fromEntries(entries.filter(([field, value]) => EXTRAS[field].ok(value) && value !== EXTRAS[field].fallback));
 }
 
 function notesRoot(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
   return doc.getMap<Y.Map<unknown>>(NOTES_ROOT);
 }
 
-function generateId(): string {
+export function generateId(): string {
   const bytes = new Uint8Array(ID_LENGTH);
   globalThis.crypto.getRandomValues(bytes);
   let id = "";
@@ -120,6 +157,12 @@ function replaceAll(doc: Y.Doc, ytext: Y.Text, text: string): void {
   });
 }
 
+/** The map of a note, or of any other element, that holds live text. */
+function textHost(doc: Y.Doc, id: string): Y.Map<unknown> {
+  const element = doc.getMap<unknown>("elements").get(id);
+  return element instanceof Y.Map ? (element as Y.Map<unknown>) : getNote(doc, id);
+}
+
 function getNote(doc: Y.Doc, id: string): Y.Map<unknown> {
   const note = notesRoot(doc).get(id);
   if (!(note instanceof Y.Map)) {
@@ -151,6 +194,7 @@ export function createNote(doc: Y.Doc, input: NewNote): string {
   const id = input.id ?? generateId();
 
   assertNote({ id, x: input.x, y: input.y, w, h, text, colour });
+  const extras = extrasOf((field) => input[field as keyof NewNote]);
   if (notesRoot(doc).has(id)) {
     throw new BoardModelError(`note already exists: ${id}`);
   }
@@ -163,6 +207,7 @@ export function createNote(doc: Y.Doc, input: NewNote): string {
     note.set("h", h);
     note.set("colour", colour);
     note.set("text", new Y.Text(text));
+    for (const [field, value] of Object.entries(extras)) note.set(field, value);
     notesRoot(doc).set(id, note);
   });
   return id;
@@ -178,22 +223,36 @@ export function moveNote(doc: Y.Doc, id: string, x: number, y: number): void {
 }
 
 export function setNoteText(doc: Y.Doc, id: string, input: string): void {
-  const text = wellFormed(input);
   const note = getNote(doc, id);
-  const current = note.get("text");
-  if (!isNoteText(current)) {
+  if (!isNoteText(note.get("text"))) {
     throw new BoardModelError(`note has no text field: ${id}`);
+  }
+  setTextOf(doc, note, "text", input);
+}
+
+/** Writes the changed middle part of a live text. Returns false when nothing changed. A lost text starts again. */
+export function setTextOf(doc: Y.Doc, map: Y.Map<unknown>, field: string, input: string): boolean {
+  const text = wellFormed(input);
+  const current = map.get(field);
+  if (!isNoteText(current)) {
+    assertText(text);
+    map.set(field, new Y.Text(text));
+    return true;
   }
   assertText(text, current.toJSON().length);
   // An embed goes even when the visible text matches (ADR-0033, ADR-0043).
-  if (!isPlain(current)) return replaceAll(doc, current, text);
+  if (!isPlain(current)) {
+    replaceAll(doc, current, text);
+    return true;
+  }
   // Apply only the changed middle part, so concurrent edits on other parts merge.
   const change = changedRange(current.toJSON(), text);
-  if (!change) return;
+  if (!change) return false;
   doc.transact(() => {
     if (change.oldEnd > change.start) current.delete(change.start, change.oldEnd - change.start);
     if (change.newEnd > change.start) current.insert(change.start, text.slice(change.start, change.newEnd));
   });
+  return true;
 }
 
 function isHighSurrogate(code: number): boolean {
@@ -257,7 +316,7 @@ export function readNote(id: string, note: Y.Map<unknown>): Note | undefined {
   if (typeof colour !== "string" || !COLOUR_PATTERN.test(colour)) return undefined;
   if (!isNoteText(text)) return undefined;
   // Concurrent edits can merge past the limit, so the reader cuts the text.
-  return { id, x, y, w, h, text: cutText(text.toJSON()), colour };
+  return { id, x, y, w, h, text: cutText(text.toJSON()), colour, ...extrasOf((field) => note.get(field)) };
 }
 
 export function listNotes(doc: Y.Doc): Note[] {
@@ -341,7 +400,8 @@ function anchorAt(ytext: Y.Text, runs: ItemRun[], index: number, assoc: 0 | -1):
 }
 
 export function beginTextEdit(doc: Y.Doc, id: string): TextEdit {
-  const ytext = getNote(doc, id).get("text");
+  const host = textHost(doc, id);
+  const ytext = host.get("text");
   if (!isNoteText(ytext)) throw new BoardModelError(`note has no text field: ${id}`);
   const text = ytext.toJSON();
   const plain = isPlain(ytext);
@@ -358,8 +418,9 @@ export function beginTextEdit(doc: Y.Doc, id: string): TextEdit {
       used = true;
       const next = wellFormed(input);
       assertText(next, text.length);
-      const note = notesRoot(doc).get(id);
-      if (!(note instanceof Y.Map) || note.get("text") !== ytext) return false;
+      // A deleted host leaves its root, and a rebuilt one holds another text.
+      const live = notesRoot(doc).get(id) ?? doc.getMap("elements").get(id);
+      if (live !== host || host.get("text") !== ytext) return false;
       const change = changedRange(form, next);
       if (!change) return true;
       // String offsets miss Yjs indexes past an embed, so a text with one takes a whole replace.

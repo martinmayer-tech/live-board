@@ -1,5 +1,7 @@
 import * as Y from "yjs";
-import { NOTES_ROOT, assertNote, createNote, cutText, isNoteText, readNote, setNoteText, wellFormed } from "./notes.ts";
+import { elementsRoot, isElementKind, readElement, rulesOf, writeFields, createElement } from "./elements.ts";
+import type { BoardElement } from "./elements.ts";
+import { EXTRA_FIELDS, NOTES_ROOT, assertNote, createNote, cutText, isNoteText, readNote, setNoteText, wellFormed } from "./notes.ts";
 import type { Note } from "./notes.ts";
 
 export const META_ROOT = "meta";
@@ -18,8 +20,25 @@ function copyText(source: Y.Text, target: Y.Text): void {
   target.applyDelta(delta);
 }
 
+/** Copies the known fields of an element that a page can draw. Text keeps its format marks (ADR-0112). */
+function copyElement(id: string, source: Y.Map<unknown>, target: Y.Map<Y.Map<unknown>>): void {
+  const element = readElement(id, source);
+  if (!element) return;
+  const copy = new Y.Map<unknown>();
+  target.set(id, copy);
+  copy.set("kind", element.kind);
+  for (const [field, rule] of rulesOf(element.kind)) {
+    const stored = source.get(field);
+    if (isNoteText(stored)) {
+      const text = new Y.Text();
+      copy.set(field, text);
+      copyText(stored, text);
+    } else if (rule.ok(stored)) copy.set(field, stored);
+  }
+}
+
 /**
- * Copies the notes of `doc` into a fresh doc, without their overwrite history. The retired clocks
+ * Copies the notes and elements of `doc` into a fresh doc, without their overwrite history. The retired clocks
  * of `doc` and its state vector are stored under the meta root (ADR-0078). It copies only the known
  * fields, and drops a note that `readNote` refuses, because no client can render it (ADR-0092).
  */
@@ -35,11 +54,14 @@ export function rebuildBoard(doc: Y.Doc): Y.Doc {
       const copy = new Y.Map<unknown>();
       target.set(id, copy);
       for (const key of PLAIN_FIELDS) copy.set(key, note[key]);
+      for (const key of EXTRA_FIELDS) if (note[key] !== undefined) copy.set(key, note[key]);
       const text = new Y.Text();
       copy.set("text", text);
       // The copy reads the stored text, because `readNote` cuts a text past the limit.
       copyText(value.get("text") as Y.Text, text);
     });
+
+    elementsRoot(doc).forEach((value, id) => copyElement(id, value, elementsRoot(next)));
 
     const clocks = retiredClocks(doc);
     for (const [client, clock] of Y.decodeStateVector(Y.encodeStateVector(doc))) {
@@ -111,27 +133,56 @@ function checkedNote(note: Note): Note | undefined {
 /** Writes the fields of `note` that `map` lacks or differs on. Returns false when none do (ADR-0078). */
 function repairNote(target: Y.Doc, map: Y.Map<unknown>, note: Note): boolean {
   // Only changed fields get written, so a reapply adds no needless tombstones.
-  const keys = PLAIN_FIELDS.filter((key) => map.get(key) !== note[key]);
+  const keys = [...PLAIN_FIELDS, ...EXTRA_FIELDS].filter((key) => map.get(key) !== note[key]);
   const text = map.get("text");
   const sameText = isNoteText(text) && cutText(text.toJSON()) === note.text;
   if (keys.length === 0 && sameText) return false;
   target.transact(() => {
-    for (const key of keys) map.set(key, note[key]);
+    for (const key of keys) {
+      if (note[key] === undefined) map.delete(key);
+      else map.set(key, note[key]);
+    }
     if (!isNoteText(text)) map.set("text", new Y.Text(note.text));
     else if (!sameText) setNoteText(target, note.id, note.text);
   });
   return true;
 }
 
+/** Writes one element that `target` lacks or differs on. A bad one is skipped, so it stops no other (ADR-0112). */
+function reapplyElement(target: Y.Doc, element: BoardElement): boolean {
+  const { id, kind, ...fields } = element;
+  const root = elementsRoot(target);
+  const map: unknown = root.get(id);
+  try {
+    if (map instanceof Y.Map && map.get("kind") === kind) {
+      // Only fields that read differently get written, so a text past the limit keeps its tail.
+      const now = readElement(id, map) as Record<string, unknown> | undefined;
+      const changed = Object.fromEntries(Object.entries(fields).filter(([field, value]) => now?.[field] !== value));
+      return writeFields(target, map as Y.Map<unknown>, new Map(rulesOf(kind)), changed);
+    }
+    target.transact(() => {
+      root.delete(id);
+      createElement(target, element);
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Writes the notes of `local` that `target` lacks or differs on, and leaves the rest as they are.
+ * Writes the notes and elements of `local` that `target` lacks or differs on, and leaves the rest as they are.
  * It repairs a bad note on the board and skips a bad note in `local`, so neither stops the others.
- * Returns the number of notes written (ADR-0078, ADR-0092).
+ * Returns the number of items written (ADR-0078, ADR-0092).
  */
-export function reapplyNotes(target: Y.Doc, local: Note[]): number {
+export function reapplyNotes(target: Y.Doc, local: (Note | BoardElement)[]): number {
   const root = target.getMap<unknown>(NOTES_ROOT);
   let count = 0;
   for (const pending of local) {
+    if ("kind" in pending) {
+      if (isElementKind(pending.kind) && reapplyElement(target, pending)) count++;
+      continue;
+    }
     const note = checkedNote(pending);
     if (!note) continue;
     const map = root.get(note.id);

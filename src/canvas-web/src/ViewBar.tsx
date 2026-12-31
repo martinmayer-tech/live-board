@@ -1,0 +1,31 @@
+import { useSyncExternalStore } from "react";
+import type { BoardEditor } from "./board-editor.ts";
+import { Icon } from "./Icon.tsx";
+
+/** Undo, redo, and zoom, at the bottom right. */
+export function ViewBar({ editor }: { editor: BoardEditor }) {
+  const { zoom, canUndo, canRedo } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  return (
+    <div className="view-bar bar" role="toolbar" aria-label="Undo and zoom">
+      <button type="button" className="icon-button" data-testid="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => editor.undo()}>
+        <Icon name="undo" />
+      </button>
+      <button type="button" className="icon-button" data-testid="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => editor.redo()}>
+        <Icon name="redo" />
+      </button>
+      <span className="bar-line" />
+      <button type="button" className="icon-button" aria-label="Zoom out" title="Zoom out (-)" onClick={() => editor.zoomBy(-2)}>
+        <Icon name="minus" />
+      </button>
+      <button type="button" className="text-button" data-testid="zoom-level" aria-label={`Zoom ${Math.round(zoom * 100)}%. Go back to 100%`} title="Back to 100% (0)" onClick={() => editor.zoomReset()}>
+        {Math.round(zoom * 100)}%
+      </button>
+      <button type="button" className="icon-button" aria-label="Zoom in" title="Zoom in (+)" onClick={() => editor.zoomBy(2)}>
+        <Icon name="plus" />
+      </button>
+      <button type="button" className="icon-button" data-testid="zoom-fit" aria-label="Show the whole board" title="Show the whole board (1)" onClick={() => editor.zoomFit()}>
+        <Icon name="fit" />
+      </button>
+    </div>
+  );
+}

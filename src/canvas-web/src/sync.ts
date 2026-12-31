@@ -1,7 +1,7 @@
 import { HocuspocusProvider, WebSocketStatus } from "@hocuspocus/provider";
 import { useSyncExternalStore } from "react";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { listNotes, reapplyNotes, type Note } from "board-model";
+import { listElements, listNotes, reapplyNotes, type BoardElement, type Note } from "board-model";
 import { offlineCopyName } from "./offline-copy.ts";
 import * as Y from "yjs";
 import { BOARD_RESET, createRefusal, signsOut, TOKEN_EXPIRED, type Refusal } from "./notices.ts";
@@ -40,15 +40,23 @@ export interface SyncAuth {
   subject: string;
 }
 
-/** The notes this browser still has to send: all of them when the copy is unsynced, none otherwise. */
-export function pendingNotes(doc: Y.Doc, state: { isSynced: boolean; unsyncedChanges: number }): Note[] {
-  if (state.isSynced && state.unsyncedChanges === 0) return [];
-  return listNotes(doc);
+/** An item as it was before a reset, which the page writes back. */
+export type PendingItem = Note | BoardElement;
+
+/** Every note and element of the board. */
+function allItems(doc: Y.Doc): PendingItem[] {
+  return [...listNotes(doc), ...listElements(doc)];
 }
 
-/** Writes the pending notes back into the board, and returns how many notes changed. */
-export function applyPending(doc: Y.Doc, pending: Note[]): number {
-  return reapplyNotes(doc, pending);
+/** The items this browser still has to send: all of them when the copy is unsynced, none otherwise. */
+export function pendingNotes(doc: Y.Doc, state: { isSynced: boolean; unsyncedChanges: number }): PendingItem[] {
+  if (state.isSynced && state.unsyncedChanges === 0) return [];
+  return allItems(doc);
+}
+
+/** Writes the pending items back into the board, and returns how many changed. The origin keeps them out of undo. */
+export function applyPending(doc: Y.Doc, pending: PendingItem[]): number {
+  return doc.transact(() => reapplyNotes(doc, pending), "reapply");
 }
 
 // The wait before a page asks again for a board that is mid-reset.
@@ -81,7 +89,7 @@ function sendRenewedTokens(provider: HocuspocusProvider, auth: SyncAuth): () => 
 export function createSync(
   boardName: string,
   auth?: SyncAuth,
-  recovery?: { pending?: Note[]; onReset?: (pending: Note[]) => void; onRenew?: (pending: Note[]) => void },
+  recovery?: { pending?: PendingItem[]; onReset?: (pending: PendingItem[]) => void; onRenew?: (pending: PendingItem[]) => void },
 ): Sync {
   const doc = new Y.Doc();
   const offlineCopy = new IndexeddbPersistence(offlineCopyName(boardName, auth?.subject), doc);
@@ -113,7 +121,7 @@ export function createSync(
         // The server refuses the board until its old history unloads, so the page tries again soon.
         if (!resetHandled) {
           resetHandled = true;
-          const pending = recovery?.pending?.length ? recovery.pending : listNotes(doc);
+          const pending = recovery?.pending?.length ? recovery.pending : allItems(doc);
           resetRetry = setTimeout(() => void offlineCopy.clearData().finally(() => recovery?.onReset?.(pending)), RESET_RETRY_MS);
         }
         return;

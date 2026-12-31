@@ -13,8 +13,12 @@
     "!src/App.tsx",
     "!src/TokenPanel.tsx",
     "!src/board-view.ts",
+    "!src/item-draw.ts",
+    "!src/selection-outline.ts",
+    "!src/text-editor.ts",
     "!src/voice-chat-fake.ts",
     "!src/hook-runtime.ts",
+    "!src/editor-harness.ts",
     "!src/env.d.ts"
   ],
   "reporters": [

@@ -1,17 +1,18 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000130-own-repository"
-version: "0.91.0"
+feature: "0000131-drawing-toolkit"
+version: "0.92.0"
 status: "active"
 type: "microfrontend"
 domain: "board"
-summary: "Signs people in, renders the board with PixiJS, edits notes through board-model, draws remote cursors, and joins the voice space of each board through proximity-client."
+summary: "Signs people in, renders the board with PixiJS, draws and edits notes, shapes, and text through board-model, draws remote cursors, and joins the voice space of each board through proximity-client."
 systemContext: "The browser app that people use. It replicates each board from sync-server."
 
 responsibilities:
   - "Render the board with pan and zoom"
-  - "Add, edit, move, and delete notes"
+  - "Add, edit, move, and delete notes, shapes, and text"
+  - "Select, resize, style, align, group, lock, order, copy, and undo items"
   - "Show the connection state and the cause of a refusal"
   - "Sign people in and out through Keycloak"
   - "Send the local cursor and draw named remote cursors"
@@ -87,7 +88,8 @@ data:
 scope:
   inScope:
   - "Render the board with pan and zoom"
-  - "Add, edit, move, and delete notes"
+  - "Add, edit, move, and delete notes, shapes, and text"
+  - "Select, resize, style, align, group, lock, order, copy, and undo items"
   - "Show the connection state and the cause of a refusal"
   - "Keep an offline copy of each board in IndexedDB"
   - "Sign people in and out through Keycloak"
@@ -97,11 +99,11 @@ scope:
   - "Send a Content-Security-Policy with the built page"
   - "Show board members, and let the owner invite and remove people"
   outOfScope:
-    - "Undo, a trash bin, and selecting more than one note"
+    - "A trash bin, and undo of other people's changes"
     - "Speaking indicators, input device choice, volume per voice, and room reverb"
     - "Video, and the relay of the media server"
     - "Text messages of the voice space"
-    - "Avatars, selection highlights, and follow mode"
+    - "Avatars, other people's selections, and follow mode"
     - "Password reset, ownership transfer, and a list of the person's boards"
     - "Offline page load while the web server is down"
   deferred: []
@@ -114,11 +116,11 @@ quality:
   testCoverage:
     unit: 76
     integration: 0
-    e2e: 48
+    e2e: 53
   techDebt:
     - "The sign-in chunk loads even when sign-in is off (ADR-0021)"
     - "Board view has no unit tests and relies on the Playwright suite"
-    - "drawNote rebuilds every note on each doc update"
+    - "listItems reads every item on each doc update"
   quirks:
     - "Note editor is a DOM textarea over the note because PixiJS has no text field"
     - "window.__board and window.__voice exist on the dev server only, and window.__voice only on a page that offers voice (ADR-0018)"

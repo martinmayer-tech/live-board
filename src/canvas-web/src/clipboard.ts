@@ -1,0 +1,31 @@
+import type { BoardEditor } from "./board-editor.ts";
+
+type Clipboard = Pick<BoardEditor, "copy" | "pasteFrom" | "deleteSelected">;
+
+/** True while the keyboard is in a text field, which copies and pastes for itself. */
+function inField(target: EventTarget | null): boolean {
+  const tag = (target as { tagName?: string } | null)?.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA";
+}
+
+/** Connects copy, cut, and paste of the page to the board. Returns a remover. */
+export function watchClipboard(page: Pick<Document, "addEventListener" | "removeEventListener">, editor: Clipboard): () => void {
+  const listen = (run: (data: DataTransfer) => boolean) => (e: ClipboardEvent) => {
+    if (inField(e.target) || !e.clipboardData) return;
+    if (run(e.clipboardData)) e.preventDefault();
+  };
+  const listeners = {
+    copy: listen((data) => editor.copy(data)),
+    cut: listen((data) => {
+      const copied = editor.copy(data);
+      if (copied) editor.deleteSelected();
+      return copied;
+    }),
+    paste: listen((data) => editor.pasteFrom(data)),
+  };
+  const names = ["copy", "cut", "paste"] as const;
+  for (const name of names) page.addEventListener(name, listeners[name]);
+  return () => {
+    for (const name of names) page.removeEventListener(name, listeners[name]);
+  };
+}

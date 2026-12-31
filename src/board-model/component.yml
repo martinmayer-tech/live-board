@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "board-model"
 name: "Board Model"
-feature: "0000121-whiteboard-on-service"
-version: "0.85.0"
+feature: "0000131-drawing-toolkit"
+version: "0.92.0"
 status: "active"
 type: "component-pack"
 domain: "board"
@@ -11,6 +11,7 @@ systemContext: "A library that canvas-web and sync-server import, so every compo
 
 responsibilities:
   - "Define the notes root and the note shape"
+  - "Define the elements root and the field rules of each kind (ADR-0112)"
   - "Validate note input and reject invalid values"
   - "Define the presence schema, its checks, and the user colour rule"
 
@@ -44,7 +45,16 @@ contract:
     - name: "createNote, moveNote, setNoteText, deleteNote"
       type: "function"
       description: "Write or remove one note in one Yjs transaction (ADR-0019)"
+    - name: "createElement, addItem, updateItems, deleteItems, pasteItems, reorderItems, groupItems, ungroupItems"
+      type: "function"
+      description: "Write notes and elements alike, each call in one Yjs transaction (ADR-0112)"
   outputs:
+    - name: "listItems"
+      type: "function"
+      description: "Notes and elements as plain objects, in drawing order"
+    - name: "itemsToJson, itemsFromJson"
+      type: "function"
+      description: "Items as JSON text and back, with every field checked"
     - name: "listNotes"
       type: "function"
       description: "Plain note objects sorted by id"

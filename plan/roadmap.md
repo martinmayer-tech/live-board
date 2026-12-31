@@ -108,8 +108,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 94 | 0000127-app-owned-setup | App-owned setup | The deployment guides explain the sign-in, the public addresses, and which repository owns each part, so a rebuild brings every part back. | dropped | |
 | 95 | 0000128-versioned-contract | Versioned contract | An app in another repository sees from one version whether an update breaks it, and CI refuses a breaking change without a new major version. | dropped | |
 | 96 | 0000129-who-is-talking | Who is talking | A page can light up each person while they talk, out of the people it hears. People can turn, which changes what they hear and how others hear them. | dropped | |
-| 97 | 0000130-own-repository | Own repository | The board has a repository and versions of its own, and uses the proximity service as any other app does. | active | |
-| 98 | 0000131-drawing-toolkit | Drawing toolkit | People draw shapes and text from a tool rail. They select, resize, style, align, group, lock, order, copy, and undo them together. | planned | pending |
+| 97 | 0000130-own-repository | Own repository | The board has a repository and versions of its own, and uses the proximity service as any other app does. | shipped | none |
+| 98 | 0000131-drawing-toolkit | Drawing toolkit | People draw shapes and text from a tool rail. They select, resize, style, align, group, lock, order, copy, and undo them together. | active | pending |
 | 99 | 0000132-connected-diagrams | Connected diagrams | Connectors join any two objects and follow them. They take labels, arrowheads, and three routes. | planned | pending |
 | 100 | 0000133-frames-and-templates | Frames and templates | A frame holds and moves its contents. A gallery fills a board for retrospectives, strategy, design, and planning. | planned | pending |
 | 101 | 0000134-ink-and-stamps | Ink and stamps | People draw by hand with a pen and a highlighter, rub out strokes, and add emoji stamps. | planned | pending |
@@ -332,3 +332,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T06:01:16Z: row 97 added. The human asked for a repository of its own for the board.
 - 2026-12-31T06:01:16Z: 0000130-own-repository set to active (first planned row).
 - 2026-12-31T07:25:57Z: rows 98 to 108 added. The human set the eleventh goal, a full collaboration platform (ADR-0111).
+- 2026-12-31T07:45:36Z: 0000130-own-repository set to shipped. It is the first commit of this repository, with no pull request.
+- 2026-12-31T07:45:36Z: 0000131-drawing-toolkit set to active (first planned row).

@@ -117,6 +117,8 @@
 | [ADR-0109](adr/0109-facing-and-who-is-talking.md) | Facing and who is talking | accepted |
 | [ADR-0110](adr/0110-own-repository.md) | Own repository | accepted |
 | [ADR-0111](adr/0111-eleventh-goal-rows.md) | Eleventh goal rows | accepted |
+| [ADR-0112](adr/0112-elements-beside-notes.md) | Elements beside notes | accepted |
+| [ADR-0113](adr/0113-board-editor-apart-from-drawing.md) | Board editor apart from drawing | accepted |
 
 ## Status key
 
