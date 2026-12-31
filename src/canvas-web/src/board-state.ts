@@ -24,6 +24,8 @@ export interface BoardState {
   ink: Readonly<Record<InkTool, InkLook>>;
   canUndo: boolean;
   canRedo: boolean;
+  /** True while the list of keys shows. */
+  help: boolean;
 }
 
 export const START_STATE: BoardState = {
@@ -35,6 +37,7 @@ export const START_STATE: BoardState = {
   ink: { pen: { stroke: "#1f2328", strokeWidth: 4 }, highlighter: { stroke: "#ffd60a", strokeWidth: 20 } },
   canUndo: false,
   canRedo: false,
+  help: false,
 };
 
 /** Holds one value, and tells listeners when a field of it changes. */

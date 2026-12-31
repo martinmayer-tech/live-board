@@ -102,6 +102,7 @@ export function sameLook<T extends { id: string }>(a: T, b: T): boolean {
 }
 
 function sameFields(a: object, b: object, counts: (field: string) => boolean): boolean {
+  if (a === b) return true;
   const [before, after] = [a as Record<string, unknown>, b as Record<string, unknown>];
   return Object.keys(after).every((field) => !counts(field) || before[field] === after[field]);
 }

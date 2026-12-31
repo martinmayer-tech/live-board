@@ -23,6 +23,7 @@ import { SessionBar } from "./SessionBar.tsx";
 import { VoteLayer } from "./vote-layer.ts";
 import { StyleBar } from "./StyleBar.tsx";
 import { ToolRail } from "./ToolRail.tsx";
+import { KeyHelp } from "./KeyHelp.tsx";
 import { ViewBar } from "./ViewBar.tsx";
 import { watchClipboard } from "./clipboard.ts";
 import { BoardVoice } from "./board-voice.ts";
@@ -92,7 +93,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
     if (!host || !overlay) return;
     let cancelled = false;
     let view: BoardView | undefined;
-    const onItems = (_: unknown, items: readonly BoardItem[]) => {
+    const onItems = (items: readonly BoardItem[]) => {
       setItemCount(items.length);
       session.setItems(items);
       drawVotes();
@@ -239,6 +240,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
           {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} />}
           {!viewOnly && <StyleBar editor={tools.editor} />}
           <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} />
+          <KeyHelp editor={tools.editor} />
           <Comments comments={tools.comments} editor={tools.editor} />
           <SessionBar session={tools.session} editor={tools.editor}>
             <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle} />

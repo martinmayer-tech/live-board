@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000140-agent-parity"
-version: "0.101.0"
+feature: "0000141-scale-and-access"
+version: "0.102.0"
 status: "active"
 type: "microfrontend"
 domain: "board"
@@ -32,6 +32,7 @@ responsibilities:
   - "Show pictures, and save a board as PNG, SVG, or JSON"
   - "List the boards of a person on a home page, and show a board to viewers without tools"
   - "Turn a flowchart in Mermaid text into boxes and links"
+  - "Draw only what shows, and work from the keyboard"
 
 exceptions:
     - "Own board data"
@@ -125,7 +126,7 @@ quality:
   testCoverage:
     unit: 76
     integration: 0
-    e2e: 98
+    e2e: 101
   techDebt:
     - "The sign-in chunk loads even when sign-in is off (ADR-0021)"
     - "Board view has no unit tests and relies on the Playwright suite"

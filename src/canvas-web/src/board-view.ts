@@ -1,8 +1,9 @@
 import { Application, CanvasTextMetrics, Container, Graphics, Rectangle, Text, TextStyle, Texture } from "pixi.js";
-import { listItems, listNotes, type BoardItem, type Note } from "board-model";
-import * as Y from "yjs";
+import { ItemReader, type BoardItem } from "board-model";
+import type * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
 import { diffItems, gridLayout, sameLook, textResolution, wheelSteps } from "./board-input.ts";
+import { inSight, readable } from "./board-sight.ts";
 import { coverCamera, screenToWorld, worldToScreen, zoomAt } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
 import type { View } from "board-model";
@@ -12,6 +13,10 @@ import { scaleFor, type Drawing } from "./board-export.ts";
 import { watchPixelRatio } from "./pixel-ratio.ts";
 import { SelectionOutline } from "./selection-outline.ts";
 
+/** How many texts one frame draws anew. The rest follow in the next frames, so a zoom never stops for them. */
+const TEXTS_PER_FRAME = 60;
+/** Text keeps its last drawing until a zoom has rested this long. */
+const ZOOM_REST_MS = 120;
 const HELPER_COLOUR = 0x2f5bd3;
 
 /** True over a list, a dialog, or a text field, where the wheel scrolls and doesn't zoom the board. */
@@ -24,8 +29,10 @@ export class BoardView {
   private readonly outline: SelectionOutline;
   private readonly grid = new Graphics();
   private readonly helpers = new Graphics();
-  private readonly world = new Container({ sortableChildren: true });
-  /** One container per item id, so an update redraws only the items it changed (ADR-0014). */
+  /** A render group moves as one on the graphics card, so a pan packs no object again. PixiJS looks for no pointer in it. */
+  private readonly world = new Container({ sortableChildren: true, isRenderGroup: true, eventMode: "none" });
+  private readonly reader: ItemReader;
+  /** One container for each item that came into sight, so an update redraws only what it changed (ADR-0014, ADR-0123). */
   private readonly views = new Map<string, Container>();
   /** The item whose text a textarea covers. */
   private covered: string | null = null;
@@ -48,13 +55,26 @@ export class BoardView {
   private readonly onDocUpdate = () => this.refreshItems();
   /** True when the camera has changed since the grid was last drawn (ADR-0092). */
   private gridStale = false;
-  /** Runs once a frame, before the render, so the grid never lags the notes (ADR-0092). */
+  /** True when the next frame has something new to show, so a board at rest costs nothing (ADR-0123). */
+  private stale = true;
+  /** True while some text waits for a later frame. */
+  private behind = false;
+  private zoomedAt = Number.NEGATIVE_INFINITY;
+  private lastZoom = 1;
+  /** The resolution at which each object last drew its text. */
+  private readonly sharpness = new WeakMap<Container, number>();
+  /** Runs once a frame, and draws the grid before the render, so it never lags the notes (ADR-0092). */
   private readonly onFrame = () => {
+    if (!this.stale && (!this.behind || this.zooming)) return;
     if (this.gridStale) this.drawGrid();
+    this.showItems();
+    this.stale = false;
+    this.app.render();
   };
   private readonly onResize = () => {
     // PixiJS renders straight after a resize, so the grid cannot wait for the next frame (ADR-0092).
     this.drawGrid();
+    this.showItems();
     this.editor.refresh();
   };
 
@@ -62,8 +82,9 @@ export class BoardView {
     private readonly app: Application,
     private readonly doc: Y.Doc,
     private readonly overlay: HTMLElement,
-    private readonly onNotesChange: (notes: Note[], items: readonly BoardItem[]) => void,
+    private readonly onItems: (items: readonly BoardItem[]) => void,
   ) {
+    this.reader = new ItemReader(doc);
     this.editor = new BoardEditor(doc, this.surface());
     this.outline = new SelectionOutline({
       resize: (e, handle) => this.onGrip(e, () => this.editor.resize(e, handle, this.worldPoint(e))),
@@ -101,7 +122,7 @@ export class BoardView {
     host: HTMLElement,
     overlay: HTMLElement,
     doc: Y.Doc,
-    onNotesChange: (notes: Note[], items: readonly BoardItem[]) => void,
+    onItems: (items: readonly BoardItem[]) => void,
   ): Promise<BoardView> {
     const app = new Application();
     await app.init({
@@ -112,7 +133,7 @@ export class BoardView {
       resolution: window.devicePixelRatio || 1,
       preference: "webgl",
     });
-    const view = new BoardView(app, doc, overlay, onNotesChange);
+    const view = new BoardView(app, doc, overlay, onItems);
     view.mount(host);
     return view;
   }
@@ -188,6 +209,7 @@ export class BoardView {
     this.editor.destroy();
     this.outline.element.remove();
     this.doc.off("update", this.onDocUpdate);
+    this.reader.stop();
     this.app.renderer.off("resize", this.onResize);
     this.app.ticker.remove(this.onFrame);
     this.app.destroy(true, { children: true });
@@ -207,9 +229,13 @@ export class BoardView {
     canvas.dataset["testid"] = "board-canvas";
     // The canvas takes focus on a press, so it receives the delete keys.
     canvas.tabIndex = 0;
-    canvas.ariaLabel = "Board";
+    canvas.ariaLabel = "Board. Press Enter to select an object, and question mark for the keys";
+    // A screen reader then leaves the keys to the board, and SelectionStatus says what they do.
+    canvas.role = "application";
     host.prepend(canvas);
     this.overlay.append(this.outline.element);
+    // The canvas hands its events to the editor, so PixiJS needs none.
+    this.app.stage.eventMode = "none";
     this.app.stage.addChild(this.grid, this.world, this.helpers);
 
     canvas.addEventListener("pointerdown", (e) => this.editor.pointerDown(e, this.worldPoint(e)));
@@ -232,10 +258,15 @@ export class BoardView {
     canvas.addEventListener("blur", () => this.editor.releaseKeys());
     // The 2D canvas fallback never fires these.
     canvas.addEventListener("webglcontextlost", () => this.onSurfaceLost?.(true));
-    canvas.addEventListener("webglcontextrestored", () => this.onSurfaceLost?.(false));
+    canvas.addEventListener("webglcontextrestored", () => {
+      this.stale = true;
+      this.onSurfaceLost?.(false);
+    });
     // The renderer fires resize after it applies the new size, so the grid reads the new screen.
     this.app.renderer.on("resize", this.onResize);
-    // PixiJS renders at low priority, so this normal priority callback runs first (ADR-0092).
+    // The view renders by itself, and only when something changed (ADR-0123).
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- PixiJS finds the callback by the function and its context.
+    this.app.ticker.remove(this.app.render, this.app);
     this.app.ticker.add(this.onFrame);
     this.doc.on("update", this.onDocUpdate);
     // A browser zoom or a move to another monitor changes the ratio, so the renderer follows it (ADR-0060).
@@ -275,35 +306,38 @@ export class BoardView {
     this.applyCamera();
   }
 
+  private get zooming(): boolean {
+    return performance.now() - this.zoomedAt < ZOOM_REST_MS;
+  }
+
   private applyCamera(): void {
+    if (this.camera.zoom !== this.lastZoom) this.zoomedAt = performance.now();
+    this.lastZoom = this.camera.zoom;
     this.world.scale.set(this.camera.zoom);
     this.world.position.set(-this.camera.x * this.camera.zoom, -this.camera.y * this.camera.zoom);
-    this.applyTextResolution();
+    this.textRes = textResolution(this.app.renderer.resolution, this.camera.zoom);
     this.gridStale = true;
+    this.stale = true;
     this.editor.refresh();
     if (!this.following) this.onOwnMove?.();
     this.onCameraChange?.();
   }
 
-  /** Redraws text only when its power of two resolution changes, so most wheel ticks cost nothing. */
-  private applyTextResolution(): void {
-    const next = textResolution(this.app.renderer.resolution, this.camera.zoom);
-    if (next === this.textRes) return;
-    this.textRes = next;
-    for (const view of this.views.values()) {
-      const text = view.children[1];
-      if (text instanceof Text) text.resolution = next;
-    }
-  }
+  /** What the drawn dots depend on, apart from their place. */
+  private gridKey = "";
 
-  /** Draws dots in screen space for the visible part only, so the grid has no edge. */
+  /** Draws dots in screen space for the visible part only, so the grid has no edge. A pan only shifts them. */
   private drawGrid(): void {
     this.gridStale = false;
     const { width, height } = this.app.screen;
     const { first, step, radius } = gridLayout(this.camera);
+    this.grid.position.set(first.x, first.y);
+    const key = [step, radius, width, height].join();
+    if (key === this.gridKey) return;
+    this.gridKey = key;
     this.grid.clear();
-    for (let x = first.x; x < width; x += step) {
-      for (let y = first.y; y < height; y += step) {
+    for (let x = 0; x < width + step; x += step) {
+      for (let y = 0; y < height + step; y += step) {
         this.grid.circle(x, y, radius);
       }
     }
@@ -312,6 +346,7 @@ export class BoardView {
 
   /** Draws the guide lines and the drag box in screen space, so they stay thin at any zoom. */
   private drawHelpers(lines: readonly GuideLine[], box: Box | null): void {
+    this.stale = true;
     this.helpers.clear();
     for (const { axis, at, from, to } of lines) {
       const a = worldToScreen(this.camera, axis === "x" ? { x: at, y: from } : { x: from, y: at });
@@ -328,31 +363,60 @@ export class BoardView {
 
   /** Draws the stroke that a hand is still making, in place of the other helpers. */
   private drawStroke(line: readonly Point[], look: Parameters<typeof strokeInk>[2]): void {
+    this.stale = true;
     this.helpers.clear();
     strokeInk(this.helpers, line.map((point) => worldToScreen(this.camera, point)), { ...look, strokeWidth: look.strokeWidth * this.camera.zoom });
   }
 
   private coverText(id: string | null): void {
-    const show = (item: string | null, visible: boolean) => {
-      const text = item && this.views.get(item)?.children[1];
-      if (text) text.visible = visible;
-    };
-    show(this.covered, true);
     this.covered = id;
-    show(id, false);
+    this.showItems();
+  }
+
+  /** Draws what came into sight, and hides what left it or is too small to read (ADR-0123). */
+  private showItems(): void {
+    this.stale = true;
+    const { visible, camera } = this;
+    let left = this.zooming ? 0 : TEXTS_PER_FRAME;
+    this.behind = false;
+    for (const [index, item] of this.items.entries()) {
+      let view = this.views.get(item.id);
+      const seen = inSight(item, visible);
+      if (!view) {
+        if (!seen) continue;
+        view = drawItem(item, this.textRes, this.textureOf);
+        this.views.set(item.id, view);
+        this.world.addChild(view);
+      }
+      view.visible = seen;
+      // The reader sorts from back to front, and that order is the draw order.
+      view.zIndex = index;
+      const text = view.children[1];
+      if (!(text instanceof Text)) continue;
+      text.visible = item.id !== this.covered && readable(item, camera.zoom);
+      if (!seen || !text.visible || !text.text || this.sharpness.get(view) === this.textRes) continue;
+      if (left-- > 0) {
+        text.resolution = this.textRes;
+        this.sharpness.set(view, this.textRes);
+      } else {
+        // Text of another size stays until its turn, and new text waits out of sight.
+        text.visible = this.sharpness.has(view);
+        this.behind = true;
+      }
+    }
   }
 
   private refreshItems(): void {
-    const next = listItems(this.doc).map(this.mask);
+    const next = this.reader.read().map(this.mask);
     const { added, changed, removed } = diffItems(this.items, next);
     const before = new Map(this.items.map((item) => [item.id, item]));
     const after = new Map(next.map((item) => [item.id, item]));
     // A move only shifts the container, so its text does not redraw (ADR-0092).
     const waiting = next.filter((item) => item.kind === "image" && this.pictureCame.has(item.picture) && !added.includes(item.id) && !changed.includes(item.id)).map((item) => item.id);
     const redrawn = [...waiting, ...changed.filter((id) => {
-      const [old, item, view] = [before.get(id), after.get(id), this.views.get(id)];
-      if (!old || !item || !view || !sameLook(old, item)) return true;
-      view.position.set(item.x, item.y);
+      const [old, item] = [before.get(id), after.get(id)];
+      if (!old || !item || !sameLook(old, item)) return true;
+      this.views.get(id)?.position.set(item.x, item.y);
       return false;
     })];
     // An unchanged item keeps its object, so the bars know that nothing happened to it.
@@ -362,19 +426,8 @@ export class BoardView {
       this.views.get(id)?.destroy({ children: true });
       this.views.delete(id);
     }
-    const redraw = new Set([...added, ...redrawn]);
-    this.items.forEach((item, index) => {
-      if (redraw.has(item.id)) {
-        const view = drawItem(item, this.textRes, this.textureOf);
-        this.views.set(item.id, view);
-        this.world.addChild(view);
-      }
-      // listItems sorts from back to front, and that order is the draw order.
-      const view = this.views.get(item.id);
-      if (view) view.zIndex = index;
-    });
-    if (this.covered && redraw.has(this.covered)) this.coverText(this.covered);
+    this.showItems();
     this.editor.refresh();
-    this.onNotesChange(listNotes(this.doc), this.items);
+    this.onItems(this.items);
   }
 }

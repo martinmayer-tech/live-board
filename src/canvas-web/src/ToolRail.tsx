@@ -12,6 +12,7 @@ import { unionOf } from "./geometry.ts";
 import { FONT } from "./item-text.ts";
 import { SvgItems } from "./SvgItems.tsx";
 import { partItems, templateItems } from "./templates.ts";
+import { SHAPE_LABELS } from "./shape-labels.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 import { DiagramDialog } from "./DiagramDialog.tsx";
 
@@ -24,21 +25,6 @@ const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "frame" }, label: "Frame", keys: "F", icon: "frame" },
   { tool: { name: "comment" }, label: "Comment", keys: "C", icon: "comment" },
 ];
-
-export const SHAPE_LABELS: Record<ShapeName, string> = {
-  rect: "Rectangle",
-  round: "Rounded rectangle",
-  ellipse: "Ellipse",
-  diamond: "Diamond",
-  triangle: "Triangle",
-  parallelogram: "Parallelogram",
-  hexagon: "Hexagon",
-  cylinder: "Cylinder",
-  document: "Document",
-  star: "Star",
-  arrow: "Block arrow",
-  cloud: "Cloud",
-};
 
 export function ShapeIcon({ shape }: { shape: ShapeName }) {
   const [w, h] = [24, shape === "ellipse" || shape === "star" ? 24 : 18];

@@ -128,6 +128,7 @@
 | [ADR-0120](adr/0120-pictures-beside-the-document.md) | Pictures beside the document | accepted |
 | [ADR-0121](adr/0121-a-home-page-and-viewers.md) | A home page and viewers | accepted |
 | [ADR-0122](adr/0122-agents-work-with-every-object.md) | Agents work with every object | accepted |
+| [ADR-0123](adr/0123-draw-only-what-shows.md) | Draw only what shows | accepted |
 
 ## Status key
 

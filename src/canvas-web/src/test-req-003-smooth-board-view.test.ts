@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Container, Graphics, Text, Ticker, UPDATE_PRIORITY } from "pixi.js";
-import { beginTextEdit, createNote, moveNote } from "board-model";
+import { addItem, beginTextEdit, createNote, moveNote, updateItems } from "board-model";
 import * as Y from "yjs";
 import { BoardView } from "./board-view.ts";
 
@@ -49,7 +49,7 @@ class FakeApp {
   private now = 0;
   constructor() {
     FakeApp.last = this;
-    this.ticker.add(this.render, undefined, UPDATE_PRIORITY.LOW);
+    this.ticker.add(this.render, this, UPDATE_PRIORITY.LOW);
   }
   init = () => Promise.resolve();
   frame(): void {
@@ -185,5 +185,115 @@ describe("req-003-smooth-board-view", () => {
     view.destroy();
     app.frame();
     expect(clear).not.toHaveBeenCalled();
+  });
+});
+
+describe("req-001-large-board: the view does only the work that shows", () => {
+  const settle = () => {
+    app.frame();
+    app.render.mockClear();
+  };
+  /** Lets a zoom rest, so the text may draw again. */
+  const rest = () => {
+    const later = performance.now() + 1_000;
+    vi.spyOn(performance, "now").mockReturnValue(later);
+  };
+  const shape = (x: number, y: number, text = "", more: object = {}) => addItem(doc, { kind: "shape", shape: "rect", x, y, w: 100, h: 60, text, ...more });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("AC-1: a board at rest renders no frame, and each change renders one", () => {
+    settle();
+    app.frame();
+    expect(app.render).not.toHaveBeenCalled();
+    const id = shape(10, 10);
+    app.frame();
+    app.frame();
+    expect(app.render).toHaveBeenCalledTimes(1);
+    updateItems(doc, new Map([[id, { fill: "#ff0000" }]]));
+    app.frame();
+    app.canvas.fire("webglcontextrestored", {});
+    app.frame();
+    app.frame();
+    expect(app.render).toHaveBeenCalledTimes(3);
+  });
+
+  it("AC-1: an object is drawn once it comes near the view, and hidden once it leaves", () => {
+    const [near, far] = [shape(10, 10), shape(5_000, 0)];
+    expect(world().children).toHaveLength(1);
+    const drawnNear = world().children[0]!;
+    view.editor.lookAt({ x: 5_000, y: 0 });
+    app.frame();
+    expect(world().children).toHaveLength(2);
+    expect(world().children.map((child) => child.visible)).toEqual([false, true]);
+    // A move out of sight still counts when the object comes back.
+    updateItems(doc, new Map([[near, { x: 40 }], [far, { x: 9_000 }]]));
+    view.editor.lookAt({ x: 0, y: 0 });
+    app.frame();
+    expect([drawnNear.visible, drawnNear.x]).toEqual([true, 40]);
+    expect(world().children[1]?.visible).toBe(false);
+  });
+
+  it("AC-1: the draw order follows the board, also for an object that came late", () => {
+    shape(5_000, 0, "low", { z: 1 });
+    shape(10, 10, "high", { z: 2 });
+    view.editor.lookAt({ x: 2_500, y: 0 });
+    view.editor.zoomBy(-22);
+    app.frame();
+    const order = [...world().children].sort((a, b) => a.zIndex - b.zIndex).map((child) => (child.children[1] as Text).text);
+    expect(order).toEqual(["low", "high"]);
+  });
+
+  it("AC-1: text too small to read stays away, and comes back once a zoom rests", () => {
+    shape(10, 10, "words");
+    app.frame();
+    const text = drawn("words").children[1]!;
+    expect(text.visible).toBe(true);
+    view.editor.zoomBy(-30);
+    app.frame();
+    expect(text.visible).toBe(false);
+    view.editor.zoomBy(30);
+    app.frame();
+    expect(text.visible).toBe(true);
+  });
+
+  it("AC-1: a frame draws only some texts anew, and the next frames do the rest", () => {
+    doc.transact(() => {
+      for (let i = 0; i < 150; i++) shape((i % 15) * 20, Math.floor(i / 15) * 20, `t${i}`);
+    });
+    const shown = () => world().children.filter((child) => child.children[1]?.visible).length;
+    const sharp = (resolution: number) => world().children.filter((child) => (child.children[1] as Text).resolution === resolution && child.children[1]?.visible).length;
+    const first = shown();
+    expect(first).toBeLessThan(150);
+    for (let i = 0; i < 4; i++) app.frame();
+    expect(shown()).toBe(150);
+    settle();
+    app.frame();
+    expect(app.render).not.toHaveBeenCalled();
+    // During a zoom the old text stays, and it sharpens after.
+    view.editor.zoomBy(8);
+    app.frame();
+    const before = sharp(1);
+    expect(before).toBeGreaterThan(0);
+    app.render.mockClear();
+    app.frame();
+    expect(app.render).not.toHaveBeenCalled();
+    rest();
+    for (let i = 0; i < 4; i++) app.frame();
+    expect(sharp(1)).toBe(0);
+  });
+
+  it("AC-1: a pan shifts the grid and draws no dot again", () => {
+    settle();
+    const clear = vi.spyOn(grid(), "clear");
+    view.editor.lookAt({ x: 410, y: 305 });
+    app.frame();
+    expect(clear).not.toHaveBeenCalled();
+    expect([grid().x, grid().y]).toEqual([-10, -5]);
+  });
+
+  it("AC-1: only a note whose text may not fit gets a mask", () => {
+    addNote(0, 0, "short");
+    addNote(0, 200, "long ".repeat(200));
+    expect(world().children.map((note) => note.children.length).sort()).toEqual([2, 3]);
   });
 });

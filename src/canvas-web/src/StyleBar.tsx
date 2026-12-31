@@ -8,7 +8,8 @@ import { isBox } from "./item-shape.ts";
 import { frameName, framesInOrder } from "./prototype.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
 import { Swatches } from "./Swatches.tsx";
-import { SHAPE_LABELS, ShapeIcon } from "./ToolRail.tsx";
+import { SHAPE_LABELS } from "./shape-labels.ts";
+import { ShapeIcon } from "./ToolRail.tsx";
 
 interface ActionProps {
   icon: IconName;

@@ -1,6 +1,6 @@
 import {
   BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, ungroupItems,
-  updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side,
+  updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -187,6 +187,12 @@ export class BoardEditor {
     this.surface.canvas.style.cursor = { select: "default", hand: "grab", text: "text" }[tool.name as string] ?? "crosshair";
   }
 
+  /** Shows the list of keys, or gives the board the keyboard back. */
+  showHelp(help: boolean): void {
+    this.state.set({ help });
+    if (!help) this.focus();
+  }
+
   setInk(tool: InkTool, look: Partial<InkLook>): void {
     const { ink } = this.state.get();
     this.state.set({ ink: { ...ink, [tool]: { ...ink[tool], ...look } } });
@@ -297,6 +303,22 @@ export class BoardEditor {
 
   nudge(dx: number, dy: number): void {
     this.step(() => updateItems(this.doc, new Map(this.movers().map((item) => [item.id, movePatch(item, dx, dy)]))));
+  }
+
+  /** Makes the selected objects wider or taller, with their top left corners in place. */
+  sizeBy(dw: number, dh: number): void {
+    const boxes = this.movable().filter(isBox);
+    const patches = boxes.map((item): [string, ItemPatch] => {
+      const sides = sidesOf(item);
+      // A picture and a stamp keep their shape. A text block takes its height from its words.
+      const scale = Math.max((item.w + dw) / item.w, sides[0] / item.w) * Math.max((item.h + dh) / item.h, sides[0] / item.h);
+      if (item.kind === "image" || item.kind === "stamp") return [item.id, { w: clamp(item.w * scale, sides), h: clamp(item.h * scale, sides) }];
+      return [item.id, { w: clamp(item.w + dw, sides), ...(item.kind === "text" ? {} : { h: clamp(item.h + dh, sides) }) }];
+    });
+    this.step(() => {
+      updateItems(this.doc, new Map(patches));
+      this.fitTexts(boxes.map((item) => item.id));
+    });
   }
 
   duplicate(): void {
@@ -630,8 +652,7 @@ export class BoardEditor {
     if (tool.name === "eraser") return this.erase(world);
     if (tool.name === "pen" || tool.name === "highlighter") return this.drawInk(tool.name, world);
     if (tool.name === "stamp") {
-      const at = { x: world.x - STAMP_SIZE / 2, y: world.y - STAMP_SIZE / 2, w: STAMP_SIZE, h: STAMP_SIZE };
-      this.step(() => addItem(this.doc, { kind: "stamp", stamp: tool.stamp, ...at }));
+      this.placeStamp(tool.stamp, world);
       return null;
     }
     if (tool.name === "comment") {
@@ -644,6 +665,33 @@ export class BoardEditor {
       return null;
     }
     return this.draw(tool, world);
+  }
+
+  private placeStamp(stamp: Stamp, { x, y }: Point): void {
+    this.step(() => addItem(this.doc, { kind: "stamp", stamp, x: x - STAMP_SIZE / 2, y: y - STAMP_SIZE / 2, w: STAMP_SIZE, h: STAMP_SIZE }));
+  }
+
+  /** Does what a click in the middle of the view would do, for a person without a pointer. */
+  private placeInMiddle(): boolean {
+    const { tool } = this.state.get();
+    const middle = this.viewMiddle();
+    switch (tool.name) {
+      case "note": case "text": case "shape": case "frame":
+        this.draw(tool, middle).end?.();
+        return true;
+      case "stamp":
+        this.placeStamp(tool.stamp, middle);
+        return true;
+      case "part":
+        this.placePart(tool.part, middle);
+        return true;
+      case "comment":
+        this.setTool({ name: "select" });
+        this.onComment?.(middle, itemAt(this.surface.items, middle));
+        return true;
+      default:
+        return false;
+    }
   }
 
   /** Puts a part of a screen under the pointer. */
@@ -835,6 +883,7 @@ export class BoardEditor {
       this.spaceDown = true;
       return true;
     }
+    if (e.key === "Enter" && this.placeInMiddle()) return true;
     const command = keyCommand(e, this.selected.size);
     if (command) this.run(command);
     return command !== null;
@@ -854,6 +903,8 @@ export class BoardEditor {
       case "tool": return this.setTool(command.tool);
       case "order": return this.order(command.move);
       case "nudge": return this.nudge(command.dx, command.dy);
+      case "size": return this.sizeBy(command.dw, command.dh);
+      case "help": return this.showHelp(true);
       case "grow": return this.grow(command.side);
       case "cycle": return this.cycle(command.by);
       case "undo": return this.undo();

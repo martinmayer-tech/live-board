@@ -110,6 +110,10 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `addFacts(doc, inputs)` adds objects that name each other, and returns their ids. `changeFacts(doc, changes)` changes objects. Both throw a `BoardModelError` that names the bad object. They may leave a part behind, so run them on a copy.
 - `diagramFromText(text)` gives `{ items, w, h }` for `addFacts`, or `{ problem }`. A text holds at most 20,000 characters, 200 boxes, and 500 links.
 
+## Reading a large board (ADR-0123)
+
+`new ItemReader(doc)` watches a document. `read()` gives the list of `listItems`, and reads only what changed since the last call. An object that didn't change stays the same object. `stop()` ends the watch.
+
 ## Ink (ADR-0116)
 
 - `points` is a string of pairs, such as `0,0 5000,10000`. Each number is a share of the box, from 0 to 10,000.
