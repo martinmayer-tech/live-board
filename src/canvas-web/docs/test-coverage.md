@@ -105,3 +105,5 @@ For 0000133, `src/test-req-001-frames.test.ts` runs the editor over a frame and 
 For 0000134, `src/test-req-001-ink.test.ts` covers the lines, the pen, the eraser, and the stamps. `e2e/test-req-001-ink-and-stamps.spec.ts` holds 2 tests, one with two browsers.
 
 For 0000135, `src/test-req-001-board-session.test.ts` covers the session. `e2e/test-req-001-workshop-tools.spec.ts` holds 4 tests with two browsers each.
+
+For 0000136, `src/test-req-001-prototypes.test.ts` covers the order of frames, the links, the parts, and the SVG drawing. `e2e/test-req-001-prototypes.spec.ts` holds 2 tests.

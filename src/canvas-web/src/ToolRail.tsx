@@ -5,6 +5,11 @@ import type { BoardEditor } from "./board-editor.ts";
 import type { Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { shapeDetails, shapeOutline } from "./shape-path.ts";
+import { PARTS } from "./wireframes.ts";
+import { unionOf } from "./geometry.ts";
+import { FONT } from "./item-text.ts";
+import { SvgItems } from "./SvgItems.tsx";
+import { partItems } from "./templates.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 
 const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
@@ -46,10 +51,32 @@ export function ShapeIcon({ shape }: { shape: ShapeName }) {
   );
 }
 
+function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
+  return (
+    <div className="rail-panel parts-panel bar" role="group" aria-label="Screens and parts" data-testid="parts-panel">
+      {PARTS.map((part) => {
+        const items = partItems(part);
+        const box = unionOf(items);
+        const isScreen = items[0]?.kind === "frame";
+        return (
+          <button key={part.id} type="button" className="part-card" data-testid={`part-${part.id}`} onClick={() => onPick(part.id)}>
+            {box && (
+              <svg viewBox={`${box.x - 4} ${box.y - 4} ${box.w + 8} ${box.h + 8}`} fontFamily={FONT} aria-hidden="true">
+                {isScreen ? <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#ffffff" stroke="#81858c" strokeWidth={box.h / 60} /> : <SvgItems items={items} />}
+              </svg>
+            )}
+            {part.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The tools at the left edge. A press on the board then uses the chosen one. */
 export function ToolRail({ editor }: { editor: BoardEditor }) {
   const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
-  const [open, setOpen] = useState<"shapes" | "stamps" | null>(null);
+  const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const choose = (next: Tool) => {
     setOpen(null);
@@ -57,7 +84,7 @@ export function ToolRail({ editor }: { editor: BoardEditor }) {
     editor.focus();
   };
   const drawing = tool.name === "pen" || tool.name === "highlighter" || tool.name === "eraser" ? tool.name : null;
-  const toggle = (panel: "shapes" | "stamps") => {
+  const toggle = (panel: "shapes" | "stamps" | "parts") => {
     if (drawing) editor.setTool({ name: "select" });
     setOpen(open === panel ? null : panel);
   };
@@ -77,6 +104,9 @@ export function ToolRail({ editor }: { editor: BoardEditor }) {
       <button type="button" className="icon-button" data-testid="tool-stamps" aria-label="Stamps" aria-expanded={open === "stamps"} aria-pressed={tool.name === "stamp"} title="Stamps (S)" onClick={() => toggle("stamps")}>
         <Icon name="stamp" />
       </button>
+      <button type="button" className="icon-button" data-testid="tool-parts" aria-label="Screens and parts" aria-expanded={open === "parts"} aria-pressed={tool.name === "part"} title="Screens and parts" onClick={() => toggle("parts")}>
+        <Icon name="wireframe" />
+      </button>
       <span className="bar-line across" />
       <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setGalleryOpen(true)}>
         <Icon name="templates" />
@@ -84,6 +114,7 @@ export function ToolRail({ editor }: { editor: BoardEditor }) {
       {galleryOpen && <TemplateGallery editor={editor} onClose={() => setGalleryOpen(false)} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}
       {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}
+      {open === "parts" && !drawing && <PartsPanel onPick={(part) => choose({ name: "part", part })} />}
       {open === "shapes" && !drawing && (
         <div className="rail-panel bar" role="group" aria-label="Shapes">
           {SHAPES.map((shape) => (

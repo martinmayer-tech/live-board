@@ -5,6 +5,7 @@ import type { BoardState } from "./board-state.ts";
 import { headParts } from "./connector-line.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { isBox } from "./item-shape.ts";
+import { frameName, framesInOrder } from "./prototype.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
 import { Swatches } from "./Swatches.tsx";
 import { SHAPE_LABELS, ShapeIcon } from "./ToolRail.tsx";
@@ -42,7 +43,7 @@ function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
   );
 }
 
-type Panel = "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
+type Panel = "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -70,6 +71,22 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
           )}
         </div>
       </>
+    );
+  }
+  if (panel === "link") {
+    const links = new Set(items.flatMap((item) => ("link" in item && item.link ? [item.link] : [])));
+    const chosen = links.size > 1 ? undefined : ([...links][0] ?? "");
+    const frames = framesInOrder(editor.shown.get().items);
+    return (
+      <div className="link-list" role="group" aria-label="Opens">
+        {frames.length === 0 && <p>Add a frame first. This object can then open it.</p>}
+        {frames.length > 0 && <button type="button" className="text-button" aria-pressed={chosen === ""} onClick={() => editor.link("")}>No link</button>}
+        {frames.map((frame) => (
+          <button key={frame.id} type="button" className="text-button" data-testid="link-frame" aria-pressed={chosen === frame.id} onClick={() => editor.link(frame.id)}>
+            {frameName(frame)}
+          </button>
+        ))}
+      </div>
     );
   }
   if (panel === "ends") {
@@ -179,6 +196,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
     ["line", "Line", <Dot key="i" ring colour={sharedValue(selected, "stroke")} />, allHave(selected, "stroke")],
     ["letters", "Text size and colour", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],
+    ["link", "Link to a frame", <Icon key="i" name="link" size={18} />, allHave(selected, "link")],
     ["arrange", "Arrange", <Icon key="i" name="arrange" size={18} />, true],
   ];
   const shown = panels.filter(([, , , fits]) => fits && !locked);

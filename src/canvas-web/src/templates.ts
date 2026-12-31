@@ -1,8 +1,9 @@
+import { button, card, field, grouped, picture, row, screens, tabBar, text as words, topBar, type Part } from "./wireframes.ts";
 import { addItem, listItems, type BoardItem, type NewItem, type ShapeName } from "board-model";
 import * as Y from "yjs";
 
 /** Ready boards for common sessions (ADR-0115). Each one is a frame with regions, prompts, and a few example notes. */
-export const TEMPLATE_GROUPS = ["Retrospectives", "Strategy", "Design", "Planning", "Alignment", "Diagrams"] as const;
+export const TEMPLATE_GROUPS = ["Retrospectives", "Strategy", "Design", "Planning", "Alignment", "Diagrams", "Prototypes"] as const;
 export type TemplateGroup = (typeof TEMPLATE_GROUPS)[number];
 export interface Template {
   id: string;
@@ -137,6 +138,46 @@ function sailboat(): NewItem[] {
 
 const now = (title: string, prompt: string, colour: string, notes: string[] = [""]): Region => ({ title, prompt, colour, notes });
 
+const PHONE = { w: 390, h: 844 };
+const withLink = (link: string, items: NewItem[]): NewItem[] => items.map((item) => ({ ...item, link }) as NewItem);
+
+function mobileApp(): NewItem[] {
+  const tabs = (chosen: number) => {
+    const [home, ...rest] = tabBar(0, 788, 390, ["Home", "Search", "Profile"], chosen);
+    return [...withLink("home", home ? [home] : []), ...rest];
+  };
+  return screens(PHONE, [
+    { id: "sign-in", name: "Sign in", content: [
+      ...grouped("logo", picture(135, 120, 120, 120)), words(20, 270, 350, "Welcome", 32, { bold: true, align: "center" }),
+      field(24, 360, 342, "Email"), field(24, 424, 342, "Password"), button(24, 500, 342, "Sign in", { link: "home" }),
+    ] },
+    { id: "home", name: "Home", content: [
+      ...topBar(0, 0, 390, "Home"), field(16, 72, 358, "Search"),
+      ...["First", "Second", "Third", "Fourth"].flatMap((title, i) => grouped(`row${i}`, row(16, 140 + i * 80, 358, title, { link: "detail" }))), ...tabs(0),
+    ] },
+    { id: "detail", name: "Detail", content: [
+      ...topBar(0, 0, 390, "First"), words(4, 14, 90, "‹ Back", 16, { textColour: "#2f5bd3", link: "home" }), ...grouped("photo", picture(0, 56, 390, 260)),
+      words(16, 340, 358, "First", 28, { bold: true }), words(16, 390, 358, "Say what a person learns here,\nand what they can do next."), button(24, 700, 342, "Done", { link: "home" }), ...tabs(-1),
+    ] },
+  ]);
+}
+
+function website(): NewItem[] {
+  const menu = () => [
+    ...topBar(0, 0, 1280, ""), words(32, 16, 160, "Company", 20, { bold: true, link: "start" }),
+    words(960, 18, 100, "Start", 16, { link: "start" }), words(1080, 18, 120, "Contact", 16, { link: "contact" }),
+  ];
+  return screens({ w: 1280, h: 800 }, [
+    { id: "start", name: "Start page", content: [
+      ...menu(), words(72, 150, 560, "Say what you do\nin one line", 48, { bold: true }), words(72, 300, 520, "Then say who it is for, and why they should care.", 20), button(80, 380, 200, "Get in touch", { link: "contact" }),
+      ...grouped("hero", picture(700, 130, 500, 330)), ...["One", "Two", "Three"].flatMap((title, i) => grouped(`card${i}`, card(80 + i * 380, 520, 360, title))),
+    ] },
+    { id: "contact", name: "Contact page", content: [
+      ...menu(), words(432, 130, 416, "Contact", 40, { bold: true }), field(440, 220, 400, "Name"), field(440, 288, 400, "Email"), field(440, 356, 400, "Message"), button(440, 440, 200, "Send", { link: "start" }),
+    ] },
+  ]);
+}
+
 export const TEMPLATES: readonly Template[] = [
   { id: "start-stop-continue", name: "Start, stop, continue", group: "Retrospectives", use: "Agree on changes after a sprint or a project.", build: regions("Start, stop, continue", [now("Start", "What should we begin?", GREEN), now("Stop", "What should we end?", PINK), now("Continue", "What works, and stays?", BLUE), now("Actions", "Who does what, and by when?", YELLOW)]) },
   { id: "mad-sad-glad", name: "Mad, sad, glad", group: "Retrospectives", use: "Talk about how the work felt.", build: regions("Mad, sad, glad", [now("Mad", "What made you angry?", PINK), now("Sad", "What let you down?", BLUE), now("Glad", "What made you happy?", GREEN)]) },
@@ -160,19 +201,29 @@ export const TEMPLATES: readonly Template[] = [
   { id: "flowchart", name: "Flowchart", group: "Diagrams", use: "Show steps and choices.", build: flowchart },
   { id: "org-chart", name: "Organisation chart", group: "Diagrams", use: "Show who works with whom.", build: orgChart },
   { id: "mind-map", name: "Mind map", group: "Diagrams", use: "Branch out from one idea.", build: mindMap },
+  { id: "mobile-app", name: "Mobile app", group: "Prototypes", use: "Play three linked phone screens, and change them.", build: mobileApp },
+  { id: "website", name: "Website", group: "Prototypes", use: "Play a start page and a contact page.", build: website },
 ];
 
 const built = new Map<string, readonly BoardItem[]>();
 
 /** The items of a template, checked and placed by the same rules as a board. */
-export function templateItems(template: Template): readonly BoardItem[] {
-  const known = built.get(template.id);
+export const templateItems = (template: Template): readonly BoardItem[] => itemsOf(`template:${template.id}`, () => template.build());
+
+/** The items of a part of a screen, in one group. */
+export const partItems = (part: Part): readonly BoardItem[] => itemsOf(`part:${part.id}`, () => {
+  const items = part.build();
+  return items.length > 1 ? grouped("part", items) : items;
+});
+
+function itemsOf(key: string, build: () => NewItem[]): readonly BoardItem[] {
+  const known = built.get(key);
   if (known) return known;
   const doc = new Y.Doc();
-  for (const [z, item] of template.build().entries()) addItem(doc, { ...item, z });
+  for (const [z, item] of build().entries()) addItem(doc, { ...item, z });
   const items = listItems(doc);
   doc.destroy();
-  built.set(template.id, items);
+  built.set(key, items);
   return items;
 }
 

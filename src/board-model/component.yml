@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "board-model"
 name: "Board Model"
-feature: "0000135-workshop-tools"
-version: "0.96.0"
+feature: "0000136-prototypes"
+version: "0.97.0"
 status: "active"
 type: "component-pack"
 domain: "board"

@@ -2,7 +2,7 @@ import type { TextItem, TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
-import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-draw.ts";
+import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
 import { FRAME_TITLE, frameTitleBox } from "./item-shape.ts";
 
 const MAX_TEXT = 2000;

@@ -1,0 +1,97 @@
+import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ElementOf } from "board-model";
+import { NOTE_PADDING } from "./board-input.ts";
+import type { Point } from "./camera.ts";
+import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
+import { drawnInk } from "./ink-line.ts";
+import { LABEL_PADDING, LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
+import { shapeDetails, shapeOutline } from "./shape-path.ts";
+
+/** One SVG element as plain data, so React can show it and an export can write it (ADR-0118). */
+export interface SvgNode {
+  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan";
+  attrs: Record<string, string | number>;
+  children?: SvgNode[];
+  text?: string;
+}
+
+const NOTE_LINE_HEIGHT = 1.2;
+const BOARD_COLOUR = "#f7f7f4";
+const DASHES = "8 6";
+const round = (value: number): number => Math.round(value * 100) / 100;
+const pointList = (points: readonly Point[]): string => points.map(({ x, y }) => `${round(x)},${round(y)}`).join(" ");
+const paint = (colour: string): string => (colour === NO_PAINT ? "none" : colour);
+
+type Label = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "align" | "bold">;
+
+/** Lines of text in a box. `middle` centres them from top to bottom. */
+function letters(label: Label, box: { x: number; y: number; w: number; h: number }, measure: Measure, middle: boolean, lineHeight = LINE_HEIGHT): SvgNode[] {
+  if (!label.text.trim()) return [];
+  const { fontSize, bold, align } = label;
+  const lines = wrapText(label.text, Math.max(1, box.w), (text) => measure(text, fontSize, bold));
+  const step = fontSize * lineHeight;
+  const top = middle ? box.y + (box.h - lines.length * step) / 2 : box.y;
+  const side = { left: 0, center: 0.5, right: 1 }[align];
+  const attrs = { fontSize, fill: label.textColour, textAnchor: ["start", "middle", "end"][side * 2] as string, ...(bold ? { fontWeight: 700 } : {}) };
+  // The baseline of a line is about four fifths down its letters.
+  const children = lines.map((text, i): SvgNode => ({ tag: "tspan", attrs: { x: round(box.x + box.w * side), y: round(top + i * step + (step - fontSize) / 2 + fontSize * 0.8) }, text }));
+  return [{ tag: "text", attrs, children }];
+}
+
+const inset = (item: { x: number; y: number; w: number; h: number }, by: number) => ({ x: item.x + by, y: item.y, w: item.w - 2 * by, h: item.h });
+
+function noteSvg(item: Extract<BoardItem, { kind: "note" }>, measure: Measure): SvgNode[] {
+  const box = { ...inset(item, NOTE_PADDING), y: item.y + NOTE_PADDING };
+  const [text] = letters({ text: item.text, textColour: "#222222", fontSize: item.fontSize, align: "left", bold: false }, box, measure, false, NOTE_LINE_HEIGHT);
+  // As on the board, text past the end of the note doesn't show (ADR-0059).
+  const inside = text?.children?.filter((line) => Number(line.attrs["y"]) <= item.y + item.h);
+  return [
+    { tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, rx: 8, fill: item.colour, stroke: "#1a1a1a", strokeOpacity: 0.12 } },
+    ...(text && inside?.length ? [{ ...text, children: inside }] : []),
+  ];
+}
+
+function shapeSvg(item: ElementOf<"shape">, measure: Measure): SvgNode[] {
+  const at = (line: readonly Point[]) => pointList(line.map(({ x, y }) => ({ x: x + item.x, y: y + item.y })));
+  const stroke = item.stroke === NO_PAINT || item.strokeWidth === 0 ? {} : { stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round", ...(item.dashed ? { strokeDasharray: DASHES } : {}) };
+  return [
+    { tag: "polygon", attrs: { points: at(shapeOutline(item.shape, item.w, item.h)), fill: paint(item.fill), ...stroke } },
+    ...shapeDetails(item.shape, item.w, item.h).map((line): SvgNode => ({ tag: "polyline", attrs: { points: at(line), fill: "none", ...stroke } })),
+    ...letters(item, inset(item, LABEL_PADDING), measure, true),
+  ];
+}
+
+function connectorSvg(item: Extract<BoardItem, { kind: "connector" }>, measure: Measure): SvgNode[] {
+  const { line, heads } = connectorDrawing(item);
+  const stroke = { stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round" };
+  const middle = middleOf(connectorPoints(item));
+  const [label] = letters({ ...item, align: "center" }, { x: middle.x - LABEL_WIDTH / 2, y: middle.y, w: LABEL_WIDTH, h: 0 }, measure, true);
+  const lines = label?.children ?? [];
+  const w = Math.max(0, ...lines.map(({ text = "" }) => measure(text, item.fontSize, item.bold))) + 8;
+  const h = lines.length * item.fontSize * LINE_HEIGHT;
+  return [
+    { tag: "polyline", attrs: { points: pointList(line), fill: "none", ...stroke, ...(item.dashed ? { strokeDasharray: `8 ${6 + item.strokeWidth}` } : {}) } },
+    ...heads.map(({ points, closed }): SvgNode => ({ tag: closed ? "polygon" : "polyline", attrs: { points: pointList(points), fill: closed ? item.stroke : "none", ...stroke } })),
+    ...(label ? [{ tag: "rect", attrs: { x: round(middle.x - w / 2), y: round(middle.y - h / 2), width: round(w), height: round(h), rx: 4, fill: BOARD_COLOUR } } satisfies SvgNode, label] : []),
+  ];
+}
+
+function inkSvg(item: ElementOf<"ink">): SvgNode[] {
+  const line = drawnInk(item);
+  const [first] = line;
+  const opacity: Record<string, number> = item.highlight ? { opacity: 0.45 } : {};
+  if (first && line.length === 1) return [{ tag: "circle", attrs: { cx: first.x, cy: first.y, r: item.strokeWidth / 2, fill: item.stroke, ...opacity } }];
+  return [{ tag: "polyline", attrs: { points: pointList(line), fill: "none", stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round", ...opacity } }];
+}
+
+/** An item as SVG, in world units. A frame draws its ground alone, since its name belongs to the board. */
+export function itemSvg(item: BoardItem, measure: Measure): SvgNode[] {
+  switch (item.kind) {
+    case "note": return noteSvg(item, measure);
+    case "shape": return shapeSvg(item, measure);
+    case "text": return letters(item, inset(item, LABEL_PADDING), measure, false);
+    case "connector": return connectorSvg(item, measure);
+    case "ink": return inkSvg(item);
+    case "stamp": return [{ tag: "text", attrs: { x: item.x + item.w / 2, y: round(item.y + item.h * 0.78), fontSize: round(item.h * 0.8), textAnchor: "middle" }, text: item.stamp }];
+    case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }];
+  }
+}

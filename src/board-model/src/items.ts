@@ -65,12 +65,12 @@ export function updateItems(doc: Y.Doc, patches: ReadonlyMap<string, ItemPatch>)
   return count;
 }
 
-/** Removes items of either root in one step. A connector that joined one stays where it is. Returns the number removed. */
+/** Removes items of either root in one step. A connector that joined one stays where it is, and a link to one goes. Returns the number removed. */
 export function deleteItems(doc: Y.Doc, ids: Iterable<string>): number {
   const gone = new Set(ids);
   let count = 0;
   doc.transact(() => {
-    updateItems(doc, new Map(listItems(doc).filter((item) => !gone.has(item.id)).flatMap((item) => looseEnds(item, (id) => gone.has(id)))));
+    updateItems(doc, new Map(listItems(doc).filter((item) => !gone.has(item.id)).flatMap((item) => [...looseEnds(item, (id) => gone.has(id)), ...lostLink(item, gone)])));
     for (const id of gone) {
       for (const root of [doc.getMap(NOTES_ROOT), elementsRoot(doc)]) {
         if (!root.has(id)) continue;
@@ -90,6 +90,11 @@ function looseEnds(item: BoardItem, leaves: (id: string) => boolean): [string, I
     ...(item.to && leaves(item.to) ? { to: "", toX: item.endX, toY: item.endY } : {}),
   };
   return Object.keys(patch).length ? [[item.id, patch]] : [];
+}
+
+/** The patch for an item that links to a frame which goes. */
+function lostLink(item: BoardItem, gone: ReadonlySet<string>): [string, ItemPatch][] {
+  return "link" in item && gone.has(item.link) ? [[item.id, { link: "" }]] : [];
 }
 
 /** The patch that moves an item. Only the loose ends of a connector move, since the others follow their objects. */
@@ -131,7 +136,11 @@ export function pasteItems(doc: Y.Doc, items: readonly BoardItem[], dx: number, 
   const copied = new Set(items.map((item) => item.id));
   /** A connector lets go of what stays behind, and joins the copies of the rest. */
   const copiedPlace = (item: BoardItem): ItemPatch => {
-    if (item.kind !== "connector") return movePatch(item, dx, dy);
+    if (item.kind !== "connector") {
+      // A copied screen opens the copies. A copied button alone still opens the first screen.
+      const link = "link" in item && copied.has(item.link) ? { link: renamed(item.link) } : {};
+      return { ...movePatch(item, dx, dy), ...link };
+    }
     const loose = { ...item, ...looseEnds(item, (id) => !copied.has(id))[0]?.[1] };
     return { from: loose.from && renamed(loose.from), to: loose.to && renamed(loose.to), fromX: loose.fromX, fromY: loose.fromY, toX: loose.toX, toY: loose.toY, ...movePatch(loose, dx, dy) };
   };

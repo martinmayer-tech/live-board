@@ -48,3 +48,4 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-connectors.test.ts`: ends, sides, copies, and deletes of connectors, and each route in eight orientations (0000132).
 - `test/test-req-001-ink.test.ts`: the coding of strokes, refused points, and the list of stamps (0000134).
 - `test/test-req-001-session.test.ts`: the timer, private marks, votes, broken values, and the view (0000135).
+- `test/test-req-001-links.test.ts`: links, and what a deletion or a copy does to them (0000136).

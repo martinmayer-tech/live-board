@@ -11,11 +11,12 @@ describe("templates (ADR-0115)", () => {
     expect(new Set(TEMPLATES.map(({ name }) => name)).size).toBe(TEMPLATES.length);
   });
 
-  it.each(TEMPLATES.map((template) => [template.id, template] as const))("builds %s inside one frame", (_, template) => {
+  it.each(TEMPLATES.map((template) => [template.id, template] as const))("builds %s inside its frames", (_, template) => {
     const items = templateItems(template);
     expect(items).toHaveLength(template.build().length);
     const frames = items.filter((item) => item.kind === "frame");
-    expect(frames).toHaveLength(1);
+    // A prototype has one frame for each screen.
+    expect(frames.length > 1).toBe(template.group === "Prototypes");
     expect(withContents(items, frames)).toHaveLength(items.length);
     expect(templateItems(template)).toBe(items);
   });
