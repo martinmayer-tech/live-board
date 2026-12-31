@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [ agent-mcp, board-model, canvas-web ]
+        package: [ agent-mcp, board-model ]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -104,6 +104,57 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
         run: pnpm --filter "$PACKAGE" run mutation
+
+  # The page has the most mutants, so its files run in three parts beside each other (ADR-0126).
+  mutation-part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ 1, 2, 3 ]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Mutation tests of one part of canvas-web
+        env:
+          PART: ${{ matrix.part }}
+        run: pnpm --filter canvas-web run mutation:part "$PART" 3
+      - name: Keep the report of the part
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation-part-${{ matrix.part }}
+          path: src/canvas-web/reports/mutation/part-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # One score over all parts, against the floor in stryker.config.json. It runs and fails when a part is missing.
+  mutation-score:
+    if: ${{ !cancelled() }}
+    needs: mutation-part
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: mutation-part-*
+          path: src/canvas-web/reports/mutation
+          merge-multiple: true
+      - name: Score of all parts of canvas-web
+        run: node src/canvas-web/mutation-parts.ts score 3
 
   # 100 clients edit one board for 10 minutes against PostgreSQL, beside the other jobs (ADR-0075).
   long-soak:

@@ -6,11 +6,11 @@ summary: "Unit and end-to-end test counts, the commands that produce them, and t
 
 ## Mutation score
 
-`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. The App CI `mutation` job runs it on each pull request.
+`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. App CI runs it on each pull request, in three `mutation-part` jobs. The job `mutation-score` gives one score for all of them (ADR-0126).
 
-| Measured on 2026-12-20 | Break threshold |
+| Measured on 2026-12-31 | Break threshold |
 |------------------------|-----------------|
-| 63.44% | 63% |
+| 76.41% | 63% |
 
 ## Measured coverage
 
@@ -117,3 +117,5 @@ For 0000139, `src/test-req-001-home-page.test.ts` and `src/test-req-002-view-onl
 For 0000140, `src/test-req-002-diagram-page.test.ts` holds 2 tests for the dialog and the paste. `e2e/test-req-002-diagram-page.spec.ts` holds 1 test.
 
 For 0000141, `src/test-req-001-board-sight.test.ts` holds 5 tests, `src/test-req-002-keyboard-only.test.ts` holds 10, and `src/test-req-003-smooth-board-view.test.ts` holds 7 more. `e2e/test-req-001-large-board.spec.ts` holds 1 test, and `e2e/test-req-003-axe.spec.ts` holds 2.
+
+For 0000142, `src/test-req-001-gestures.test.ts` holds 6 tests, and `e2e/test-req-001-gestures.spec.ts` holds 1.

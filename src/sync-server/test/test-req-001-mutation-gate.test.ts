@@ -28,7 +28,12 @@ describe("req-001-mutation-gate: each package runs Stryker with a floor", () => 
   it("AC-1: CI runs a mutation leg per package, and sync-server runs nightly", () => {
     const ci = read("../../../.github/workflows/app-ci.yml");
     expect(ci).toMatch(/\n {2}mutation:\n/);
-    expect(ci).toMatch(/package: \[ agent-mcp, board-model, canvas-web \]/);
+    expect(ci).toMatch(/package: \[ agent-mcp, board-model \]/);
+    const parts = /\n {2}mutation-part:\n[\s\S]*?timeout-minutes: 30[\s\S]*?part: \[ (.+) \]/.exec(ci)?.[1]?.split(", ") ?? [];
+    expect(parts).toEqual(["1", "2", "3"]);
+    expect(ci).toContain(`run mutation:part "$PART" ${parts.length}\n`);
+    expect(ci).toMatch(/\n {2}mutation-score:\n {4}if: \$\{\{ !cancelled\(\) \}\}\n {4}needs: mutation-part\n/);
+    expect(ci).toContain(`mutation-parts.ts score ${parts.length}\n`);
     expect(ci).toMatch(/mutation:[\s\S]*?timeout-minutes: 30/);
     expect(ci).toContain("run mutation");
     const nightly = read("../../../.github/workflows/mutation-nightly.yml");

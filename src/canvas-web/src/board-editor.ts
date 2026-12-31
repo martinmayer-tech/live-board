@@ -100,7 +100,8 @@ export class BoardEditor {
   onComment: ((at: Point, item: BoardItem | undefined) => void) | null = null;
   readonly state = new Store<BoardState>(START_STATE);
   private selected: ReadonlySet<string> = new Set();
-  private gesture: { pointerId: number; run: Gesture } | null = null;
+  /** The press that runs, and the number of undo steps before it. */
+  private gesture: { pointerId: number; run: Gesture; steps: number } | null = null;
   private text: TextEditor | null = null;
   private spaceDown = false;
   private pastes = 0;
@@ -449,8 +450,8 @@ export class BoardEditor {
     this.hold(e, { move });
   }
 
-  private hold(e: PointerEvent, run: Gesture): void {
-    this.gesture = { pointerId: e.pointerId, run };
+  private hold(e: PointerEvent, run: Gesture, steps = this.undoer.undoStack.length): void {
+    this.gesture = { pointerId: e.pointerId, run, steps };
     this.surface.canvas.setPointerCapture(e.pointerId);
   }
 
@@ -601,10 +602,11 @@ export class BoardEditor {
   pointerDown(e: PointerEvent, world: Point): void {
     if (this.gesture) return;
     this.surface.canvas.focus({ preventScroll: true });
+    const steps = this.undoer.undoStack.length;
     const run = this.gestureFor(e, world);
     if (!run) return;
     this.undoer.stopCapturing();
-    this.hold(e, run);
+    this.hold(e, run, steps);
   }
 
   pointerMove(e: PointerEvent, world: Point): void {
@@ -613,13 +615,28 @@ export class BoardEditor {
 
   pointerUp(e: PointerEvent): void {
     if (this.gesture?.pointerId !== e.pointerId) return;
-    const { run } = this.gesture;
+    this.letGo()?.run.end?.();
+    this.undoer.stopCapturing();
+  }
+
+  private letGo(): typeof this.gesture {
+    const { gesture } = this;
+    if (!gesture) return null;
     this.gesture = null;
     const { canvas } = this.surface;
-    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    if (canvas.hasPointerCapture(gesture.pointerId)) canvas.releasePointerCapture(gesture.pointerId);
     this.surface.drawHelpers([], null);
-    run.end?.();
+    return gesture;
+  }
+
+  /** Ends a press that nobody finished, and takes back what it changed (ADR-0124). */
+  cancelPress(): void {
+    const gesture = this.letGo();
     this.undoer.stopCapturing();
+    if (!gesture || this.undoer.undoStack.length <= gesture.steps) return;
+    while (this.undoer.undoStack.length > gesture.steps) this.undoer.undo();
+    // Nobody chose this, so nobody can bring it back.
+    this.undoer.clear(false, true);
   }
 
   doubleClick(world: Point): void {

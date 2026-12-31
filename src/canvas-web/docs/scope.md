@@ -34,6 +34,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - The home page, board names, and view-only boards (0000139 REQ-001, REQ-002).
 - Flowcharts from text, in a dialog or from a paste (0000140 REQ-002).
 - Large boards, the keyboard, and axe-core checks (0000141).
+- Gestures with two fingers (0000142).
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 

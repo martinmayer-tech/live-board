@@ -119,7 +119,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 105 | 0000138-pictures-and-export | Pictures and export | People add pictures, and take a board out as PNG, SVG, or JSON and back in from JSON. | shipped | [#18](https://github.com/martinmayer-tech/live-board/pull/18) |
 | 106 | 0000139-board-home-and-roles | Board home and roles | People find their boards on a home page, name them, and give view-only access. | shipped | [#20](https://github.com/martinmayer-tech/live-board/pull/20) |
 | 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | shipped | [#21](https://github.com/martinmayer-tech/live-board/pull/21) |
-| 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | active | pending |
+| 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | shipped | [#22](https://github.com/martinmayer-tech/live-board/pull/22) |
+| 109 | 0000142-touch-and-trackpad | Touch and trackpad | Two fingers move and zoom the board on a touch screen and on a trackpad. A press that the system ends takes back what it did. | active | pending |
 
 ## Change log
 
@@ -346,6 +347,7 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T09:54:37Z: 0000136-prototypes set to active (first planned row).
 - 2026-12-31T10:15:20Z: 0000136-prototypes set to shipped (PR 16).
 - 2026-12-31T10:15:54Z: 0000137-comments set to active (first planned row).
+- 2026-12-31T10:29:24Z: row 109 added. The board had no gesture for a touch screen, and a trackpad only zoomed.
 - 2026-12-31T10:34:12Z: 0000137-comments set to shipped (PR 17).
 - 2026-12-31T10:34:30Z: 0000138-pictures-and-export set to active (first planned row).
 - 2026-12-31T11:45:50Z: 0000138-pictures-and-export set to shipped (PR 18).
@@ -354,3 +356,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T15:15:17Z: 0000140-agent-parity set to active (first planned row).
 - 2026-12-31T15:36:46Z: 0000140-agent-parity set to shipped (PR 21).
 - 2026-12-31T15:37:00Z: 0000141-scale-and-access set to active (first planned row).
+- 2026-12-31T16:07:56Z: 0000141-scale-and-access set to shipped (PR 22).
+- 2026-12-31T16:13:23Z: 0000142-touch-and-trackpad set to active (first planned row).

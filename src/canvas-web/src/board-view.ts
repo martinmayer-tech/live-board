@@ -2,9 +2,10 @@ import { Application, CanvasTextMetrics, Container, Graphics, Rectangle, Text, T
 import { ItemReader, type BoardItem } from "board-model";
 import type * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
-import { diffItems, gridLayout, sameLook, textResolution, wheelSteps } from "./board-input.ts";
+import { diffItems, gridLayout, sameLook, textResolution } from "./board-input.ts";
+import { Fingers, WheelReader } from "./gestures.ts";
 import { inSight, readable } from "./board-sight.ts";
-import { coverCamera, screenToWorld, worldToScreen, zoomAt } from "./camera.ts";
+import { coverCamera, screenToWorld, worldToScreen } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
 import type { View } from "board-model";
 import type { Box, GuideLine } from "./geometry.ts";
@@ -36,6 +37,8 @@ export class BoardView {
   private readonly views = new Map<string, Container>();
   /** The item whose text a textarea covers. */
   private covered: string | null = null;
+  private readonly fingers = new Fingers();
+  private readonly wheel = new WheelReader();
   readonly editor: BoardEditor;
   /** Receives the pointer's world point on each move, and `null` when it leaves the canvas. */
   onPointerWorld: ((world: Point | null) => void) | undefined;
@@ -238,10 +241,20 @@ export class BoardView {
     this.app.stage.eventMode = "none";
     this.app.stage.addChild(this.grid, this.world, this.helpers);
 
-    canvas.addEventListener("pointerdown", (e) => this.editor.pointerDown(e, this.worldPoint(e)));
-    canvas.addEventListener("pointermove", (e) => this.editor.pointerMove(e, this.worldPoint(e)));
-    canvas.addEventListener("pointerup", (e) => this.editor.pointerUp(e));
-    canvas.addEventListener("pointercancel", (e) => this.editor.pointerUp(e));
+    canvas.addEventListener("pointerdown", (e) => {
+      const role = e.pointerType === "touch" ? this.fingers.down(e.pointerId, this.screenPoint(e)) : "press";
+      if (role === "pinch") this.editor.cancelPress();
+      if (role === "press") this.editor.pointerDown(e, this.worldPoint(e));
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      const camera = this.fingers.move(e.pointerId, this.screenPoint(e), this.camera);
+      if (!camera) return this.editor.pointerMove(e, this.worldPoint(e));
+      this.camera = camera;
+      this.applyCamera();
+    });
+    canvas.addEventListener("pointerup", (e) => !this.fingers.up(e.pointerId) && this.editor.pointerUp(e));
+    // The system took the pointer away, so nobody finished the press.
+    canvas.addEventListener("pointercancel", (e) => !this.fingers.up(e.pointerId) && this.editor.cancelPress());
     // The right button pans, so its menu stays away.
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     // The host holds the overlays, so the cursor stays while the pointer is over the editor (ADR-0057).
@@ -302,7 +315,7 @@ export class BoardView {
 
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
-    this.camera = zoomAt(this.camera, this.screenPoint(e), wheelSteps(e.deltaY, e.deltaMode, this.app.canvas.clientHeight));
+    this.camera = this.wheel.apply(this.camera, e, this.screenPoint(e), this.app.canvas.clientHeight, performance.now());
     this.applyCamera();
   }
 
