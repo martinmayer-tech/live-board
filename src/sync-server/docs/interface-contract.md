@@ -152,6 +152,18 @@ People issue agent tokens through the routes above, with their Keycloak access t
 - With auth off, anyone may add and read, as on the board itself.
 - A picture carries `private, immutable` caching, `nosniff`, and a policy that lets it run nothing.
 
+## Versions
+
+The routes under `/api/v1/boards/{id}/versions` hold older states of a board (ADR-0133).
+
+- `GET` lists them as `{ versions: [{ id, name, author, createdAt, canDelete }] }`, the newest first. An empty `name` marks a version that no person named.
+- `POST` with `{ name }` keeps the board as it is now, and answers 201 with the version. Without a name, the version counts as an automatic one.
+- `GET /{versionId}` answers with the state, one Yjs update as `application/octet-stream`.
+- `POST /{versionId}` with `{ name }` names the version, and `DELETE /{versionId}` deletes a named one. Both answer 204.
+- A viewer reads only, and gets 403 `read-only` for the rest. A member deletes what they named, and the owner deletes any named version. Others get 404.
+- A board past 30 names gets 409 `too-many-versions`. A person past 60 requests a minute gets 429.
+- A store without versions gives 503 `versions-off`. Tokens and origins follow the picture routes.
+
 ## Configuration
 
 - A blank value counts as unset for every setting (ADR-0035).

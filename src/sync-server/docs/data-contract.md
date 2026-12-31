@@ -136,6 +136,24 @@ One row per picture of a board (ADR-0120).
 **Indexes:**
 - Primary key on `(board, id)`.
 
+### Table `board_versions`
+
+One row per older state of a board (ADR-0133).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| id | uuid | no | random | primary key |
+| board | text | no | none | a board name `board:{id}` |
+| name | text | no | `''` | at most 64 characters, empty for an automatic version |
+| author_id | text | yes | none | the account that kept or named it |
+| author | text | no | `''` | the name of that person |
+| state | bytea | no | none | a Yjs update that holds the whole board |
+| created_at | timestamptz | no | `now()` | when the board looked like this |
+
+**Indexes:**
+- Primary key on `id`.
+- `board_versions_board` on `(board, created_at)`.
+
 ### Table `board_deletions`
 
 One row per board that its owner deleted (ADR-0125).
@@ -166,8 +184,10 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 - An account owns at most 200 boards. A board holds at most 100 members and 20 open invites.
 - An invite admits one person, then the server deletes it. A removal deletes every open invite of the board.
 - The pictures of one board weigh at most 200 MiB.
+- A store copies the row that it replaces to `board_versions`, unless the board has an automatic version from the last 5 minutes.
+- A board holds at most 32 automatic versions and 30 named ones.
 - Nobody opens or joins a board with a row in `board_deletions`. The row stays for good.
-- A server erases the state, the archive, and the pictures of a board 30 days after its deletion.
+- A server erases the state, the archive, the pictures, and the versions of a board 30 days after its deletion.
 
 ## Migration History
 
@@ -181,3 +201,4 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 | M-006 | 0.6.0 | Create `board_pictures` (migration `0005`) | applied | no |
 | M-007 | 0.7.0 | Add the role `viewer`, a role on invites, and `board_documents.title` (migration `0006`) | applied | no |
 | M-008 | 0.8.0 | Create `board_deletions` (migration `0007`) | applied | no |
+| M-009 | 0.9.0 | Create `board_versions` (migration `0008`) | applied | no |

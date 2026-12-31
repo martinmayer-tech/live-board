@@ -606,6 +606,118 @@ paths:
         "405": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/versions:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the version routes
+      operationId: preflightVersions
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the versions of the board, the newest first (ADR-0133)
+      operationId: listVersions
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions: { type: array, items: { $ref: "#/components/schemas/BoardVersion" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Keep the board as it is now (ADR-0133)
+      description: Only the owner or a member keeps one. Without a name, it counts as an automatic version.
+      operationId: addVersion
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, description: "The server drops hidden characters, and keeps 64 characters." }
+      responses:
+        "201":
+          description: The version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BoardVersion" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - name: version
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: Read the state of a version (ADR-0133)
+      operationId: readVersion
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: One Yjs update that holds the whole board.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Name a version, which keeps it until someone deletes it (ADR-0133)
+      operationId: nameVersion
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1 }
+      responses:
+        "204": { description: The version has the name. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a named version (ADR-0133)
+      description: The owner deletes any. A member deletes the ones that they named.
+      operationId: deleteVersion
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The version is gone. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/space-ticket:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -724,9 +836,9 @@ components:
     Error:
       description: >-
         An error code. 400 invalid-request, 401 unauthorised, 403 origin-not-allowed, 404 not-found,
-        405 method-not-allowed, 409 too-many-tokens or too-many-pictures, 413 body-too-large or board-too-large,
+        405 method-not-allowed, 409 too-many-tokens, too-many-pictures, or too-many-versions, 413 body-too-large or board-too-large,
         415 unsupported-media-type, 426 upgrade-required, 429 too-many-requests, too-many-streams, or rate-limited,
-        503 agent-tokens-off, space-tickets-off, space-unavailable, or auth-unavailable.
+        503 agent-tokens-off, versions-off, space-tickets-off, space-unavailable, or auth-unavailable.
         A note route also answers 403 out-of-scope or read-only.
         A note route and a token issue answer 403 not-a-member when the person is no member of a board (ADR-0093).
         A member route answers 403 not-a-member, not-owner, or invite-invalid, 409 owner-stays, board-full, or
@@ -750,6 +862,15 @@ components:
             properties:
               note: { $ref: "#/components/schemas/Note" }
   schemas:
+    BoardVersion:
+      type: object
+      required: [id, name, author, createdAt, canDelete]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 64, description: Empty for an automatic version }
+        author: { type: string, description: "The person who kept or named it, or empty" }
+        createdAt: { type: string, format: date-time, description: When the board looked like this }
+        canDelete: { type: boolean, description: True when the caller may delete it }
     BoardRole: { type: string, enum: [owner, member, viewer] }
     GivenRole:
       description: The roles that an owner gives to others. A viewer changes nothing.

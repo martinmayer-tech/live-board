@@ -36,7 +36,7 @@ export {
 } from "./presence.ts";
 export type { Cursor, Presence, PresenceUser, Reaction, View } from "./presence.ts";
 export { MAX_TITLE_LENGTH, META_ROOT, readTitle, setTitle } from "./title.ts";
-export { RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, reapplyNotes, retiredClocks } from "./history.ts";
+export { RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, restoreItems, reapplyNotes, retiredClocks } from "./history.ts";
 export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson, picturesFromJson } from "./exchange.ts";
 export { anchorOf, connectorPoints, middleOf, sideToward } from "./connect.ts";
 export {

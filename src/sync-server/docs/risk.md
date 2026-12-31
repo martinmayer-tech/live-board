@@ -33,5 +33,6 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | P74-R-003 | security | A removed person keeps a socket on another server instance | low | medium | A PostgreSQL notice closes it on every instance (ADR-0099) | mitigated |
 | P90-R-001 | security | The server stops or crashes before a removal reaches the voice service, so the person stays in voice while their sign-in lasts | low | medium | Tries until one works, and once more at a clean stop. A crash during the tries loses them, which is a known limit. The owner can repeat the removal. The page of a removed person leaves by itself | open |
 | P90-R-002 | security | A leaked backend secret lets someone issue tickets for any board space | low | high | It reaches only this server and Keycloak, and no log holds it. The service still needs a person's own token for a join | open |
+| P149-R-001 | operational | Versions fill the disk of a server with many large boards | medium | medium | At most 62 versions of up to 4 MiB per board, 60 requests a minute per person, and an erase 30 days after a board is deleted (ADR-0133) | open |
 
 The server admits a client only with a valid access token and a board membership, unless `AUTH_DISABLED=true`. The 0000003 rows carry the prefix P3-.

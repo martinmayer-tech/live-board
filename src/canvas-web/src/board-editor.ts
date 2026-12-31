@@ -1,5 +1,5 @@
 import {
-  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, ungroupItems,
+  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, restoreItems, ungroupItems,
   updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
@@ -210,6 +210,13 @@ export class BoardEditor {
     this.setTool({ name: "select" });
     this.select([id]);
     this.zoomFit(this.selectedItems());
+  }
+
+  /** Makes the objects of the board those of an older version, as one step that undo takes back. */
+  restore(version: Y.Doc): void {
+    this.closeText(true);
+    this.select([]);
+    this.step(() => restoreItems(this.doc, version));
   }
 
   setInk(tool: InkTool, look: Partial<InkLook>): void {
