@@ -1,15 +1,16 @@
 import {
-  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, ungroupItems,
+  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, ungroupItems,
   updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side,
 } from "board-model";
 import * as Y from "yjs";
-import { START_STATE, Store, type BoardState, type Tool } from "./board-state.ts";
+import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
 import { keyCommand, type KeyCommand } from "./board-keys.ts";
 import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
 import {
   alignBoxes, boxOf, centreOf, resizeBox, scaleBox, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, type Box, type Edge, type GuideLine, type Handle, type Moves,
 } from "./geometry.ts";
-import { isBox, itemAt, itemsIn, withContents } from "./item-shape.ts";
+import { hitItem, isBox, itemAt, itemsIn, withContents, withStamps } from "./item-shape.ts";
+import { simplifyLine, smoothLine } from "./ink-line.ts";
 import { itemsFromText } from "./paste-text.ts";
 import { openTextEditor, type TextEditor } from "./text-editor.ts";
 
@@ -22,6 +23,8 @@ export interface Surface {
   viewSize(): { w: number; h: number };
   /** Draws helper lines, and the box of a drag, over the board. */
   drawHelpers(lines: readonly GuideLine[], box: Box | null): void;
+  /** Draws the stroke that a hand is still making. */
+  drawStroke(line: readonly Point[], look: InkLook & { highlight: boolean }): void;
   /** Hides the drawn text of the item that a textarea covers. */
   coverText(id: string | null): void;
   /** The height that the text of a text block needs at its width. */
@@ -45,11 +48,16 @@ const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 /** The gap that a grown copy leaves, which fits a short label. */
 const GROW_GAP = 80;
 const TEMPLATE_GAP = 160;
+const STAMP_SIZE = 48;
+/** Screen pixels that a stroke may stray from the hand, which drops most of its points. */
+const INK_REACH = 0.6;
+const ERASER_REACH = 8;
+const INK_SIDES: [number, number] = [1, 20_000];
 const NOTE_SIDES: [number, number] = [40, 2000];
 const ELEMENT_SIDES: [number, number] = [8, 20_000];
 const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 } } as const;
 
-const sidesOf = (item: Pick<BoardItem, "kind">) => (item.kind === "note" ? NOTE_SIDES : ELEMENT_SIDES);
+const sidesOf = (item: Pick<BoardItem, "kind">) => (item.kind === "note" ? NOTE_SIDES : item.kind === "ink" ? INK_SIDES : ELEMENT_SIDES);
 const clamp = (value: number, [min, max]: [number, number]) => Math.min(max, Math.max(min, value));
 
 /** Runs a board-model write and drops its validation error, since the model rejects bad input. */
@@ -163,7 +171,12 @@ export class BoardEditor {
     this.closeText(true);
     if (tool.name !== "select") this.select([]);
     this.state.set({ tool });
-    this.surface.canvas.style.cursor = { select: "default", hand: "grab", note: "crosshair", shape: "crosshair", connector: "crosshair", frame: "crosshair", text: "text" }[tool.name];
+    this.surface.canvas.style.cursor = { select: "default", hand: "grab", text: "text" }[tool.name as string] ?? "crosshair";
+  }
+
+  setInk(tool: InkTool, look: Partial<InkLook>): void {
+    const { ink } = this.state.get();
+    this.state.set({ ink: { ...ink, [tool]: { ...ink[tool], ...look } } });
   }
 
   /** Runs one write as one undo step. */
@@ -187,8 +200,9 @@ export class BoardEditor {
     this.undoer.clear();
   }
 
+  /** Deletes the selected items with their stamps. The contents of a frame stay. */
   deleteSelected(): void {
-    const ids = this.movable().map((item) => item.id);
+    const ids = withStamps(this.surface.items, this.movable()).filter((item) => !item.locked).map((item) => item.id);
     this.step(() => deleteItems(this.doc, ids));
   }
 
@@ -306,7 +320,7 @@ export class BoardEditor {
   /** Adds an empty copy of the selected object on one side, with a connector to it, and starts writing in it. */
   grow(side: Side): void {
     const [item, more] = this.selectedItems();
-    if (!item || more || !isBox(item)) return;
+    if (!item || more || !isBox(item) || !hasText(item)) return;
     const across = side === "left" || side === "right";
     const forward = side === "right" || side === "bottom" ? 1 : -1;
     const place = across ? { x: item.x + forward * (item.w + GROW_GAP), y: item.y } : { x: item.x, y: item.y + forward * (item.h + GROW_GAP) };
@@ -474,7 +488,7 @@ export class BoardEditor {
     const editor = this.text;
     if (!editor) return;
     const item = this.surface.items.find((entry) => entry.id === editor.id);
-    if (item) editor.place(this.surface.camera, item);
+    if (item && hasText(item)) editor.place(this.surface.camera, item);
     else this.closeText(false);
   }
 
@@ -541,7 +555,50 @@ export class BoardEditor {
     if (e.button !== 0) return null;
     if (tool.name === "select") return this.press(e, world);
     if (tool.name === "connector") return this.drawConnector(e, () => this.endFor("from", world, "").patch, () => {});
+    if (tool.name === "eraser") return this.erase(world);
+    if (tool.name === "pen" || tool.name === "highlighter") return this.drawInk(tool.name, world);
+    if (tool.name === "stamp") {
+      const at = { x: world.x - STAMP_SIZE / 2, y: world.y - STAMP_SIZE / 2, w: STAMP_SIZE, h: STAMP_SIZE };
+      this.step(() => addItem(this.doc, { kind: "stamp", stamp: tool.stamp, ...at }));
+      return null;
+    }
     return this.draw(tool, world);
+  }
+
+  /** Draws by hand until the pointer lifts. Shift makes a straight line. The tool stays, for the next stroke. */
+  private drawInk(tool: InkTool, start: Point): Gesture {
+    const look = { ...this.state.get().ink[tool], highlight: tool === "highlighter" };
+    let line = [start];
+    const show = () => this.surface.drawStroke(smoothLine(line), look);
+    show();
+    return {
+      move: (e, world) => {
+        const { zoom } = this.surface.camera;
+        if (e.shiftKey) line = [start, world];
+        // One event can hold several moves of a fast hand.
+        else for (const part of e.getCoalescedEvents?.() ?? []) line.push({ x: world.x + (part.clientX - e.clientX) / zoom, y: world.y + (part.clientY - e.clientY) / zoom });
+        if (!e.shiftKey) line.push(world);
+        show();
+      },
+      end: () => tryWrite(() => addItem(this.doc, { kind: "ink", ...look, ...encodeInk(simplifyLine(line, INK_REACH / this.surface.camera.zoom)) })),
+    };
+  }
+
+  /** Rubs out whole strokes under the pointer, and nothing else. */
+  private erase(start: Point): Gesture {
+    const reach = ERASER_REACH / this.surface.camera.zoom;
+    let last = start;
+    const rub = (to: Point) => {
+      // It checks along the way, since a fast hand skips over thin strokes.
+      const steps = Math.ceil(Math.hypot(to.x - last.x, to.y - last.y) / reach) || 1;
+      const strokes = this.surface.items.filter((item) => item.kind === "ink" && !item.locked);
+      const at = (step: number) => ({ x: last.x + ((to.x - last.x) * step) / steps, y: last.y + ((to.y - last.y) * step) / steps });
+      const hit = strokes.filter((item) => Array.from({ length: steps }, (_, i) => at(i + 1)).some((point) => hitItem(item, point, reach)));
+      if (hit.length) deleteItems(this.doc, hit.map((item) => item.id));
+      last = to;
+    };
+    rub(start);
+    return { move: (_, world) => rub(world) };
   }
 
   private pan(e: PointerEvent): Gesture {
@@ -628,7 +685,7 @@ export class BoardEditor {
     const corner = handle.length === 2;
     const min = Math.max(...movers.map((item) => (sidesOf(item)[0] * from.w) / item.w));
     const move = (event: PointerEvent, world: Point) => {
-      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "text"));
+      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "text" || item.kind === "stamp"));
       const to = resizeBox(from, handle, world.x - start.x, world.y - start.y, Math.min(min, from.w), whole);
       const patches = movers.map((item): [string, ItemPatch] => {
         const next = scaleBox(item, from, to);

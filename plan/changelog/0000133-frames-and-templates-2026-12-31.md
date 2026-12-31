@@ -2,7 +2,7 @@
 
 **Feature:** Frames and templates
 **Version:** 0.94.0
-**PR:** pending
+**PR:** [#13](https://github.com/martinmayer-tech/live-board/pull/13)
 
 ## What changed
 

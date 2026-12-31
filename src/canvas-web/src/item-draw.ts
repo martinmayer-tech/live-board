@@ -2,6 +2,7 @@ import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
 import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
+import { drawnInk, type InkItem } from "./ink-line.ts";
 import { FRAME_TITLE, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
@@ -20,8 +21,32 @@ export function drawItem(item: BoardItem, resolution: number): Container {
   else if (item.kind === "shape") container.addChild(drawShape(item), drawLabel(item, resolution, true));
   else if (item.kind === "connector") container.addChild(...drawConnector(item, resolution));
   else if (item.kind === "frame") container.addChild(...drawFrame(item, resolution));
+  else if (item.kind === "ink") container.addChild(drawInk(item));
+  else if (item.kind === "stamp") container.addChild(...drawStamp(item, resolution));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   return container;
+}
+
+const HIGHLIGHT_ALPHA = 0.45;
+
+/** Draws a line by hand. One point makes a dot. */
+export function strokeInk(body: Graphics, line: readonly { x: number; y: number }[], look: { stroke: string; strokeWidth: number; highlight: boolean }): void {
+  const [first, second] = line;
+  if (!first) return;
+  const alpha = look.highlight ? HIGHLIGHT_ALPHA : 1;
+  if (!second) body.circle(first.x, first.y, look.strokeWidth / 2).fill({ color: look.stroke, alpha });
+  else body.poly([...line], false).stroke({ width: look.strokeWidth, color: look.stroke, alpha, join: "round", cap: "round" });
+}
+
+function drawInk(item: InkItem): Graphics {
+  const body = new Graphics();
+  strokeInk(body, drawnInk(item).map(({ x, y }) => ({ x: x - item.x, y: y - item.y })), item);
+  return body;
+}
+
+function drawStamp(item: ElementOf<"stamp">, resolution: number): Container[] {
+  const text = new Text({ text: item.stamp, style: { fontSize: item.h * 0.8, fontFamily: `${FONT}, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji"` }, anchor: 0.5, x: item.w / 2, y: item.h / 2, resolution });
+  return [new Graphics(), text];
 }
 
 function drawFrame(item: FrameItem, resolution: number): Container[] {

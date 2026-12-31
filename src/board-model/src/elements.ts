@@ -19,6 +19,11 @@ export const ROUTES = ["elbow", "straight", "curved"] as const;
 export const LINE_HEADS = ["none", "arrow", "triangle", "circle", "diamond", "bar", "many"] as const;
 export type RouteName = (typeof ROUTES)[number];
 export type LineHead = (typeof LINE_HEADS)[number];
+/** Emoji from a fixed list, so every page can name each one in words. */
+export const STAMPS = ["👍", "👎", "❤️", "🎉", "⭐", "✅", "❌", "❓", "🔥", "💡", "🚀", "👀", "😂", "😮", "🙏", "⚠️"] as const;
+export type Stamp = (typeof STAMPS)[number];
+export const MAX_INK_POINTS = 2000;
+const INK_PATTERN = /^\d{1,5},\d{1,5}(?: \d{1,5},\d{1,5})*$/;
 /** The paint that draws nothing. */
 export const NO_PAINT = "none";
 
@@ -85,6 +90,14 @@ export const KINDS = {
   text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24) },
   // A frame stores no list of its contents. It holds what lies inside it (ADR-0115).
   frame: { ...BOX, text: liveText, fill: paint("#ffffff") },
+  ink: {
+    ...BOX,
+    points: { ok: (value) => typeof value === "string" && value.length <= MAX_INK_POINTS * 12 && INK_PATTERN.test(value) } as Rule<string>,
+    stroke: colour("#1f2328"),
+    strokeWidth: number(1, 100, 4),
+    highlight: flag,
+  },
+  stamp: { ...BOX, stamp: oneOf(STAMPS, "👍") },
   // Each end holds the id of its object, and the place it rests at without one (ADR-0114).
   connector: {
     ...ARRANGE,
@@ -112,7 +125,7 @@ type ValueOf<R> = R extends Rule<infer T> ? T : never;
 type FieldsOf<K extends ElementKind> = { -readonly [F in keyof (typeof KINDS)[K]]: ValueOf<(typeof KINDS)[K][F]> };
 export type ElementOf<K extends ElementKind> = { id: string; kind: K } & FieldsOf<K>;
 export type BoardElement = { [K in ElementKind]: ElementOf<K> }[ElementKind];
-type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY";
+type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY" | "points";
 type NewOf<K extends ElementKind> = { kind: K; id?: string } & Pick<ElementOf<K>, RequiredField & keyof FieldsOf<K>> & Partial<FieldsOf<K>>;
 export type NewElement = { [K in ElementKind]: NewOf<K> }[ElementKind];
 

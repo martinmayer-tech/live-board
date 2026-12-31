@@ -1,4 +1,4 @@
-import type { Side } from "board-model";
+import { hasText, type Side } from "board-model";
 import { isCompact } from "./board-input.ts";
 import type { BoardState } from "./board-state.ts";
 import { HANDLES, type Handle } from "./geometry.ts";
@@ -54,7 +54,7 @@ export class SelectionOutline {
     classList.toggle("locked", selected.every((item) => item.locked));
     classList.toggle("line", selected.every((item) => item.kind === "connector"));
     classList.toggle("one-line", line !== undefined);
-    classList.toggle("linkable", only !== undefined && !line);
+    classList.toggle("linkable", only !== undefined && !line && hasText(only));
     if (!line) return;
     for (const [end, x, y] of [["from", line.startX, line.startY], ["to", line.endX, line.endY]] as const) {
       this.ends[end].style.left = `${(x - line.x) * zoom}px`;

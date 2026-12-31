@@ -6,7 +6,7 @@ import { diffItems, gridLayout, sameLook, textResolution, wheelSteps } from "./b
 import { screenToWorld, worldToScreen, zoomAt } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
 import type { Box, GuideLine } from "./geometry.ts";
-import { drawItem, labelStyle } from "./item-draw.ts";
+import { drawItem, labelStyle, strokeInk } from "./item-draw.ts";
 import { watchPixelRatio } from "./pixel-ratio.ts";
 import { SelectionOutline } from "./selection-outline.ts";
 
@@ -65,6 +65,7 @@ export class BoardView {
     const methods = {
       viewSize: () => ({ w: this.app.screen.width, h: this.app.screen.height }),
       drawHelpers: (lines: readonly GuideLine[], box: Box | null) => this.drawHelpers(lines, box),
+      drawStroke: (line: readonly Point[], look: Parameters<typeof strokeInk>[2]) => this.drawStroke(line, look),
       coverText: (id: string | null) => this.coverText(id),
       textHeight: (item: BoardItem) => (item.kind === "text" ? CanvasTextMetrics.measureText(item.text || " ", new TextStyle(labelStyle(item))).height : item.h),
     };
@@ -246,6 +247,12 @@ export class BoardView {
       .rect(corner.x, corner.y, box.w * this.camera.zoom, box.h * this.camera.zoom)
       .fill({ color: HELPER_COLOUR, alpha: 0.08 })
       .stroke({ width: 1, color: HELPER_COLOUR });
+  }
+
+  /** Draws the stroke that a hand is still making, in place of the other helpers. */
+  private drawStroke(line: readonly Point[], look: Parameters<typeof strokeInk>[2]): void {
+    this.helpers.clear();
+    strokeInk(this.helpers, line.map((point) => worldToScreen(this.camera, point)), { ...look, strokeWidth: look.strokeWidth * this.camera.zoom });
   }
 
   private coverText(id: string | null): void {

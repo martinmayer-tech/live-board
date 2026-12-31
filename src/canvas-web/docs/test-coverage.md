@@ -101,3 +101,5 @@ For 0000121, these unit tests cover the page's side of voice (ADR-0103). The SDK
 For 0000132, `src/test-req-001-connector-line.test.ts` covers the heads, the rounded corners, the presses, and that each anchor lies on its outline. `src/test-req-002-connect-objects.test.ts` runs the editor through drawing, moving, and growing. `e2e/test-req-001-connected-diagrams.spec.ts` holds 3 tests, one with two browsers.
 
 For 0000133, `src/test-req-001-frames.test.ts` runs the editor over a frame and its contents. `src/test-req-002-templates.test.ts` builds each template, and checks that its notes and lines stay apart. `e2e/test-req-002-frames-and-templates.spec.ts` holds 2 tests, one with two browsers.
+
+For 0000134, `src/test-req-001-ink.test.ts` covers the lines, the pen, the eraser, and the stamps. `e2e/test-req-001-ink-and-stamps.spec.ts` holds 2 tests, one with two browsers.

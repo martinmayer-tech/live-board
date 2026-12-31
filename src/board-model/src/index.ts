@@ -11,13 +11,13 @@ export {
 export type { TextEdit } from "./notes.ts";
 export type { NewNote, Note } from "./notes.ts";
 export {
-  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, createElement, isElementKind, listElements, rulesOf,
+  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, createElement, isElementKind, listElements, rulesOf,
 } from "./elements.ts";
-export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteName, ShapeName } from "./elements.ts";
+export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteName, ShapeName, Stamp } from "./elements.ts";
 export {
   addItem, byDepth, deleteItems, groupItems, hasText, listItems, movePatch, noteItem, pasteItems, reorderItems, topZ, ungroupItems, updateItems, withGroups,
 } from "./items.ts";
-export type { BoardItem, BoxItem, DepthMove, ItemKind, ItemPatch, NewItem, NoteItem } from "./items.ts";
+export type { BoardItem, BoxItem, DepthMove, ItemKind, ItemPatch, NewItem, NoteItem, TextItem } from "./items.ts";
 export {
   CURSOR_LIMIT,
   MAX_ID_LENGTH,
@@ -35,4 +35,5 @@ export type { Cursor, Presence, PresenceUser } from "./presence.ts";
 export { META_ROOT, RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, reapplyNotes, retiredClocks } from "./history.ts";
 export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson } from "./exchange.ts";
 export { anchorOf, connectorPoints, middleOf, sideToward } from "./connect.ts";
+export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";

@@ -194,6 +194,7 @@ export function withGroups(items: readonly BoardItem[], ids: Iterable<string>): 
 }
 
 /** True for an item with text that people edit in place. */
-export function hasText(item: BoardItem): item is BoardItem & { text: string } {
+export type TextItem = Extract<BoardItem, { text: string }>;
+export function hasText(item: BoardItem): item is TextItem {
   return "text" in item;
 }

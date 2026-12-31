@@ -1,8 +1,14 @@
-import type { BoardItem, ShapeName } from "board-model";
+import type { BoardItem, ShapeName, Stamp } from "board-model";
 import type { EditorBox } from "./board-input.ts";
 
+export type InkTool = "pen" | "highlighter";
+export interface InkLook {
+  stroke: string;
+  strokeWidth: number;
+}
+
 /** What a press on the board does next. */
-export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName };
+export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp };
 export type ToolName = Tool["name"];
 
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */
@@ -12,6 +18,8 @@ export interface BoardState {
   /** The screen box around the selection, while it rests. */
   selectionBox: Pick<EditorBox, "left" | "top" | "width" | "height"> | null;
   zoom: number;
+  /** The next stroke of each drawing tool. */
+  ink: Readonly<Record<InkTool, InkLook>>;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -21,6 +29,7 @@ export const START_STATE: BoardState = {
   selected: [],
   selectionBox: null,
   zoom: 1,
+  ink: { pen: { stroke: "#1f2328", strokeWidth: 4 }, highlighter: { stroke: "#ffd60a", strokeWidth: 20 } },
   canUndo: false,
   canRedo: false,
 };

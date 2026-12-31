@@ -67,6 +67,8 @@ Returns valid notes sorted by `id`. Skips entries with a missing or invalid fiel
 | `shape` | `shape`, `text`, `fill`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold`, `align` |
 | `text` | `text`, `textColour`, `fontSize`, `bold`, `align` |
 | `frame` | `x`, `y`, `w`, `h`, `text`, `fill`. It lies behind the other kinds, and stores no contents (ADR-0115) |
+| `ink` | `x`, `y`, `w`, `h`, `points`, `stroke`, `strokeWidth`, `highlight` |
+| `stamp` | `x`, `y`, `w`, `h`, `stamp` |
 | `connector` | `from`, `to`, `fromSide`, `toSide`, `fromX`, `fromY`, `toX`, `toY`, `route`, `startHead`, `endHead`, `text`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold` |
 
 A connector stores no box. `from` and `to` hold an object id, or `""` for a loose end.
@@ -78,6 +80,12 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `connectorPoints(line)` returns the line as points, and `middleOf(points)` returns the place of the label.
 - `anchorOf(target, side)` returns the point where a connector meets an object. `sideToward(from, to)` picks a side.
 - `movePatch(item, dx, dy)` returns the patch that moves an item. For a connector, it moves only the loose ends.
+
+## Ink (ADR-0116)
+
+- `points` is a string of pairs, such as `0,0 5000,10000`. Each number is a share of the box, from 0 to 10,000.
+- `encodeInk(line)` returns the box and the points of a line. `inkLine(ink)` returns the line in world units.
+- `STAMPS` lists the 16 stamps.
 
 ## Items (ADR-0112)
 

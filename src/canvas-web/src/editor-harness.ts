@@ -11,6 +11,8 @@ export interface Harness {
   item: (id: string) => BoardItem;
   selected: () => string[];
   camera: () => Camera;
+  /** The number of points in the stroke that a hand is still making. */
+  stroke: () => number;
   helpers: () => { lines: number; box: unknown };
   textarea: () => FakeField | null;
   covered: () => string | null;
@@ -51,6 +53,7 @@ export function createHarness(): Harness {
   let items: BoardItem[] = [];
   let camera: Camera = { x: 0, y: 0, zoom: 1 };
   let shown = { lines: 0, box: null as unknown };
+  let stroke = 0;
   let covered: string | null = null;
   const canvas = { style: {}, focus: () => {}, setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} };
   const surface: Surface = {
@@ -67,7 +70,11 @@ export function createHarness(): Harness {
       return items;
     },
     viewSize: () => ({ w: 800, h: 600 }),
-    drawHelpers: (lines, box) => (shown = { lines: lines.length, box }),
+    drawHelpers: (lines, box) => {
+      shown = { lines: lines.length, box };
+      stroke = 0;
+    },
+    drawStroke: (line) => (stroke = line.length),
     coverText: (id) => (covered = id),
     textHeight: (item) => ("text" in item ? item.text.split("\n").length * 30 : 0),
   };
@@ -89,6 +96,7 @@ export function createHarness(): Harness {
     item: (id) => items.find((item) => item.id === id) as BoardItem,
     selected: () => editor.state.get().selected.map((item) => item.id),
     camera: () => camera,
+    stroke: () => stroke,
     helpers: () => shown,
     textarea: () => (field?.removed ? null : field),
     covered: () => covered,

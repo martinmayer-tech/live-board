@@ -111,8 +111,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 97 | 0000130-own-repository | Own repository | The board has a repository and versions of its own, and uses the proximity service as any other app does. | shipped | none |
 | 98 | 0000131-drawing-toolkit | Drawing toolkit | People draw shapes and text from a tool rail. They select, resize, style, align, group, lock, order, copy, and undo them together. | shipped | [#11](https://github.com/martinmayer-tech/live-board/pull/11) |
 | 99 | 0000132-connected-diagrams | Connected diagrams | Connectors join any two objects and follow them. They take labels, arrowheads, and three routes. | shipped | [#12](https://github.com/martinmayer-tech/live-board/pull/12) |
-| 100 | 0000133-frames-and-templates | Frames and templates | A frame holds and moves its contents. A gallery fills a board for retrospectives, strategy, design, and planning. | active | pending |
-| 101 | 0000134-ink-and-stamps | Ink and stamps | People draw by hand with a pen and a highlighter, rub out strokes, and add emoji stamps. | planned | pending |
+| 100 | 0000133-frames-and-templates | Frames and templates | A frame holds and moves its contents. A gallery fills a board for retrospectives, strategy, design, and planning. | shipped | [#13](https://github.com/martinmayer-tech/live-board/pull/13) |
+| 101 | 0000134-ink-and-stamps | Ink and stamps | People draw by hand with a pen and a highlighter, rub out strokes, and add emoji stamps. | active | pending |
 | 102 | 0000135-workshop-tools | Workshop tools | A facilitator runs a timer, private writing, and votes, and people follow one view. | planned | pending |
 | 103 | 0000136-prototypes | Prototypes | People build screens from a wireframe kit, link objects to frames, and play the result. | planned | pending |
 | 104 | 0000137-comments | Comments | People pin a comment thread to a place on the board, reply, and resolve it. | planned | pending |
@@ -338,3 +338,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T08:11:19Z: 0000132-connected-diagrams set to active (first planned row).
 - 2026-12-31T08:32:20Z: 0000132-connected-diagrams set to shipped (PR 12).
 - 2026-12-31T08:32:53Z: 0000133-frames-and-templates set to active (first planned row).
+- 2026-12-31T08:53:33Z: 0000133-frames-and-templates set to shipped (PR 13).
+- 2026-12-31T08:53:50Z: 0000134-ink-and-stamps set to active (first planned row).
