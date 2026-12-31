@@ -33,6 +33,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Pictures, and files in PNG, SVG, and JSON (0000138 REQ-001, REQ-002).
 - The home page, board names, and view-only boards (0000139 REQ-001, REQ-002).
 - Flowcharts from text, in a dialog or from a paste (0000140 REQ-002).
+- Safer headers, no board copy on a shared computer, and a button for a new owner (0000150).
 - The version history of a board, and the way back to a version (0000149 REQ-004).
 - Search, a small map, the selections of others, words, and reactions (0000148 REQ-001 to REQ-004).
 - Large boards, the keyboard, and axe-core checks (0000141).

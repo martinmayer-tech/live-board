@@ -47,6 +47,9 @@ const browserParts: PictureParts = {
   drop: (address) => URL.revokeObjectURL(address),
 };
 
+/** For a shared computer: the browser writes no picture to its cache (ADR-0134). */
+export const uncachedParts: PictureParts = { ...browserParts, fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) };
+
 interface Loaded {
   bitmap: ImageBitmap;
   blob: Blob;

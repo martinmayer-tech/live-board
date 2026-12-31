@@ -37,6 +37,11 @@ describe("req-002-local-accounts: mail and kept accounts in Compose", () => {
       from: "${SMTP_FROM:live-board@example.test}",
       fromDisplayName: "Live Board",
       starttls: "${SMTP_STARTTLS:false}",
+      // Names of variables, which only a real server sets (ADR-0134).
+      ssl: "${SMTP_SSL:false}",
+      auth: "${SMTP_AUTH:false}",
+      user: "${SMTP_USER:}",
+      password: "${SMTP_PASSWORD:}",
     });
     expect(service("keycloak")).toContain("SMTP_HOST: ${SMTP_HOST:-mailpit}");
   });

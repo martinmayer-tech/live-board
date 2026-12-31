@@ -504,7 +504,7 @@ paths:
         "204": { $ref: "#/components/responses/Preflight" }
         "403": { $ref: "#/components/responses/Error" }
     post:
-      summary: Give a member another role, and close the person's connections to the board (ADR-0121)
+      summary: Give a member another role, or hand the board on with the role owner (ADR-0121, ADR-0134)
       operationId: setMemberRole
       security: [{ personToken: [] }]
       requestBody:
@@ -516,9 +516,9 @@ paths:
               additionalProperties: false
               required: [role]
               properties:
-                role: { $ref: "#/components/schemas/GivenRole" }
+                role: { $ref: "#/components/schemas/BoardRole" }
       responses:
-        "204": { description: Changed. The person's pages join again with the new role. }
+        "204": { description: Changed. The person's pages join again, unless they could write before and after. }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
@@ -841,7 +841,7 @@ components:
         503 agent-tokens-off, versions-off, space-tickets-off, space-unavailable, or auth-unavailable.
         A note route also answers 403 out-of-scope or read-only.
         A note route and a token issue answer 403 not-a-member when the person is no member of a board (ADR-0093).
-        A member route answers 403 not-a-member, not-owner, or invite-invalid, 409 owner-stays, board-full, or
+        A member route answers 403 not-a-member, not-owner, or invite-invalid, 409 owner-stays, board-full, too-many-boards, or
         too-many-invites, and 503 membership-off with auth off.
         Any other path under /api answers 404 not-found. Media types and the bearer scheme match in any letter case.
       content:

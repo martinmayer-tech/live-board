@@ -125,8 +125,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 111 | 0000144-steady-checks | Steady checks | The mutation run of the server always gives a score (0000112). One place holds each shared limit (0000103), and the secret scan loses an old exception (0000113). | shipped | [#25](https://github.com/martinmayer-tech/live-board/pull/25) |
 | 112 | 0000145-lighter-server | Lighter server | An agent edit no longer copies the board (0000099). Repeated boards have a cap (0000100), and open streams share one message (0000111). | shipped | [#26](https://github.com/martinmayer-tech/live-board/pull/26) |
 | 113 | 0000148-see-and-find | See and find | People search the words of a board, see all of it on a small map, and see what each person has selected. They send reactions and short messages (0000101). | shipped | [#27](https://github.com/martinmayer-tech/live-board/pull/27) |
-| 114 | 0000149-version-history | Version history | People name a version, look at an older one, and bring it back. | active | pending |
-| 115 | 0000150-ready-to-host | Ready to host | Compose has a production profile (0000105), and the web host sends safer headers (0000104). An owner hands a board on (0000109), and a shared computer keeps no copy (0000107). | planned | pending |
+| 114 | 0000149-version-history | Version history | People name a version, look at an older one, and bring it back. | shipped | [#28](https://github.com/martinmayer-tech/live-board/pull/28) |
+| 115 | 0000150-ready-to-host | Ready to host | Compose has a production profile (0000105), and the web host sends safer headers (0000104). An owner hands a board on (0000109), and a shared computer keeps no copy (0000107). | active | pending |
 | 116 | 0000151-rich-notes | Rich notes | Text takes bold, italic, lists, and links. Notes take tags, and show who wrote them. | planned | pending |
 | 117 | 0000152-tables-and-cards | Tables and cards | A table object, and task cards with a person, a date, and a status on a kanban board. | planned | pending |
 | 118 | 0000153-mentions | Mentions | A comment names a member, and the home page shows them what is new. | planned | pending |
@@ -384,3 +384,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T21:23:53Z: 0000148-see-and-find set to active (first planned row).
 - 2026-12-31T21:50:20Z: 0000148-see-and-find set to shipped (PR 27).
 - 2026-12-31T21:50:33Z: 0000149-version-history set to active (first planned row).
+- 2026-12-31T22:09:09Z: 0000149-version-history set to shipped (PR 28).
+- 2026-12-31T22:12:16Z: 0000150-ready-to-host set to active (first planned row).

@@ -1,19 +1,21 @@
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-import { contentSecurityPolicy } from "./src/csp.ts";
+import { contentSecurityPolicy, requireTls } from "./src/csp.ts";
 
 /** Writes the Content-Security-Policy into the built page (ADR-0017). The dev server sends none. */
 function contentSecurityPolicyTag(env: Record<string, string>): Plugin {
-  const policy = contentSecurityPolicy({
+  const addresses = {
     syncUrl: env.VITE_SYNC_URL || undefined,
     oidcAuthority: env.VITE_OIDC_AUTHORITY || undefined,
     proximityUrl: env.VITE_PROXIMITY_URL || undefined,
     livekitUrl: env.VITE_LIVEKIT_URL || undefined,
-  });
+  };
+  const policy = contentSecurityPolicy(addresses);
   return {
     name: "content-security-policy",
     apply: "build",
+    buildStart: () => requireTls(addresses),
     transformIndexHtml: () => [
       { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" },
     ],

@@ -68,6 +68,38 @@ function contract(open: () => Promise<MembershipStore>): void {
     expect([await store.list(board), await store.boardsOf(ada.userId)]).toEqual([[], []]);
   });
 
+  it("0000150 REQ-002 AC-1: the owner hands the board on, stays as a member, and only once", async () => {
+    const board = freshBoard();
+    const [ada, grace, alan] = [person("ada"), person("grace"), person("alan")];
+    await store.open(board, ada);
+    await store.acceptInvite(board, await invite(board), grace);
+    await store.acceptInvite(board, await invite(board), alan);
+    await store.setRole(board, alan.userId, "viewer");
+    expect(await store.transfer(board, grace.userId, alan.userId)).toBe("not-owner");
+    expect(await store.transfer(board, ada.userId, ada.userId)).toBe("not-found");
+    expect(await store.transfer(board, ada.userId, "nobody")).toBe("not-found");
+    const both = await Promise.all([store.transfer(board, ada.userId, grace.userId), store.transfer(board, ada.userId, alan.userId)]);
+    expect(both.filter((result) => result === "not-owner")).toHaveLength(1);
+    const roles = Object.fromEntries((await store.list(board)).map(({ userId, role }) => [userId, role]));
+    expect(roles[ada.userId]).toBe("member");
+    expect(Object.values(roles).filter((role) => role === "owner")).toHaveLength(1);
+    const owner = roles[grace.userId] === "owner" ? grace : alan;
+    expect(await store.transfer(board, owner.userId, ada.userId)).toBe("member");
+    expect(await store.role(board, ada.userId)).toBe("owner");
+    // The former owner leaves as anyone can.
+    expect(await store.remove(board, owner.userId)).toBe(true);
+  });
+
+  it("0000150 REQ-002 AC-2: an account at its cap gets no further board", async () => {
+    const [ada, grace] = [person("ada"), person("grace")];
+    const board = freshBoard();
+    await store.open(board, ada);
+    await store.acceptInvite(board, await invite(board), grace);
+    for (let i = 0; i < MAX_OWNED_BOARDS; i += 1) await store.open(freshBoard(), grace);
+    expect(await store.transfer(board, ada.userId, grace.userId)).toBe("too-many-boards");
+    expect(await store.role(board, ada.userId)).toBe("owner");
+  });
+
   it("REQ-001 AC-2: role never claims a board", async () => {
     const board = freshBoard();
     const ada = person("ada");

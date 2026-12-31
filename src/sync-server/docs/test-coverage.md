@@ -131,3 +131,5 @@ For 0000140, `test/test-req-001-item-routes.test.ts` holds 7 tests for objects, 
 - `test/test-req-003-shared-feed.test.ts`: one message per board and window, slow readers, and the cap per person.
 
 For 0000149, `test/test-req-001-versions.test.ts` holds 23 tests for the rules, both stores, and the routes.
+
+For 0000150, `test/test-req-001-production-stack.test.ts` covers the files under `deploy/production/`. The `compose` job of CI starts that stack.

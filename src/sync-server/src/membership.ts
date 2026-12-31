@@ -49,6 +49,8 @@ export interface MembershipStore {
   list(board: string): Promise<BoardMember[]>;
   /** Gives a member another role. False for the owner or a person who isn't a member. */
   setRole(board: string, userId: string, role: GivenRole): Promise<boolean>;
+  /** Makes a member the owner, and the owner a member, in one step (ADR-0134). The new owner's role before that, or why it didn't happen. */
+  transfer(board: string, ownerId: string, userId: string): Promise<GivenRole | "not-owner" | "not-found" | "too-many-boards">;
   /** Removes a member and voids the board's open invites. False for the owner or a person who isn't a member. */
   remove(board: string, userId: string): Promise<boolean>;
   /** Removes everyone, voids the invites, and keeps the board name closed for good. The former members, or null unless the person owns the board. */
@@ -94,14 +96,14 @@ export function createMemoryMembership(): MembershipStore {
     invites.set(board, open);
     return open;
   };
+  const ownedBy = (userId: string) => [...boards.values()].filter((members) => members.get(userId)?.role === "owner").length;
   // No method awaits, so parallel calls can't interleave.
   return {
     open(board, person) {
       const role = roleOf(board, person.userId);
       if (role) return Promise.resolve(role);
       if (deleted.has(board) || membersOf(board).size > 0) return Promise.resolve("not-a-member");
-      const owned = [...boards.values()].filter((members) => members.get(person.userId)?.role === "owner").length;
-      if (owned >= MAX_OWNED_BOARDS) return Promise.resolve("too-many-boards");
+      if (ownedBy(person.userId) >= MAX_OWNED_BOARDS) return Promise.resolve("too-many-boards");
       add(board, person, "owner");
       return Promise.resolve("owner");
     },
@@ -122,6 +124,15 @@ export function createMemoryMembership(): MembershipStore {
       if (!member || member.role === "owner") return Promise.resolve(false);
       member.role = role;
       return Promise.resolve(true);
+    },
+    transfer(board, ownerId, userId) {
+      const [owner, next] = [membersOf(board).get(ownerId), membersOf(board).get(userId)];
+      if (owner?.role !== "owner") return Promise.resolve("not-owner");
+      if (!next || next.role === "owner") return Promise.resolve("not-found");
+      if (ownedBy(userId) >= MAX_OWNED_BOARDS) return Promise.resolve("too-many-boards");
+      const before = next.role;
+      [owner.role, next.role] = ["member", "owner"];
+      return Promise.resolve(before);
     },
     remove(board, userId) {
       if ([null, "owner"].includes(roleOf(board, userId))) return Promise.resolve(false);

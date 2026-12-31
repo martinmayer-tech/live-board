@@ -33,6 +33,10 @@ You need Docker Compose.
 
 3. Open `http://localhost:5173`, and register an account. The confirmation mail arrives at `http://localhost:8025`.
 
+## Run it on a server
+
+See [Run Live Board on a server](deploy/production/README.md). It adds HTTPS, passwords, limits, and backups.
+
 ## Work on the code
 
 You need Node.js 22.12 or later, and pnpm.

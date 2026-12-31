@@ -18,6 +18,7 @@ interface Realm {
   realm: string;
   clients: RealmClient[];
   users?: unknown[];
+  smtpServer: { password: string };
 }
 
 const REALM = JSON.parse(readFileSync(`${ROOT}deploy/keycloak/live-board-realm.json`, "utf8")) as Realm;
@@ -63,7 +64,8 @@ describe("req-003-stack-keycloak: realm file", () => {
     // Only the backend client has a secret, and the file holds the name of a variable in its place (ADR-0102).
     const backend = REALM.clients.find((c) => c.clientId === "live-board-backend");
     expect(backend?.secret).toBe("${LIVE_BOARD_BACKEND_SECRET}");
-    expect(JSON.stringify({ ...REALM, clients: REALM.clients.map((c) => ({ ...c, secret: undefined })) })).not.toMatch(/"(secret|password|value)"\s*:/);
+    expect(JSON.stringify({ ...REALM, smtpServer: undefined, clients: REALM.clients.map((c) => ({ ...c, secret: undefined })) })).not.toMatch(/"(secret|password|value)"\s*:/);
+    expect(REALM.smtpServer.password).toBe("${SMTP_PASSWORD:}");
     expect(REALM.clients.filter((c) => c.secret !== undefined)).toEqual([backend]);
   });
 

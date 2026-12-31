@@ -50,6 +50,8 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 - `frame-src` allows `'self'` and the authority origin, so silent renewal can finish (ADR-0050). `form-action` allows the authority origin. With no authority, `frame-src` is `'none'`.
 - `img-src` allows `'self'` and `blob:`, for pictures that the page fetched itself (ADR-0120). `worker-src` allows `'self'` only.
 - `object-src` is `'none'`, and `base-uri` is `'self'`.
+- nginx also sends `nosniff`, `Referrer-Policy: same-origin`, and a `Permissions-Policy` that leaves only the microphone. The browser asks for the page each time, and keeps the files under `/assets/` (ADR-0134).
+- A build stops when an address of another computer has no TLS.
 - nginx sends `Content-Security-Policy: frame-ancestors 'none'` on every response, because a meta tag can't carry that directive.
 
 ## Build output
@@ -226,6 +228,8 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `sign-out` | **Sign out** button | The person has a session |
 | `account-bar` | Name, **Members**, **Agent tokens**, and **Sign out** | The person has a session and a board is open |
 | `members-toggle` | **Members** button with `aria-expanded` | The account bar shows |
+| `shared-computer` | The choice that other people use this computer too | Signed out |
+| `hand-over` | The question before a board gets a new owner | The owner chose **Make owner** |
 | `members-panel` | Member list, and the owner's invite buttons | The person opened **Members** |
 | `invite-link` | The new invite link | The owner created an invite |
 | `refused-page` | Alert with the refusal sentence | The server refused the person, or refused their invite |

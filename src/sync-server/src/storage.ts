@@ -213,6 +213,25 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
       );
       return result.rowCount === 1;
     },
+    transfer(board, ownerId, userId) {
+      return transact<GivenRole | "not-owner" | "not-found" | "too-many-boards">(pool, async (client) => {
+        // The account lock makes the count of owned boards hold against a claim in the same moment.
+        await lockKey(client, userId);
+        await lockKey(client, board);
+        const found = await client.query<{ user_id: string; role: BoardRole }>("SELECT user_id, role FROM board_members WHERE board = $1 AND user_id = ANY($2)", [board, [ownerId, userId]]);
+        const roleOf = (id: string) => found.rows.find((row) => row.user_id === id)?.role;
+        if (roleOf(ownerId) !== "owner") return { commit: false, result: "not-owner" };
+        const before = roleOf(userId);
+        if (!before || before === "owner") return { commit: false, result: "not-found" };
+        const owned = await client.query<{ count: string }>("SELECT count(*) FROM board_members WHERE user_id = $1 AND role = 'owner'", [userId]);
+        if (Number(owned.rows[0]?.count) >= MAX_OWNED_BOARDS) return { commit: false, result: "too-many-boards" };
+        // The unique owner index allows one owner at each moment, so the old one steps back first.
+        await client.query("UPDATE board_members SET role = 'member' WHERE board = $1 AND user_id = $2", [board, ownerId]);
+        await client.query("UPDATE board_members SET role = 'owner' WHERE board = $1 AND user_id = $2", [board, userId]);
+        if (before === "viewer") await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, userId, changed: true })]);
+        return { commit: true, result: before };
+      });
+    },
     async list(board) {
       const result = await pool.query<{ user_id: string; name: string; role: BoardRole; added_at: Date }>(
         "SELECT user_id, name, role, added_at FROM board_members WHERE board = $1 ORDER BY (role = 'owner') DESC, added_at, user_id",

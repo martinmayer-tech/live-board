@@ -62,7 +62,7 @@ describe("req-004-member-page: the member routes", () => {
 
   it("AC-3: only the owner sees a Remove button, and never for themselves", () => {
     const list = (role: "owner" | "member") =>
-      renderToStaticMarkup(createElement(MemberList, { role, members: [ada, grace], onRemove: () => undefined, onRole: () => undefined }));
+      renderToStaticMarkup(createElement(MemberList, { role, members: [ada, grace], onRemove: () => undefined, onRole: () => undefined, onHandOver: () => undefined }));
     expect(list("owner").match(/Remove/g)).toHaveLength(1);
     expect(list("owner")).toContain("Ada (owner)");
     // An account with no visible name still needs a label.
@@ -70,5 +70,7 @@ describe("req-004-member-page: the member routes", () => {
     expect(list("member")).not.toContain("Remove");
     expect(list("owner").match(/<select/g)).toHaveLength(1);
     expect(list("member")).not.toContain("<select");
+    expect(list("owner").match(/Make owner/g)).toHaveLength(1);
+    expect(list("member")).not.toContain("Make owner");
   });
 });

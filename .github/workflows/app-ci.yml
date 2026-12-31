@@ -342,7 +342,7 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -426,6 +426,37 @@ jobs:
           node --experimental-strip-types src/sync-server/scripts/account-smoke.ts read
         env:
           AUTH_DISABLED: "true"
+      # The same images behind the proxy, with a page built for its hosts. Caddy signs names under localhost itself (ADR-0134).
+      - name: The stack of a server starts
+        run: |
+          docker compose down
+          deploy/production/setup.sh board.localhost 127.0.0.1 ops@example.test
+          sed -i 's/^SMTP_HOST=.*/SMTP_HOST=mail.example.test/; s/^SMTP_FROM=.*/SMTP_FROM=board@example.test/' deploy/production/.env
+          for pause in 60 0; do
+            if deploy/production/compose.sh pull --ignore-buildable \
+              && node --experimental-strip-types src/sync-server/scripts/build-images.ts deploy/production/compose.sh; then break; fi
+            sleep "$pause"
+          done
+          deploy/production/compose.sh up --no-build --detach --wait
+          deploy/production/compose.sh cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt"
+      - name: Each public host answers as it should
+        run: deploy/production/check.sh
+        env:
+          CURL_CA_BUNDLE: ${{ runner.temp }}/root.crt
+      - name: A backup brings the server back
+        run: |
+          deploy/production/compose.sh exec -T sync-server node --experimental-strip-types --input-type=module - < .github/scripts/ticket-smoke.mjs
+          sql() { deploy/production/compose.sh exec -T postgres psql --username postgres --tuples-only --no-align --command "$1" boards; }
+          sql "INSERT INTO board_members (board, user_id, name, role) VALUES ('board:kept', 'ada', 'Ada', 'owner')"
+          deploy/production/backup.sh
+          sql "DELETE FROM board_members"
+          deploy/production/restore.sh deploy/production/backups/*Z --replace-everything
+          sql "SELECT name FROM board_members WHERE board = 'board:kept'" | grep -x Ada
+          deploy/production/check.sh
+        env:
+          CURL_CA_BUNDLE: ${{ runner.temp }}/root.crt
       - name: Stop the stack
         if: always()
-        run: docker compose down
+        run: |
+          docker compose down
+          if [ -f deploy/production/.env ]; then deploy/production/compose.sh down; fi

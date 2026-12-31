@@ -9,6 +9,8 @@ import { createBoardList, createBoardRemoval, forgetBoard, recentBoards, remembe
 import { BoardVersions } from "./board-versions.ts";
 import { VersionHistory } from "./VersionHistory.tsx";
 import { Icon } from "./Icon.tsx";
+import { SignedOut } from "./SignedOut.tsx";
+import { isShared } from "./shared-computer.ts";
 import { BoardTitle } from "./BoardTitle.tsx";
 import { HomePage } from "./HomePage.tsx";
 import { startCopy, startNewBoard, takeCopy, takeTemplate } from "./new-board.ts";
@@ -19,7 +21,7 @@ import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
 import { BoardComments } from "./board-comments.ts";
-import { BoardPictures } from "./board-pictures.ts";
+import { BoardPictures, uncachedParts } from "./board-pictures.ts";
 import { addPictures, watchDrops } from "./add-pictures.ts";
 import { boardIdOf } from "./board-name.ts";
 import { Comments } from "./Comments.tsx";
@@ -389,7 +391,7 @@ function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
   const voice = useMemo(() => createVoice(boardName, auth), [boardName, auth]);
   useEffect(() => () => voice.close(), [voice]);
   useVoiceHook(voice);
-  const pictures = useMemo(() => new BoardPictures(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), boardName, auth?.token), [boardName, auth]);
+  const pictures = useMemo(() => new BoardPictures(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), boardName, auth?.token, auth?.keepsNoCopy ? uncachedParts : undefined), [boardName, auth]);
   useEffect(() => () => pictures.destroy(), [pictures]);
   const [guest] = useState(() => guestId(() => sessionStorage, generateId));
   const [id, name] = [auth?.subject ?? guest, auth?.name ?? "Guest"];
@@ -453,7 +455,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   const syncAuth = useMemo<SyncAuth | undefined>(
     () =>
       signedIn
-        ? { token: signedIn.accessToken, onRefused: signedIn.expire, onRenewed: signedIn.onRenewed, subject: signedIn.user.profile.sub, name: displayName(signedIn.user) }
+        ? { token: signedIn.accessToken, onRefused: signedIn.expire, onRenewed: signedIn.onRenewed, subject: signedIn.user.profile.sub, name: displayName(signedIn.user), keepsNoCopy: isShared(() => localStorage) }
         : undefined,
     // A new user object after silent renewal keeps the same socket, which sends the new token (ADR-0092).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the user id on purpose
@@ -477,19 +479,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
 
   if (auth.status === "loading") return null;
   if (auth.status === "signed-out") {
-    return (
-      <div className="signed-out">
-        <h1>Live Board</h1>
-        {auth.startedElsewhere && (
-          <p data-testid="started-elsewhere" role="status">
-            You started to sign in from another tab. Go back to that tab to open your board, or sign in here.
-          </p>
-        )}
-        <button type="button" data-testid="sign-in" onClick={auth.signIn}>
-          Sign in
-        </button>
-      </div>
-    );
+    return <SignedOut startedElsewhere={auth.startedElsewhere} signIn={auth.signIn} />;
   }
   if (isHome(hash) && loadBoards && removeBoard) {
     return (

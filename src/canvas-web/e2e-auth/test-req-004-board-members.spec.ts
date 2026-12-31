@@ -35,6 +35,15 @@ test("0000139 REQ-001 AC-1 and REQ-002 AC-2: a member turns into a viewer, and f
   await expect(member.getByTestId("view-only")).toBeVisible({ timeout: 10_000 });
   await row.getByRole("combobox").selectOption("member");
   await expect(member.getByTestId("tool-note")).toBeVisible({ timeout: 10_000 });
+
+  // 0000150 REQ-002 AC-3: the owner hands the board on, and keeps a page that can edit.
+  await row.getByRole("button", { name: /the owner$/ }).click();
+  await owner.getByTestId("hand-over").getByRole("button", { name: /^Make/ }).click();
+  await expect(owner.getByTestId("hand-over")).toHaveCount(0);
+  await expect(owner.getByRole("button", { name: "Create invite link" })).toHaveCount(0);
+  await expect(owner.getByTestId("tool-note")).toBeVisible();
+  await member.getByTestId("members-toggle").click();
+  await expect(member.getByRole("button", { name: "Create invite link" })).toBeVisible();
 });
 
 test("0000143 REQ-001 AC-1 and AC-2: a member leaves a board, and the owner deletes it for everyone", async ({ browser }) => {
