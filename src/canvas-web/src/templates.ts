@@ -176,7 +176,8 @@ function website(): NewItem[] {
   ]);
 }
 
-export const TEMPLATES: readonly Template[] = [
+/** Every template, in the order of the gallery. */
+export const allTemplates = (): readonly Template[] => [
   { id: "start-stop-continue", name: "Start, stop, continue", group: "Retrospectives", use: "Agree on changes after a sprint or a project.", build: () => regions("Start, stop, continue", [now("Start", "What should we begin?", GREEN), now("Stop", "What should we end?", PINK), now("Continue", "What works, and stays?", BLUE), now("Actions", "Who does what, and by when?", YELLOW)]) },
   { id: "mad-sad-glad", name: "Mad, sad, glad", group: "Retrospectives", use: "Talk about how the work felt.", build: () => regions("Mad, sad, glad", [now("Mad", "What made you angry?", PINK), now("Sad", "What let you down?", BLUE), now("Glad", "What made you happy?", GREEN)]) },
   { id: "four-ls", name: "4 Ls", group: "Retrospectives", use: "Look back on what a team learned.", build: () => regions("4 Ls retrospective", [now("Liked", "What went well?", GREEN), now("Learned", "What do we know now?", BLUE), now("Lacked", "What was missing?", ORANGE), now("Longed for", "What do we wish we had?", PURPLE)], 2, HALF) },
@@ -228,5 +229,5 @@ function itemsOf(key: string, build: () => NewItem[]): readonly BoardItem[] {
 /** The templates whose name, group, or use holds every word of the search. */
 export function findTemplates(search: string): Template[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  return TEMPLATES.filter(({ name, group, use }) => words.every((word) => `${name} ${group} ${use}`.toLowerCase().includes(word)));
+  return allTemplates().filter(({ name, group, use }) => words.every((word) => `${name} ${group} ${use}`.toLowerCase().includes(word)));
 }

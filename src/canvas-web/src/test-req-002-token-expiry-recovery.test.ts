@@ -14,6 +14,7 @@ describe("req-002-token-expiry: the page reconnects when its token expires", () 
 
   it("AC-2: board-reset still clears the offline copy, and other closes do nothing", () => {
     expect(closeRecovery(BOARD_RESET)).toEqual({ clearOfflineCopy: true, kind: "reset" });
+    expect(closeRecovery("role-changed")).toEqual({ clearOfflineCopy: true, kind: "role" });
     expect(closeRecovery("board-too-large")).toBeNull();
     expect(closeRecovery("")).toBeNull();
   });

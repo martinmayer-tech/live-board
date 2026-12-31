@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import type { Logger } from "pino";
 import type { AgentAccess, AgentTokenRecord } from "./agent-tokens.ts";
-import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type MembershipStore } from "./membership.ts";
+import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import type { AgentTokenStore } from "./token-store.ts";
@@ -13,10 +13,18 @@ const MIGRATION_FILE = /^(\d{4})-[a-z0-9-]+\.sql$/;
 // Any fixed key works. It must stay the same across releases.
 const MIGRATION_LOCK_KEY = 7_340_021;
 
+export interface BoardSummary {
+  title: string;
+  updatedAt: Date;
+}
+
 /** The PostgreSQL store for board state, board members, pictures, and agent token records. `sync-server` owns every table. */
 export interface BoardStore {
   fetch(name: string): Promise<Uint8Array | null>;
-  store(name: string, state: Uint8Array): Promise<void>;
+  /** `title` is the title inside the state, for a list that opens no board (ADR-0121). */
+  store(name: string, state: Uint8Array, title?: string): Promise<void>;
+  /** The title and the last change of each stored board. Optional for stores that predate titles. */
+  summaries?(names: readonly string[]): Promise<Map<string, BoardSummary>>;
   /** Archives `oldState` and stores `newState` in one transaction (ADR-0078). Optional for stores that predate resets. */
   reset?(name: string, oldState: Uint8Array, newState: Uint8Array): Promise<void>;
   agentTokens: AgentTokenStore;
@@ -178,12 +186,26 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
       if (!row) return "too-many-boards";
       return row.user_id === person.userId ? row.role : "not-a-member";
     },
-    async memberOf(userId, boards) {
-      const result = await pool.query<{ board: string }>("SELECT board FROM board_members WHERE user_id = $1 AND board = ANY($2)", [
+    async rolesOf(userId, boards) {
+      const result = await pool.query<{ board: string; role: BoardRole }>("SELECT board, role FROM board_members WHERE user_id = $1 AND board = ANY($2)", [
         userId,
         boards,
       ]);
-      return result.rows.map((row) => row.board);
+      return new Map(result.rows.map((row) => [row.board, row.role]));
+    },
+    async boardsOf(userId) {
+      const result = await pool.query<{ board: string; role: BoardRole }>("SELECT board, role FROM board_members WHERE user_id = $1 ORDER BY added_at DESC, board", [userId]);
+      return result.rows;
+    },
+    async setRole(board, userId, role) {
+      // One statement, so the notice goes out exactly when the change commits (ADR-0099).
+      const result = await pool.query(
+        `WITH changed AS (
+           UPDATE board_members SET role = $3 WHERE board = $1 AND user_id = $2 AND role <> 'owner' RETURNING user_id
+         ) SELECT pg_notify($4, $5) FROM changed`,
+        [board, userId, role, REVOCATION_CHANNEL, JSON.stringify({ board, userId, changed: true })],
+      );
+      return result.rowCount === 1;
     },
     async list(board) {
       const result = await pool.query<{ user_id: string; name: string; role: BoardRole; added_at: Date }>(
@@ -195,7 +217,7 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
     remove(board, userId) {
       return transact(pool, async (client) => {
         await lockKey(client, board);
-        const removed = await client.query("DELETE FROM board_members WHERE board = $1 AND user_id = $2 AND role = 'member'", [board, userId]);
+        const removed = await client.query("DELETE FROM board_members WHERE board = $1 AND user_id = $2 AND role <> 'owner'", [board, userId]);
         if (removed.rowCount !== 1) return { commit: false, result: false };
         await client.query("DELETE FROM board_invites WHERE board = $1", [board]);
         // PostgreSQL sends the notice at the commit (ADR-0099).
@@ -203,13 +225,13 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         return { commit: true, result: true };
       });
     },
-    createInvite(board, codeHash, expiresAt) {
+    createInvite(board, codeHash, expiresAt, role = "member") {
       return transact(pool, async (client) => {
         await lockKey(client, board);
         await client.query("DELETE FROM board_invites WHERE board = $1 AND expires_at <= $2", [board, new Date()]);
         const open = await client.query<{ count: string }>("SELECT count(*) FROM board_invites WHERE board = $1", [board]);
         if (Number(open.rows[0]?.count) >= MAX_OPEN_INVITES) return { commit: false, result: false };
-        await client.query("INSERT INTO board_invites (code_hash, board, expires_at) VALUES ($1, $2, $3)", [codeHash, board, expiresAt]);
+        await client.query("INSERT INTO board_invites (code_hash, board, expires_at, role) VALUES ($1, $2, $3, $4)", [codeHash, board, expiresAt, role]);
         return { commit: true, result: true };
       });
     },
@@ -221,21 +243,23 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         await lockKey(client, board);
         const known = await client.query<{ role: BoardRole }>(roleSql, [board, person.userId]);
         if (known.rows[0]) return { commit: false, result: known.rows[0].role };
-        const used = await client.query("DELETE FROM board_invites WHERE code_hash = $1 AND board = $2 AND expires_at > $3", [
+        const used = await client.query<{ role: GivenRole }>("DELETE FROM board_invites WHERE code_hash = $1 AND board = $2 AND expires_at > $3 RETURNING role", [
           codeHash,
           board,
           new Date(),
         ]);
-        if (used.rowCount !== 1) return { commit: false, result: "invite-invalid" };
+        const given = used.rows[0]?.role;
+        if (!given) return { commit: false, result: "invite-invalid" };
         const members = await client.query<{ count: string }>("SELECT count(*) FROM board_members WHERE board = $1", [board]);
         // The rollback keeps the invite open, so a full board doesn't spend it.
         if (Number(members.rows[0]?.count) >= MAX_MEMBERS) return { commit: false, result: "board-full" };
-        await client.query("INSERT INTO board_members (board, user_id, name, role) VALUES ($1, $2, $3, 'member')", [
+        await client.query("INSERT INTO board_members (board, user_id, name, role) VALUES ($1, $2, $3, $4)", [
           board,
           person.userId,
           memberName(person.name),
+          given,
         ]);
-        return { commit: true, result: "member" };
+        return { commit: true, result: given };
       });
     },
   };
@@ -318,16 +342,20 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     await pool.end();
     throw err;
   }
-  const storeSql = `INSERT INTO board_documents (name, state, updated_at) VALUES ($1, $2, now())
-         ON CONFLICT (name) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`;
+  const storeSql = `INSERT INTO board_documents (name, state, updated_at, title) VALUES ($1, $2, now(), COALESCE($3::text, ''))
+         ON CONFLICT (name) DO UPDATE SET state = EXCLUDED.state, updated_at = now(), title = COALESCE($3::text, board_documents.title)`;
   return {
     async fetch(name) {
       const result = await pool.query<{ state: Buffer }>("SELECT state FROM board_documents WHERE name = $1", [name]);
       const row = result.rows[0];
       return row ? new Uint8Array(row.state) : null;
     },
-    async store(name, state) {
-      await pool.query(storeSql, [name, Buffer.from(state)]);
+    async store(name, state, title) {
+      await pool.query(storeSql, [name, Buffer.from(state), title ?? null]);
+    },
+    async summaries(names) {
+      const result = await pool.query<{ name: string; title: string; updated_at: Date }>("SELECT name, title, updated_at FROM board_documents WHERE name = ANY($1)", [names]);
+      return new Map(result.rows.map((row) => [row.name, { title: row.title, updatedAt: row.updated_at }]));
     },
     async reset(name, oldState, newState) {
       // The archive and the new state commit together, or neither does.
@@ -336,7 +364,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("BEGIN");
         await client.query("INSERT INTO board_history_archive (name, state) VALUES ($1, $2)", [name, Buffer.from(oldState)]);
         await client.query(TRIM_ARCHIVE_SQL, [name]);
-        await client.query(storeSql, [name, Buffer.from(newState)]);
+        await client.query(storeSql, [name, Buffer.from(newState), null]);
         await client.query("COMMIT");
       } catch (err) {
         await client.query("ROLLBACK").catch(() => undefined);

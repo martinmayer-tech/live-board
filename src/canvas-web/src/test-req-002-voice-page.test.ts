@@ -57,10 +57,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const auth: SyncAuth = { token: () => Promise.resolve("person"), onRefused: () => undefined, subject: "me" };
 /** The page has no export for one board, so the test takes the component from the app without sign-in. */
-const shell = App() as unknown as NonNullable<Element>;
-const boardPage = render(() => (shell.type as () => NonNullable<Element>)()).type as (props: unknown) => unknown;
+let boardPage: ((given: unknown) => unknown) | undefined;
+const page = (given: unknown = props) => {
+  if (!boardPage) {
+    const shell = App() as unknown as NonNullable<Element>;
+    boardPage = render(() => (shell.type as () => NonNullable<Element>)()).type as (given: unknown) => unknown;
+  }
+  const board = boardPage;
+  return render(() => board(given));
+};
 const props = { boardName: "board:plan", auth, onOpened: vi.fn() };
-const page = () => render(() => boardPage(props));
 
 let joins: ReturnType<typeof fakeJoins>["joins"];
 beforeEach(() => {
@@ -123,7 +129,7 @@ describe("req-002-voice-page: the page of a board owns its voice", () => {
 
 describe("req-003-no-test-hooks: the voice hook", () => {
   it("AC-3: a page without sign-in has none", () => {
-    render(() => boardPage({ boardName: "board:plan" }));
+    page({ boardName: "board:plan" });
     syncs[0]!.letIn();
     expect(joins).toHaveLength(0);
     expect(window.__voice).toBeUndefined();

@@ -30,8 +30,8 @@ export interface BoardRouteOptions {
   allowedOrigins: ReadonlySet<string>;
   logger: Logger;
   identify(token: string): Promise<AgentIdentity>;
-  /** Throws when the token's owner is not a member of the board (ADR-0093). */
-  checkOwner(agent: AgentIdentity, documentName: string): Promise<void>;
+  /** Throws when the token's owner is not a member of the board (ADR-0093). False for a viewer, whose agents only read (ADR-0121). */
+  checkOwner(agent: AgentIdentity, documentName: string): Promise<boolean>;
   /** Counts a call against its token and its token's owner (ADR-0023, ADR-0096). */
   allowRequest(agent: AgentIdentity): boolean;
   boards: BoardAccess;
@@ -54,8 +54,12 @@ export async function authoriseAgent(
   const agent = await options.identify(token).catch(refuseCheck);
   if (!allowsBoard(agent.record, `board:${boardId}`)) throw new RouteError(403, "out-of-scope");
   if (!options.allowRequest(agent)) throw tooManyRequests();
-  await options.checkOwner(agent, `board:${boardId}`).catch(refuseCheck);
-  return agent;
+  return withAccess(agent, await options.checkOwner(agent, `board:${boardId}`).catch(refuseCheck));
+}
+
+/** The agent, whose token never does more than its owner may. */
+function withAccess(agent: AgentIdentity, mayWrite: boolean): AgentIdentity {
+  return mayWrite ? agent : { ...agent, record: { ...agent.record, access: "read" } };
 }
 
 function needsWrite(agent: AgentIdentity): void {
@@ -69,9 +73,9 @@ async function parse<T>(request: IncomingMessage, schema: { safeParse(value: unk
 }
 
 /** Checks the token and its owner again, so a revoke or a removal during an upload or upgrade counts (ADR-0042). */
-export async function recheckAgent(request: IncomingMessage, documentName: string, options: BoardRouteOptions): Promise<void> {
+export async function recheckAgent(request: IncomingMessage, documentName: string, options: BoardRouteOptions): Promise<AgentIdentity> {
   const agent = await options.identify(bearer(request) ?? "");
-  await options.checkOwner(agent, documentName);
+  return withAccess(agent, await options.checkOwner(agent, documentName));
 }
 
 function noteIn(doc: Y.Doc, id: string): Note {
@@ -100,14 +104,14 @@ export async function handleBoardRoute(
     } else if (route.kind === "notes" && request.method === "POST") {
       needsWrite(agent);
       const input = await parse(request, newNoteRequest);
-      await recheckAgent(request, documentName, options).catch(refuseCheck);
+      needsWrite(await recheckAgent(request, documentName, options).catch(refuseCheck));
       const note = await options.boards.edit(documentName, agent, (doc) => noteIn(doc, createNote(doc, input)));
       log("create");
       send(response, 201, { note });
     } else if (route.kind === "note" && request.method === "PATCH") {
       needsWrite(agent);
       const change = await parse(request, noteChange);
-      await recheckAgent(request, documentName, options).catch(refuseCheck);
+      needsWrite(await recheckAgent(request, documentName, options).catch(refuseCheck));
       const note = await options.boards.edit(documentName, agent, (doc) => {
         noteIn(doc, route.noteId);
         if (change.x !== undefined && change.y !== undefined) moveNote(doc, route.noteId, change.x, change.y);

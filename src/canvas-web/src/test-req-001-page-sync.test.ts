@@ -19,6 +19,7 @@ class FakeProvider {
   unsyncedChanges = 0;
   awareness = { name: "awareness" };
   destroyed = 0;
+  authorizedScope = "read-write";
   handlers = new Map<string, Set<Handler>>();
   configuration = { websocketProvider: { status: "connecting" } };
   constructor(public options: Options) {
@@ -186,6 +187,57 @@ describe("req-001-page-tests: createSync", () => {
     await vi.advanceTimersByTimeAsync(1000);
     vi.useRealTimers();
     expect(onReset.mock.calls[0]?.[0]).toHaveLength(1);
+  });
+
+  describe("REQ-002 of 0000139: a viewer", () => {
+    const marks = new Map<string, string>();
+    const marked = () => [...marks.keys()].length;
+    vi.stubGlobal("localStorage", { getItem: (key: string) => marks.get(key) ?? null, setItem: (key: string, value: string) => void marks.set(key, value), removeItem: (key: string) => void marks.delete(key) });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const meet = (scope: string) => {
+      provider().authorizedScope = scope;
+      provider().emit("authenticated");
+    };
+
+    it("AC-1 and AC-4: the page learns its role from the server, and knows it on the next visit", () => {
+      const sync = createSync("board:view");
+      const listener = vi.fn();
+      sync.subscribeViewOnly(listener);
+      expect(sync.viewOnly()).toBe(false);
+      meet("readonly");
+      meet("readonly");
+      expect([sync.viewOnly(), listener.mock.calls.length, marked()]).toEqual([true, 1, 1]);
+      const next = createSync("board:view");
+      expect(next.viewOnly()).toBe(true);
+      meet("read-write");
+      expect([next.viewOnly(), marked()]).toEqual([false, 0]);
+    });
+
+    it("AC-4: a new viewer drops what they wrote while away, once", async () => {
+      store.cleared = 0;
+      const onRenew = vi.fn();
+      const sync = createSync("board:away", undefined, { onRenew });
+      createNote(sync.doc, { id: "own", x: 0, y: 0 });
+      meet("readonly");
+      await settle();
+      expect(store.cleared).toBe(1);
+      expect(onRenew).toHaveBeenCalledWith([]);
+      const again = createSync("board:away", undefined, { onRenew });
+      createNote(again.doc, { id: "from-the-server", x: 0, y: 0 });
+      meet("readonly");
+      await settle();
+      expect(onRenew).toHaveBeenCalledTimes(1);
+    });
+
+    it("AC-2: a change of role clears the copy and joins again, with nothing to send", async () => {
+      store.cleared = 0;
+      const [onRenew, onReset] = [vi.fn(), vi.fn()];
+      const sync = createSync("board:role", undefined, { onRenew, onReset });
+      createNote(sync.doc, { id: "own", x: 0, y: 0 });
+      provider().options.onClose({ event: { reason: "role-changed" } });
+      await settle();
+      expect([store.cleared, onRenew.mock.calls, onReset.mock.calls]).toEqual([1, [[[]]], []]);
+    });
   });
 
   it("AC-2: a plain close changes nothing", () => {

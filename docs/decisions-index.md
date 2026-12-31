@@ -126,6 +126,7 @@
 | [ADR-0118](adr/0118-frames-that-play.md) | Frames that play | accepted |
 | [ADR-0119](adr/0119-comments-in-the-document.md) | Comments in the document | accepted |
 | [ADR-0120](adr/0120-pictures-beside-the-document.md) | Pictures beside the document | accepted |
+| [ADR-0121](adr/0121-a-home-page-and-viewers.md) | A home page and viewers | accepted |
 
 ## Status key
 

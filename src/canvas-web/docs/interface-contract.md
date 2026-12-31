@@ -9,7 +9,7 @@ summary: "Inputs, outputs, cursors, voice, test identifiers, and the test hooks 
 `boardNameFromHash` in `src/board-name.ts` reads `location.hash`. It removes the leading `#` and lowercases the rest. If the result matches `^[a-z0-9-]{1,64}$`, the board name is `board:{id}`. Otherwise the board name is `board:lobby`.
 
 - `#team-a` gives `board:team-a`.
-- An empty hash gives `board:lobby`.
+- An empty hash shows the home page (ADR-0121). `#lobby` opens `board:lobby`.
 
 - `#team-a?invite={code}` names the same board and carries an invite code (ADR-0093).
 
@@ -19,7 +19,7 @@ A `hashchange` event remounts the board with the new name.
 
 - With sign-in on, an invite link joins the board before it opens. The code leaves the address once the server answers. If no answer comes, the code stays, so a reload tries again.
 - The code sits in the address fragment, so no request line and no server log holds it.
-- **Members** opens a panel with the member list. The owner also gets **Create invite link**, **Cancel open invites**, and a **Remove** button per member.
+- **Members** opens a panel with the member list. The owner also gets **Create invite link**, **Cancel open invites**, and a role and a **Remove** button per member.
 - The server sends each new code once, so the panel shows the link until the panel closes, a removal, or a cancel.
 - A person who may not open the board sees the refused page in place of the board. It names the cause and offers **Start a new board**, which opens a random board id.
 - The refused page draws no note from the offline copy. The copy stays in the browser until sign-out.
@@ -199,6 +199,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `comments-toggle`, `thread-list` | The list of threads | The board draws. The list shows when open |
 | `tool-picture`, `picture-file`, `picture-notice` | Pictures from files | The board draws. The notice shows during an upload or after a failure |
 | `share`, `share-menu`, `board-file` | Files out and in | The board draws. The menu shows when open |
+| `home`, `new-board`, `start-{template}`, `board-card` | The home page, its starts, and one card per board | The address names no board |
+| `home-link`, `board-title` | The way home, and the board name | The board draws |
+| `view-only` | The words "View only" | The person is a viewer |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |
 | `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
 | `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |

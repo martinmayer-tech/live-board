@@ -48,7 +48,7 @@ export const card = (x: number, y: number, w: number, title: string): NewItem[] 
 ];
 const screen = (text: string, w: number, h: number) => (): NewItem[] => [{ kind: "frame", x: 0, y: 0, w, h, text }];
 
-export const PARTS: readonly Part[] = [
+export const allParts = (): readonly Part[] => [
   { id: "phone", name: "Phone screen", build: screen("Phone screen", 390, 844) },
   { id: "tablet", name: "Tablet screen", build: screen("Tablet screen", 820, 1180) },
   { id: "desktop", name: "Desktop screen", build: screen("Desktop screen", 1280, 800) },

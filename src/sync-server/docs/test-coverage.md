@@ -122,3 +122,5 @@ For 0000088, `test/test-req-001-shared-revoke.test.ts` runs two servers on one P
 For 0000121, `test/test-req-001-proximity-client.test.ts` holds 29 tests for the token, the deadlines, and the tries of a removal. Its stub fails, stalls, and answers late. `test/test-req-001-space-tickets.test.ts` holds 15 tests for the route, the cap on member changes, and the removal. `test/test-req-001-real-space.test.ts` runs the real proximity service, where a member joins with a ticket and a removal ends it.
 
 For 0000138, `test/test-req-001-pictures.test.ts` holds 11 tests for the type check, both stores, and the routes.
+
+For 0000139, `test/test-req-002-view-only.test.ts` holds 10 tests for viewers, changes of role, and the board list.

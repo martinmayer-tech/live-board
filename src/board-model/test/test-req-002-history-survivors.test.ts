@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { createNote, listNotes } from "../src/notes.ts";
-import { META_ROOT, RETIRED_KEY, holdsRetired, rebuildBoard, reapplyNotes, retiredClocks } from "../src/history.ts";
+import { RETIRED_KEY, holdsRetired, rebuildBoard, reapplyNotes, retiredClocks } from "../src/history.ts";
+import { META_ROOT } from "../src/title.ts";
 
 function docWithClient(client: number): Y.Doc {
   const doc = new Y.Doc();

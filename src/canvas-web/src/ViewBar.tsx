@@ -6,18 +6,22 @@ import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
 
 /** Undo, redo, and zoom, at the bottom right. */
 export function ViewBar({ editor, pictures, snapshot, name }: ShareProps) {
-  const { zoom, canUndo, canRedo } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { zoom, canUndo, canRedo, readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
   const [playing, setPlaying] = useState(false);
   return (
     <div className="view-bar bar" role="toolbar" aria-label="Undo and zoom" onClick={editor.focusAfterPointer}>
-      <button type="button" className="icon-button" data-testid="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => editor.undo()}>
-        <Icon name="undo" />
-      </button>
-      <button type="button" className="icon-button" data-testid="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => editor.redo()}>
-        <Icon name="redo" />
-      </button>
-      <span className="bar-line" />
+      {!readOnly && (
+        <>
+          <button type="button" className="icon-button" data-testid="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => editor.undo()}>
+            <Icon name="undo" />
+          </button>
+          <button type="button" className="icon-button" data-testid="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => editor.redo()}>
+            <Icon name="redo" />
+          </button>
+          <span className="bar-line" />
+        </>
+      )}
       <button type="button" className="icon-button" aria-label="Zoom out" title="Zoom out (-)" onClick={() => editor.zoomBy(-2)}>
         <Icon name="minus" />
       </button>

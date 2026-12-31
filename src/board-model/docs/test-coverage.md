@@ -51,3 +51,4 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-links.test.ts`: links, and what a deletion or a copy does to them (0000136).
 - `test/test-req-001-comments.test.ts`: threads, their places, and broken values (0000137).
 - `test/test-req-001-pictures.test.ts`: the picture element, and pictures in a board file (0000138).
+- `test/test-req-001-title.test.ts`: the title, its limits, and a history reset (0000139).

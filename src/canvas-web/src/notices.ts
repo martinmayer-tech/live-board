@@ -11,6 +11,9 @@ export const BOARD_RESET = "board-reset";
 /** The close reason when the access token expires. The page reconnects with a fresh one (ADR-0083). */
 export const TOKEN_EXPIRED = "token-expired";
 
+/** The close reason after an owner gave this person another role. The page joins again with it (ADR-0121). */
+export const ROLE_CHANGED = "role-changed";
+
 /** Close reasons that end this board for the page. Other close reasons are ordinary drops. */
 const REFUSING_CLOSES = [BOARD_TOO_LARGE, "not-a-member", "auth-unavailable"];
 

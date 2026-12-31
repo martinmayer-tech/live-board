@@ -36,7 +36,7 @@ const BOARD = "board:alpha";
 const ada = { userId: "ada", name: "Ada" };
 const code = hashInvite("code");
 const empty: Result = { rows: [], rowCount: 0 };
-const failOn = (part: string, other: Result = { rows: [], rowCount: 1 }) => {
+const failOn = (part: string, other: Result = { rows: [{ role: "member" }], rowCount: 1 }) => {
   db.answer = (sql) => {
     if (sql.includes(part)) throw new Error("connection lost");
     return sql.startsWith("SELECT") ? empty : other;
@@ -88,7 +88,7 @@ describe("req-001-board-access: a failed query leaves no half-made change and no
 
   it("a refused join rolls back, so a full board doesn't spend the invite", async () => {
     const store = await openStore();
-    db.answer = (sql) => (sql.includes("count(*)") ? { rows: [{ count: "100" }], rowCount: 1 } : sql.startsWith("SELECT") ? empty : { rows: [], rowCount: 1 });
+    db.answer = (sql) => (sql.includes("count(*)") ? { rows: [{ count: "100" }], rowCount: 1 } : sql.startsWith("SELECT") ? empty : { rows: [{ role: "member" }], rowCount: 1 });
     expect(await store.members.acceptInvite(BOARD, code, ada)).toBe("board-full");
     expect(db.log.at(-1)).toBe("ROLLBACK");
   });
@@ -97,7 +97,7 @@ describe("req-001-board-access: a failed query leaves no half-made change and no
     const store = await openStore();
     failOn("board_members");
     await expect(store.members.role(BOARD, "ada")).rejects.toThrow("connection lost");
-    await expect(store.members.memberOf("ada", [BOARD])).rejects.toThrow("connection lost");
+    await expect(store.members.rolesOf("ada", [BOARD])).rejects.toThrow("connection lost");
     await expect(store.members.list(BOARD)).rejects.toThrow("connection lost");
   });
 

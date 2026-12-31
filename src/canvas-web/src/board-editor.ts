@@ -5,7 +5,7 @@ import {
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
 import { partItems } from "./templates.ts";
-import { PARTS } from "./wireframes.ts";
+import { allParts } from "./wireframes.ts";
 import { keyCommand, type KeyCommand } from "./board-keys.ts";
 import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
 import {
@@ -152,7 +152,7 @@ export class BoardEditor {
   }
 
   private movable(): BoardItem[] {
-    return this.selectedItems().filter((item) => !item.locked);
+    return this.readOnly ? [] : this.selectedItems().filter((item) => !item.locked);
   }
 
   /** Brings the bars, the outline, and the textarea up to date after the board or the camera changed. */
@@ -180,6 +180,7 @@ export class BoardEditor {
   // Commands
 
   setTool(tool: Tool): void {
+    if (this.readOnly && tool.name !== "select" && tool.name !== "hand") return;
     this.closeText(true);
     if (tool.name !== "select") this.select([]);
     this.state.set({ tool });
@@ -191,8 +192,28 @@ export class BoardEditor {
     this.state.set({ ink: { ...ink, [tool]: { ...ink[tool], ...look } } });
   }
 
+  /** Lets the person look and not touch, or lets them write again (ADR-0121). */
+  setReadOnly(readOnly: boolean): void {
+    if (readOnly) {
+      this.closeText(false);
+      this.setTool({ name: "select" });
+      this.clearUndo();
+    }
+    this.state.set({ readOnly });
+  }
+
+  private get readOnly(): boolean {
+    return this.state.get().readOnly;
+  }
+
+  /** Every write of the editor comes through here, so a viewer changes nothing. */
+  private write(run: () => void): void {
+    if (!this.readOnly) tryWrite(run);
+  }
+
   /** Runs one write as one undo step. */
   private step(write: () => void): void {
+    if (this.readOnly) return;
     this.undoer.stopCapturing();
     tryWrite(write);
     this.undoer.stopCapturing();
@@ -368,7 +389,7 @@ export class BoardEditor {
   /** Adds an empty copy of the selected object on one side, with a connector to it, and starts writing in it. */
   grow(side: Side): void {
     const [item, more] = this.selectedItems();
-    if (!item || more || !isBox(item) || !hasText(item)) return;
+    if (this.readOnly || !item || more || !isBox(item) || !hasText(item)) return;
     const across = side === "left" || side === "right";
     const forward = side === "right" || side === "bottom" ? 1 : -1;
     const place = across ? { x: item.x + forward * (item.w + GROW_GAP), y: item.y } : { x: item.x, y: item.y + forward * (item.h + GROW_GAP) };
@@ -392,7 +413,7 @@ export class BoardEditor {
   /** Starts at the dot on one side of the selected object. A drag draws a connector, and a click grows a copy. */
   linkFrom(e: PointerEvent, side: Side): void {
     const [item] = this.selectedItems();
-    if (!item || !isBox(item) || this.gesture) return;
+    if (this.readOnly || !item || !isBox(item) || this.gesture) return;
     const gesture = this.drawConnector(e, () => ({ ...endAt("from", item.id, side), ...point("from", anchorOf(item, side)) }), () => this.grow(side));
     this.hold(e, gesture);
   }
@@ -430,7 +451,7 @@ export class BoardEditor {
     const line = this.surface.items.find((item) => item.id === id);
     if (line?.kind !== "connector") return;
     const { patch, target } = this.endFor(end, world, end === "from" ? line.to : line.from);
-    tryWrite(() => updateItems(this.doc, new Map([[id, patch]])));
+    this.write(() => updateItems(this.doc, new Map([[id, patch]])));
     this.surface.drawHelpers([], target ?? null);
   }
 
@@ -441,7 +462,7 @@ export class BoardEditor {
     return {
       move: (event, world) => {
         if (!id && Math.hypot(event.clientX - from.x, event.clientY - from.y) < DRAG_START) return;
-        if (!id) tryWrite(() => (id = this.addConnector({ ...start(), ...point("to", world) })));
+        if (!id) this.write(() => (id = this.addConnector({ ...start(), ...point("to", world) })));
         this.placeEnd(id, "to", world);
       },
       end: () => {
@@ -509,7 +530,7 @@ export class BoardEditor {
   openText(id: string): void {
     this.closeText(true);
     const item = this.surface.items.find((entry) => entry.id === id);
-    if (!item || !hasText(item) || item.locked) return;
+    if (this.readOnly || !item || !hasText(item) || item.locked) return;
     this.undoer.stopCapturing();
     this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (commit) => this.closeText(commit));
     this.surface.coverText(item.kind === "note" ? null : id);
@@ -544,7 +565,7 @@ export class BoardEditor {
   private fitTexts(ids: readonly string[]): void {
     const texts = this.surface.items.filter((item) => item.kind === "text" && ids.includes(item.id));
     if (texts.length === 0) return;
-    tryWrite(() => updateItems(this.doc, new Map(texts.map((item) => [item.id, { h: Math.max(8, this.surface.textHeight(item)) }]))));
+    this.write(() => updateItems(this.doc, new Map(texts.map((item) => [item.id, { h: Math.max(8, this.surface.textHeight(item)) }]))));
   }
 
   /** A text block with no text is invisible, so it goes. */
@@ -592,7 +613,7 @@ export class BoardEditor {
   private create(item: NewItem): void {
     let id = "";
     this.undoer.stopCapturing();
-    tryWrite(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item, by: this.author })));
+    this.write(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item, by: this.author })));
     this.setTool({ name: "select" });
     this.select([id]);
     this.openText(id);
@@ -627,7 +648,7 @@ export class BoardEditor {
 
   /** Puts a part of a screen under the pointer. */
   private placePart(id: string, at: Point): void {
-    const part = PARTS.find((known) => known.id === id);
+    const part = allParts().find((known) => known.id === id);
     const items = part ? partItems(part) : [];
     const box = unionOf(items);
     if (box) this.paste(items, Math.round(at.x - box.x - box.w / 2), Math.round(at.y - box.y - box.h / 2));
@@ -651,7 +672,7 @@ export class BoardEditor {
         if (!e.shiftKey) line.push(world);
         show();
       },
-      end: () => tryWrite(() => addItem(this.doc, { kind: "ink", ...look, ...encodeInk(simplifyLine(line, INK_REACH / this.surface.camera.zoom)) })),
+      end: () => this.write(() => addItem(this.doc, { kind: "ink", ...look, ...encodeInk(simplifyLine(line, INK_REACH / this.surface.camera.zoom)) })),
     };
   }
 
@@ -692,6 +713,10 @@ export class BoardEditor {
     this.picked = this.onPick?.(item) ?? false;
     if (this.picked) return null;
     const members = withGroups(this.surface.items, [item.id]);
+    if (this.readOnly) {
+      this.select(members);
+      return this.pan(e);
+    }
     if (e.shiftKey) {
       const rest = [...this.selected].filter((id) => !members.has(id));
       this.select(this.selected.has(item.id) ? rest : [...rest, ...members]);
@@ -722,7 +747,7 @@ export class BoardEditor {
     let others: BoardItem[] = [];
     const begin = () => {
       began = true;
-      if (copy) tryWrite(() => this.select(pasteItems(this.doc, withContents(this.surface.items, this.selectedItems()), 0, 0)));
+      if (copy) this.write(() => this.select(pasteItems(this.doc, withContents(this.surface.items, this.selectedItems()), 0, 0)));
       movers = this.movers();
       const moving = new Set(movers.map((item) => item.id));
       others = itemsIn(this.surface.items, this.viewBox()).filter((item) => isBox(item) && !moving.has(item.id));
@@ -739,7 +764,7 @@ export class BoardEditor {
         const free = event.ctrlKey || event.metaKey;
         const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, free ? [] : others, SNAP_REACH / this.surface.camera.zoom);
         [dx, dy] = [dx + snap.dx, dy + snap.dy];
-        tryWrite(() => updateItems(this.doc, new Map(movers.map((item) => [item.id, movePatch(item, dx, dy)]))));
+        this.write(() => updateItems(this.doc, new Map(movers.map((item) => [item.id, movePatch(item, dx, dy)]))));
         this.surface.drawHelpers(snap.lines, null);
       },
       end: () => {
@@ -774,7 +799,7 @@ export class BoardEditor {
         const [start, end] = [scaled(line.fromX, line.fromY), scaled(line.toX, line.toY)];
         patches.push([line.id, { ...(line.from ? {} : point("from", start)), ...(line.to ? {} : point("to", end)) }]);
       }
-      tryWrite(() => updateItems(this.doc, new Map(patches)));
+      this.write(() => updateItems(this.doc, new Map(patches)));
     };
     this.hold(e, { move, end: () => this.fitTexts(movers.map((item) => item.id)) });
   }

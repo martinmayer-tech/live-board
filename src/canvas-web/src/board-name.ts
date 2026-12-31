@@ -10,6 +10,9 @@ export function boardNameFromHash(hash: string): string {
   return BOARD_ID_PATTERN.test(id) ? `board:${id}` : DEFAULT_BOARD_NAME;
 }
 
+/** True for the address with no board, which shows the home page (ADR-0121). */
+export const isHome = (hash: string): boolean => hash === "" || hash === "#";
+
 /** The invite code of a location hash, or null when it holds no whole code for a valid board. */
 export function inviteFromHash(hash: string): string | null {
   const match = INVITE_HASH.exec(hash);

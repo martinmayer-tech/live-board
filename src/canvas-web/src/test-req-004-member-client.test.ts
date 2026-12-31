@@ -50,13 +50,25 @@ describe("req-004-member-page: the member routes", () => {
     expect(JSON.parse(calls[3]?.body ?? "{}")).toEqual({ invite: "code" });
   });
 
+  it("REQ-002 AC-2 of 0000139: an invite carries a role, and the owner changes it", async () => {
+    const { calls, fetchFn } = fakeFetch([Response.json({ code: "c" }), Response.json({ code: "d" }), new Response(null, { status: 204 })]);
+    const client = createMemberClient("", "board:team-a", () => Promise.resolve("person"), fetchFn);
+    await client.invite();
+    await client.invite("viewer");
+    await client.setRole("auth0|x/y", "viewer");
+    expect(calls.map((c) => JSON.parse(c.body ?? "null") as unknown)).toEqual([{ role: "member" }, { role: "viewer" }, { role: "viewer" }]);
+    expect(calls[2]).toMatchObject({ method: "POST", url: "/api/v1/boards/team-a/members/auth0%7Cx%2Fy" });
+  });
+
   it("AC-3: only the owner sees a Remove button, and never for themselves", () => {
     const list = (role: "owner" | "member") =>
-      renderToStaticMarkup(createElement(MemberList, { role, members: [ada, grace], onRemove: () => undefined }));
+      renderToStaticMarkup(createElement(MemberList, { role, members: [ada, grace], onRemove: () => undefined, onRole: () => undefined }));
     expect(list("owner").match(/Remove/g)).toHaveLength(1);
     expect(list("owner")).toContain("Ada (owner)");
     // An account with no visible name still needs a label.
     expect(list("owner")).toContain("auth0|x/y");
     expect(list("member")).not.toContain("Remove");
+    expect(list("owner").match(/<select/g)).toHaveLength(1);
+    expect(list("member")).not.toContain("<select");
   });
 });

@@ -71,7 +71,7 @@ describe("req-001-board-access: only members open a board", () => {
     const members: MembershipStore = {
       ...createMemoryMembership(),
       open: () => Promise.resolve("member"),
-      memberOf: () => Promise.reject(new Error("database down")),
+      rolesOf: () => Promise.reject(new Error("database down")),
     };
     const h = await start({ members });
     const page = await visit(h, "alpha", await h.issuer.token("grace"));
@@ -83,7 +83,7 @@ describe("req-001-board-access: only members open a board", () => {
     let checks = 0;
     const members: MembershipStore = {
       ...memory,
-      memberOf: (...args) => (++checks === 1 ? Promise.reject(new Error("pool timeout")) : memory.memberOf(...args)),
+      rolesOf: (...args) => (++checks === 1 ? Promise.reject(new Error("pool timeout")) : memory.rolesOf(...args)),
     };
     const h = await start({ members });
     const page = await visit(h, "alpha", await h.issuer.token("ada"));

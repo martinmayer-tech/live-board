@@ -63,6 +63,13 @@ export class BoardSession {
     this.refreshPeople();
   }
 
+  /** A viewer sees the votes and gives none (ADR-0121). */
+  private readOnly = false;
+
+  setReadOnly(readOnly: boolean): void {
+    this.readOnly = readOnly;
+  }
+
   destroy(): void {
     for (const root of [SESSION_ROOT, BALLOTS_ROOT]) this.doc.getMap(root).unobserve(this.read);
     this.awareness?.off("change", this.readPeople);
@@ -198,7 +205,7 @@ export class BoardSession {
 
   /** Puts a dot on an item, or takes one back. Returns true when a vote is open for it, even with no dot left. */
   readonly vote = (item: BoardItem, by: 1 | -1 = 1): boolean => {
-    if (!this.state.get().vote?.open || !canVoteOn(item)) return false;
+    if (this.readOnly || !this.state.get().vote?.open || !canVoteOn(item)) return false;
     castVote(this.doc, this.me, item.id, by, this.exists);
     return true;
   };

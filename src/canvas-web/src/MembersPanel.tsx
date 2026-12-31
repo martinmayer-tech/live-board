@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BoardMember, BoardRole, MemberClient } from "./board-members.ts";
+import type { BoardMember, BoardRole, GivenRole, MemberClient } from "./board-members.ts";
 import { inviteLink } from "./board-name.ts";
 import { refusalText } from "./TokenPanel.tsx";
 
@@ -13,18 +13,39 @@ const REFUSALS: Record<string, string> = {
   unauthorised: "Your sign-in has expired. Sign in again.",
 };
 
-/** Lists the members. The owner also gets a Remove button for each other person. React escapes each name. */
-export function MemberList({ role, members, onRemove }: { role: BoardRole; members: BoardMember[]; onRemove: (userId: string) => void }) {
+const GIVEN: [GivenRole, string][] = [["member", "Can edit"], ["viewer", "View only"]];
+
+function RoleChoice({ label, value, onChange }: { label: string; value: GivenRole; onChange: (role: GivenRole) => void }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as GivenRole)}>
+      {GIVEN.map(([role, name]) => <option key={role} value={role}>{name}</option>)}
+    </select>
+  );
+}
+
+interface MemberListProps {
+  role: BoardRole;
+  members: BoardMember[];
+  onRemove: (userId: string) => void;
+  onRole: (userId: string, role: GivenRole) => void;
+}
+
+/** Lists the members. The owner also sets the role of each other person, or removes them. React escapes each name. */
+export function MemberList({ role, members, onRemove, onRole }: MemberListProps) {
   return (
     <ul>
       {members.map((member) => (
         <li key={member.userId}>
           {member.name || member.userId}
-          {member.role === "owner" && " (owner)"}{" "}
+          {member.role === "owner" && " (owner)"}
+          {role !== "owner" && member.role === "viewer" && " (view only)"}{" "}
           {role === "owner" && member.role !== "owner" && (
-            <button type="button" onClick={() => onRemove(member.userId)}>
-              Remove
-            </button>
+            <>
+              <RoleChoice label={`Role of ${member.name || member.userId}`} value={member.role} onChange={(next) => onRole(member.userId, next)} />{" "}
+              <button type="button" onClick={() => onRemove(member.userId)}>
+                Remove
+              </button>
+            </>
           )}
         </li>
       ))}
@@ -36,6 +57,7 @@ export function MemberList({ role, members, onRemove }: { role: BoardRole; membe
 export function MembersPanel({ client, boardName }: { client: MemberClient; boardName: string }) {
   const [board, setBoard] = useState<{ role: BoardRole; members: BoardMember[] } | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const [inviteRole, setInviteRole] = useState<GivenRole>("member");
   const [error, setError] = useState<string | null>(null);
 
   // Only the newest list request may write, so a slow older one changes nothing (ADR-0092).
@@ -60,7 +82,8 @@ export function MembersPanel({ client, boardName }: { client: MemberClient; boar
   // A cancel or a removal voids every open invite, so the shown link goes too.
   const cancel = () => run(client.cancelInvites().then(() => setLink(null)));
   const remove = (userId: string) => run(client.remove(userId).then(() => setLink(null)));
-  const invite = () => run(client.invite().then((code) => setLink(inviteLink(location.href, boardName, code))));
+  const changeRole = (userId: string, role: GivenRole) => run(client.setRole(userId, role));
+  const invite = () => run(client.invite(inviteRole).then((code) => setLink(inviteLink(location.href, boardName, code))));
 
   return (
     <section className="token-panel" data-testid="members-panel" aria-label="Members">
@@ -70,9 +93,10 @@ export function MembersPanel({ client, boardName }: { client: MemberClient; boar
           {error}
         </p>
       )}
-      {board && <MemberList role={board.role} members={board.members} onRemove={remove} />}
+      {board && <MemberList role={board.role} members={board.members} onRemove={remove} onRole={changeRole} />}
       {board?.role === "owner" && (
         <>
+          <RoleChoice label="Role of the next invite" value={inviteRole} onChange={setInviteRole} />{" "}
           <button type="button" onClick={invite}>
             Create invite link
           </button>{" "}

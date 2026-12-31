@@ -1,14 +1,10 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { CHUNK_LIMIT_BYTES, firstLoad, LIVEKIT_LIMIT_BYTES, oversizeChunks, staticImports } from "./bundle-report.ts";
 import { builtChunks, productionBuild } from "./production-build.ts";
 
 let outDir = "";
-
-beforeAll(async () => {
-  outDir = await productionBuild();
-}, 120_000);
 
 afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
@@ -28,7 +24,8 @@ describe("req-002-voice-on-demand: the page fetches LiveKit only for voice", () 
     expect(staticImports(script)).toEqual(["react-x.js", "sync-x.js", "auth-x.js"]);
   });
 
-  it("AC-1: nothing that loads with the page holds or imports the LiveKit chunk", () => {
+  it("AC-1: nothing that loads with the page holds or imports the LiveKit chunk", { timeout: 120_000 }, async () => {
+    outDir = await productionBuild();
     const big = builtChunks(outDir).filter(({ bytes }) => bytes > CHUNK_LIMIT_BYTES);
     expect(big).toHaveLength(1);
     const [livekit] = big;

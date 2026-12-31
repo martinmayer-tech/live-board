@@ -23,7 +23,9 @@ function flakyMembers(members: MembershipStore, failing: () => boolean): Members
   return {
     open: guard((...args: Parameters<MembershipStore["open"]>) => members.open(...args)),
     role: guard((...args: Parameters<MembershipStore["role"]>) => members.role(...args)),
-    memberOf: guard((...args: Parameters<MembershipStore["memberOf"]>) => members.memberOf(...args)),
+    rolesOf: guard((...args: Parameters<MembershipStore["rolesOf"]>) => members.rolesOf(...args)),
+    boardsOf: guard((...args: Parameters<MembershipStore["boardsOf"]>) => members.boardsOf(...args)),
+    setRole: guard((...args: Parameters<MembershipStore["setRole"]>) => members.setRole(...args)),
     list: guard((...args: Parameters<MembershipStore["list"]>) => members.list(...args)),
     remove: guard((...args: Parameters<MembershipStore["remove"]>) => members.remove(...args)),
     createInvite: guard((...args: Parameters<MembershipStore["createInvite"]>) => members.createInvite(...args)),

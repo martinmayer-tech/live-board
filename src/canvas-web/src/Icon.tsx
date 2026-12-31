@@ -1,6 +1,7 @@
 /** Line icons on a 24 unit grid. Each string is the path data of one icon. */
 const PATHS = {
   select: "M5 3l14 8-6 2-3 6z",
+  home: "M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6",
   hand: "M7 12V6a1.5 1.5 0 013 0v5V4.5a1.5 1.5 0 013 0V11V5.5a1.5 1.5 0 013 0V12V8.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-5-3l-3-5a1.5 1.5 0 012.5-1.5z",
   note: "M4 4h16v10l-6 6H4zM14 20v-6h6",
   text: "M5 6V4h14v2M12 4v16M9 20h6",

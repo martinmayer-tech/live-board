@@ -165,13 +165,40 @@ function contract(open: () => Promise<MembershipStore>): void {
     expect((await store.list(board)).map((member) => member.role)).toEqual(["owner", "member"]);
   });
 
-  it("REQ-003: memberOf names the boards a person belongs to", async () => {
+  it("REQ-003: rolesOf names the boards a person belongs to", async () => {
     const [mine, theirs, open] = [freshBoard(), freshBoard(), freshBoard()];
     const ada = person("ada");
     await store.open(mine, ada);
     await store.open(theirs, person("grace"));
-    expect(await store.memberOf(ada.userId, [mine, theirs, open])).toEqual([mine]);
+    expect(await store.rolesOf(ada.userId, [mine, theirs, open])).toEqual(new Map([[mine, "owner"]]));
     expect(await store.list(open)).toEqual([]);
+  });
+
+  it("REQ-004: an invite carries a role, and the owner changes it for anyone but themselves", async () => {
+    const [board, grace] = [freshBoard(), person("grace")];
+    const ada = person("ada");
+    await store.open(board, ada);
+    const hash = hashInvite(newInviteCode());
+    expect(await store.createInvite(board, hash, later(), "viewer")).toBe(true);
+    expect(await store.acceptInvite(board, hash, grace)).toBe("viewer");
+    expect(await store.open(board, grace)).toBe("viewer");
+    expect(await store.setRole(board, grace.userId, "member")).toBe(true);
+    expect(await store.role(board, grace.userId)).toBe("member");
+    expect([await store.setRole(board, ada.userId, "viewer"), await store.setRole(board, "nobody", "viewer")]).toEqual([false, false]);
+    expect(await store.role(board, ada.userId)).toBe("owner");
+    await store.setRole(board, grace.userId, "viewer");
+    expect(await store.remove(board, grace.userId)).toBe(true);
+  });
+
+  it("REQ-004: boardsOf names every board of a person, with the role", async () => {
+    const [mine, theirs] = [freshBoard(), freshBoard()];
+    const [ada, grace] = [person("ada"), person("grace")];
+    await store.open(mine, ada);
+    await store.open(theirs, grace);
+    await store.acceptInvite(theirs, await invite(theirs), ada);
+    const found = await store.boardsOf(ada.userId);
+    expect(new Map(found.map(({ board, role }) => [board, role]))).toEqual(new Map([[mine, "owner"], [theirs, "member"]]));
+    expect(await store.boardsOf("nobody")).toEqual([]);
   });
 }
 

@@ -26,6 +26,7 @@ export function RefusedPage({ reason, onNewBoard }: { reason: string; onNewBoard
     <div className="signed-out" data-testid="refused-page" role="alert">
       <h1>This board is closed to you</h1>
       <p>{REASONS[reason] ?? "You can't open this board."}</p>
+      <a href="#" data-testid="home-link">All boards</a>
       {reason !== "too-many-boards" && (
         <button type="button" data-testid="new-board" onClick={onNewBoard}>
           Start a new board

@@ -1,5 +1,5 @@
 import { timeLeft, type Timer } from "board-model";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import { clockText, initials, type BoardSession, type Person } from "./board-session.ts";
 import { Icon } from "./Icon.tsx";
@@ -20,22 +20,26 @@ function useTimeLeft(timer: Timer): number {
   return timeLeft(timer, Math.max(now, timer.endsAt - timer.left));
 }
 
-function TimerPill({ timer, session }: { timer: Timer; session: BoardSession }) {
+function TimerPill({ timer, session, readOnly }: { timer: Timer; session: BoardSession; readOnly: boolean }) {
   const left = useTimeLeft(timer);
   const paused = timer.endsAt === 0;
   return (
     <div className={left === 0 ? "bar session-pill over" : "bar session-pill"} data-testid="timer">
       <span role="timer" aria-label="Time left" className="clock">{clockText(left)}</span>
       <span role="status" className={left === 0 ? "" : "visually-hidden"}>{left === 0 ? "Time is up" : ""}</span>
-      {left > 0 && (
+      {left > 0 && !readOnly && (
         <button type="button" className="icon-button" aria-label={paused ? "Go on" : "Pause"} title={paused ? "Go on" : "Pause"} onClick={() => (paused ? session.resume() : session.pause())}>
           <Icon name={paused ? "play" : "pause"} size={18} />
         </button>
       )}
-      <button type="button" className="text-button" onClick={() => session.addTime(MINUTE)}>+1 min</button>
-      <button type="button" className="icon-button" aria-label="Stop the timer" title="Stop the timer" onClick={() => session.stopTimer()}>
-        <Icon name="close" size={18} />
-      </button>
+      {!readOnly && (
+        <>
+          <button type="button" className="text-button" onClick={() => session.addTime(MINUTE)}>+1 min</button>
+          <button type="button" className="icon-button" aria-label="Stop the timer" title="Stop the timer" onClick={() => session.stopTimer()}>
+            <Icon name="close" size={18} />
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -99,39 +103,43 @@ function Switch({ on, label, testId, onChange }: { on: boolean; label: string; t
   );
 }
 
-/** The people on the board, and what the group does together, at the top left. */
-export function SessionBar({ session, editor }: { session: BoardSession; editor: BoardEditor }) {
+/** The name of the board (as `children`), its people, and what the group does together, at the top left. */
+export function SessionBar({ session, editor, children }: { session: BoardSession; editor: BoardEditor; children?: ReactNode }) {
   const { timer, round, vote, leader, people, following } = useSyncExternalStore(session.state.subscribe, session.state.get);
+  const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState(false);
   const leading = people.find((person) => person.clientId === (following || leader));
   const { dotsLeft } = session;
   return (
     <div className="session-bar">
-      <div className="bar">
-        <button type="button" className="icon-button" data-testid="session-toggle" aria-label="Run a session" title="Timer, private writing, votes" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name="session" />
-        </button>
-        {open && (
-          <div className="session-panel bar" role="group" aria-label="Run a session" data-testid="session-panel">
-            <h2>Timer</h2>
-            <div className="panel-row">
-              {[1, 3, 5, 10, 15].map((minutes) => (
-                <button key={minutes} type="button" className="text-button" data-testid={`timer-${minutes}`} onClick={() => session.startTimer(minutes * MINUTE)}>{minutes} min</button>
-              ))}
+      {children}
+      {readOnly ? <div className="bar session-pill" data-testid="view-only">View only</div> : (
+        <div className="bar">
+          <button type="button" className="icon-button" data-testid="session-toggle" aria-label="Run a session" title="Timer, private writing, votes" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon name="session" />
+          </button>
+          {open && (
+            <div className="session-panel bar" role="group" aria-label="Run a session" data-testid="session-panel">
+              <h2>Timer</h2>
+              <div className="panel-row">
+                {[1, 3, 5, 10, 15].map((minutes) => (
+                  <button key={minutes} type="button" className="text-button" data-testid={`timer-${minutes}`} onClick={() => session.startTimer(minutes * MINUTE)}>{minutes} min</button>
+                ))}
+              </div>
+              <h2>Writing</h2>
+              <Switch on={round !== ""} label="Hide what others write" testId="private-toggle" onChange={(on) => session.setPrivate(on)} />
+              <h2>Vote</h2>
+              <VotePanel session={session} editor={editor} />
+              <h2>View</h2>
+              <Switch on={session.leads} label="Bring everyone to my view" testId="lead-toggle" onChange={(on) => session.lead(on)} />
             </div>
-            <h2>Writing</h2>
-            <Switch on={round !== ""} label="Hide what others write" testId="private-toggle" onChange={(on) => session.setPrivate(on)} />
-            <h2>Vote</h2>
-            <VotePanel session={session} editor={editor} />
-            <h2>View</h2>
-            <Switch on={session.leads} label="Bring everyone to my view" testId="lead-toggle" onChange={(on) => session.lead(on)} />
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       {people.length > 0 && <People people={people} following={following} session={session} />}
-      {timer && <TimerPill timer={timer} session={session} />}
+      {timer && <TimerPill timer={timer} session={session} readOnly={readOnly} />}
       {round !== "" && <div className="bar session-pill" role="status" data-testid="private-note">Private writing. Others can&apos;t see your new notes yet</div>}
-      {vote?.open && <div className="bar session-pill" role="status" data-testid="vote-note">{dotsLeft === 0 ? "No dots left. Press a dot to take it back" : `Press a note to vote. Dots left: ${dotsLeft}`}</div>}
+      {vote?.open && !readOnly && <div className="bar session-pill" role="status" data-testid="vote-note">{dotsLeft === 0 ? "No dots left. Press a dot to take it back" : `Press a note to vote. Dots left: ${dotsLeft}`}</div>}
       {following !== 0 && leading && (
         <div className="bar session-pill" role="status" data-testid="following-note" style={{ borderColor: leading.colour }}>
           Following {leading.name}. Move the board to stop

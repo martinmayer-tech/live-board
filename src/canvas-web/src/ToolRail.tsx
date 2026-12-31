@@ -7,11 +7,11 @@ import { PictureButton } from "./PictureButton.tsx";
 import type { Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { shapeDetails, shapeOutline } from "./shape-path.ts";
-import { PARTS } from "./wireframes.ts";
+import { allParts } from "./wireframes.ts";
 import { unionOf } from "./geometry.ts";
 import { FONT } from "./item-text.ts";
 import { SvgItems } from "./SvgItems.tsx";
-import { partItems } from "./templates.ts";
+import { partItems, templateItems } from "./templates.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 
 const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
@@ -57,7 +57,7 @@ export function ShapeIcon({ shape }: { shape: ShapeName }) {
 function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
   return (
     <div className="rail-panel parts-panel bar" role="group" aria-label="Screens and parts" data-testid="parts-panel">
-      {PARTS.map((part) => {
+      {allParts().map((part) => {
         const items = partItems(part);
         const box = unionOf(items);
         const isScreen = items[0]?.kind === "frame";
@@ -115,7 +115,7 @@ export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: 
       <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setGalleryOpen(true)}>
         <Icon name="templates" />
       </button>
-      {galleryOpen && <TemplateGallery editor={editor} onClose={() => setGalleryOpen(false)} />}
+      {galleryOpen && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={() => setGalleryOpen(false)} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}
       {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}
       {open === "parts" && !drawing && <PartsPanel onPick={(part) => choose({ name: "part", part })} />}

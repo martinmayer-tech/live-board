@@ -1,6 +1,5 @@
 import { NO_PAINT, connectorPoints, type BoardItem } from "board-model";
 import { useEffect, useRef, useState } from "react";
-import type { BoardEditor } from "./board-editor.ts";
 import { unionOf } from "./geometry.ts";
 import { Icon } from "./Icon.tsx";
 import { shapeOutline } from "./shape-path.ts";
@@ -23,7 +22,7 @@ function PreviewItem({ item }: { item: BoardItem }) {
 }
 
 /** A small drawing of a template, made from its own items. */
-function Preview({ template }: { template: Template }) {
+export function Preview({ template }: { template: Template }) {
   const items = templateItems(template);
   const box = unionOf(items);
   if (!box) return null;
@@ -35,14 +34,14 @@ function Preview({ template }: { template: Template }) {
 }
 
 /** Every template, by group, with a search. The browser gives a modal dialog its focus trap and its Escape key. */
-export function TemplateGallery({ editor, onClose }: { editor: BoardEditor; onClose: () => void }) {
+export function TemplateGallery({ onPick, onClose }: { onPick: (template: Template) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   useEffect(() => dialog.current?.showModal(), []);
   const found = findTemplates(search);
   const pick = (template: Template) => {
     onClose();
-    editor.insertTemplate(templateItems(template));
+    onPick(template);
   };
   return (
     <dialog ref={dialog} className="gallery" aria-label="Templates" data-testid="template-gallery" onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}>

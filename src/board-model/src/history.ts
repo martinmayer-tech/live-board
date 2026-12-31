@@ -2,11 +2,11 @@ import * as Y from "yjs";
 import { elementsRoot, isElementKind, readElement, rulesOf, writeFields, createElement } from "./elements.ts";
 import type { BoardElement } from "./elements.ts";
 import { copyComments } from "./comments.ts";
+import { META_ROOT, readTitle, setTitle } from "./title.ts";
 import { copySession } from "./session.ts";
 import { EXTRA_FIELDS, NOTES_ROOT, assertNote, createNote, cutText, isNoteText, readNote, setNoteText, wellFormed } from "./notes.ts";
 import type { Note } from "./notes.ts";
 
-export const META_ROOT = "meta";
 export const RETIRED_KEY = "retiredClocks";
 
 const PLAIN_FIELDS = ["x", "y", "w", "h", "colour"] as const;
@@ -67,6 +67,7 @@ export function rebuildBoard(doc: Y.Doc): Y.Doc {
 
     copySession(doc, next);
     copyComments(doc, next);
+    setTitle(next, readTitle(doc));
     const clocks = retiredClocks(doc);
     for (const [client, clock] of Y.decodeStateVector(Y.encodeStateVector(doc))) {
       clocks.set(client, Math.max(clocks.get(client) ?? -1, clock));

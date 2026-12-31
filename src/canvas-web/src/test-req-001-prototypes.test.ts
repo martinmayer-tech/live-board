@@ -5,8 +5,8 @@ import { createHarness } from "./editor-harness.ts";
 import { itemSvg, type SvgNode } from "./item-svg.ts";
 import { wrapText } from "./item-text.ts";
 import { framesInOrder, frameName, hotspots, screenOf } from "./prototype.ts";
-import { TEMPLATES, partItems, templateItems } from "./templates.ts";
-import { PARTS } from "./wireframes.ts";
+import { allTemplates, partItems, templateItems } from "./templates.ts";
+import { allParts } from "./wireframes.ts";
 
 /** Each letter is half as wide as the text is high. */
 const measure = (text: string, size: number) => (text.length * size) / 2;
@@ -40,7 +40,7 @@ describe("req-001-play-frames: frames as screens (ADR-0118)", () => {
   });
 
   it("links the prototypes of the gallery all the way", () => {
-    for (const template of TEMPLATES.filter(({ group }) => group === "Prototypes")) {
+    for (const template of allTemplates().filter(({ group }) => group === "Prototypes")) {
       const items = templateItems(template);
       const frames = framesInOrder(items);
       const reached = new Set(frames.flatMap((from) => hotspots(items, from).map(({ to }) => to.id)));
@@ -52,11 +52,13 @@ describe("req-001-play-frames: frames as screens (ADR-0118)", () => {
 });
 
 describe("req-002-wireframes: parts of a screen", () => {
-  it.each(PARTS.map((part) => [part.id, part] as const))("builds %s as one thing", (_, part) => {
-    const items = partItems(part);
-    expect(items).toHaveLength(part.build().length);
-    expect(new Set(items.map((item) => item.group)).size).toBe(1);
-    expect(items.length > 1).toBe(items[0]!.group !== "");
+  it("builds each as one thing", () => {
+    for (const part of allParts()) {
+      const items = partItems(part);
+      expect(items, part.id).toHaveLength(part.build().length);
+      expect(new Set(items.map((item) => item.group)).size, part.id).toBe(1);
+      expect(items.length > 1, part.id).toBe(items[0]!.group !== "");
+    }
   });
 
   it("puts a part under the pointer, and selects it", () => {
