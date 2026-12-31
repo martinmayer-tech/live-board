@@ -80,6 +80,13 @@ test.describe("req-002-drawing-toolkit: people draw and arrange more than notes"
     expect(await items(page)).toMatchObject([{ x: 300, y: 150, w: 160, h: 100 }]);
   });
 
+  test("AC-6: the wheel zooms with the pointer over a bar", async ({ browser }) => {
+    const page = await openBoard(browser, boardId());
+    await page.getByTestId("tool-note").hover();
+    await page.mouse.wheel(0, 300);
+    await expect(page.getByTestId("zoom-level")).not.toHaveText("100%");
+  });
+
   test("AC-5: a panel stays inside a short window", async ({ browser }) => {
     const page = await openBoard(browser, boardId());
     await page.setViewportSize({ width: 1000, height: 600 });

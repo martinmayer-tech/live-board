@@ -16,3 +16,4 @@ version: "0.92.0"
 - [x] AC-3: A corner handle resizes the selection.
 - [x] AC-4: A panel stays inside a short window.
 - [x] AC-5: A locked item doesn't move, change, or go.
+- [x] AC-6: The wheel zooms with the pointer over a bar.

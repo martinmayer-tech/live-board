@@ -147,9 +147,8 @@ export class BoardView {
     host.addEventListener("pointermove", (e) => this.onPointerWorld?.(this.worldPoint(e)), { signal });
     host.addEventListener("pointerleave", () => this.onPointerWorld?.(null), { signal });
     canvas.addEventListener("dblclick", (e) => this.editor.doubleClick(this.worldPoint(e)));
-    canvas.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
-    // A resize handle under the pointer must not stop the zoom. The textarea scrolls its own text.
-    this.overlay.addEventListener("wheel", (e) => (e.target as Element).tagName !== "TEXTAREA" && this.onWheel(e), { passive: false, signal });
+    // A handle or a bar under the pointer must not stop the zoom. The textarea scrolls its own text.
+    host.addEventListener("wheel", (e) => (e.target as Element).tagName !== "TEXTAREA" && this.onWheel(e), { passive: false, signal });
     canvas.addEventListener("keydown", (e) => {
       if (this.editor.keyDown(e)) e.preventDefault();
     });
