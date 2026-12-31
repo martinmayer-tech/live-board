@@ -57,20 +57,19 @@ function region(x: number, y: number, w: number, h: number, { title, prompt, col
 }
 
 /** Regions side by side, or in rows of `perRow`. */
-function regions(title: string, list: Region[], perRow = list.length, size = { w: 380, h: 520 }): () => NewItem[] {
+function regions(title: string, list: Region[], perRow = list.length, size = { w: 380, h: 520 }): NewItem[] {
   const rows = Math.ceil(list.length / perRow);
   const w = 2 * PAD + perRow * size.w + (perRow - 1) * GAP;
   const h = HEAD + rows * size.h + (rows - 1) * GAP + PAD;
-  return () => frame(title, w, h, list.flatMap((entry, i) => region(PAD + (i % perRow) * (size.w + GAP), HEAD + Math.floor(i / perRow) * (size.h + GAP), size.w, size.h, entry)));
+  return frame(title, w, h, list.flatMap((entry, i) => region(PAD + (i % perRow) * (size.w + GAP), HEAD + Math.floor(i / perRow) * (size.h + GAP), size.w, size.h, entry)));
 }
 
 const HALF = { w: 480, h: 300 };
 
 /** A two by two field with named axes. */
-function matrix(title: string, across: [string, string, string], down: [string, string, string], cells: [string, string][]): () => NewItem[] {
+function matrix(title: string, across: [string, string, string], down: [string, string, string], cells: [string, string][]): NewItem[] {
   const [left, top, w, h] = [PAD + 60, HEAD, 460, 300];
-  return () =>
-    frame(title, left + 2 * w + GAP + PAD, top + 2 * h + GAP + 80, [
+  return frame(title, left + 2 * w + GAP + PAD, top + 2 * h + GAP + 80, [
       ...cells.flatMap(([name, colour], i) => {
         const [x, y] = [left + (i % 2) * (w + GAP), top + Math.floor(i / 2) * (h + GAP)];
         return [panel(x, y, w, h, colour), text(x + 12, y + 14, w - 24, name, 20, { bold: true })];
@@ -83,10 +82,9 @@ function matrix(title: string, across: [string, string, string], down: [string, 
 }
 
 /** A table with a name for each column and row, and an empty note in the first cells. */
-function table(title: string, columns: string[], rows: [string, string][], size = { w: 200, h: 130 }): () => NewItem[] {
+function table(title: string, columns: string[], rows: [string, string][], size = { w: 200, h: 130 }): NewItem[] {
   const left = PAD + 160;
-  return () =>
-    frame(title, left + columns.length * size.w + PAD, HEAD + 48 + rows.length * (size.h + 12) + PAD, [
+  return frame(title, left + columns.length * size.w + PAD, HEAD + 48 + rows.length * (size.h + 12) + PAD, [
       ...columns.map((name, i) => text(left + i * size.w, HEAD, size.w - 12, name, 18, { bold: true, align: "center" })),
       ...rows.flatMap(([name, colour], r) => {
         const y = HEAD + 48 + r * (size.h + 12);
@@ -179,25 +177,25 @@ function website(): NewItem[] {
 }
 
 export const TEMPLATES: readonly Template[] = [
-  { id: "start-stop-continue", name: "Start, stop, continue", group: "Retrospectives", use: "Agree on changes after a sprint or a project.", build: regions("Start, stop, continue", [now("Start", "What should we begin?", GREEN), now("Stop", "What should we end?", PINK), now("Continue", "What works, and stays?", BLUE), now("Actions", "Who does what, and by when?", YELLOW)]) },
-  { id: "mad-sad-glad", name: "Mad, sad, glad", group: "Retrospectives", use: "Talk about how the work felt.", build: regions("Mad, sad, glad", [now("Mad", "What made you angry?", PINK), now("Sad", "What let you down?", BLUE), now("Glad", "What made you happy?", GREEN)]) },
-  { id: "four-ls", name: "4 Ls", group: "Retrospectives", use: "Look back on what a team learned.", build: regions("4 Ls retrospective", [now("Liked", "What went well?", GREEN), now("Learned", "What do we know now?", BLUE), now("Lacked", "What was missing?", ORANGE), now("Longed for", "What do we wish we had?", PURPLE)], 2, HALF) },
+  { id: "start-stop-continue", name: "Start, stop, continue", group: "Retrospectives", use: "Agree on changes after a sprint or a project.", build: () => regions("Start, stop, continue", [now("Start", "What should we begin?", GREEN), now("Stop", "What should we end?", PINK), now("Continue", "What works, and stays?", BLUE), now("Actions", "Who does what, and by when?", YELLOW)]) },
+  { id: "mad-sad-glad", name: "Mad, sad, glad", group: "Retrospectives", use: "Talk about how the work felt.", build: () => regions("Mad, sad, glad", [now("Mad", "What made you angry?", PINK), now("Sad", "What let you down?", BLUE), now("Glad", "What made you happy?", GREEN)]) },
+  { id: "four-ls", name: "4 Ls", group: "Retrospectives", use: "Look back on what a team learned.", build: () => regions("4 Ls retrospective", [now("Liked", "What went well?", GREEN), now("Learned", "What do we know now?", BLUE), now("Lacked", "What was missing?", ORANGE), now("Longed for", "What do we wish we had?", PURPLE)], 2, HALF) },
   { id: "sailboat", name: "Sailboat", group: "Retrospectives", use: "See goals, help, and risks in one picture.", build: sailboat },
-  { id: "swot", name: "SWOT", group: "Strategy", use: "Weigh what is inside and outside your control.", build: regions("SWOT analysis", [now("Strengths", "What do we do better than others?", GREEN), now("Weaknesses", "Where do we fall short?", PINK), now("Opportunities", "Which changes could help us?", BLUE), now("Threats", "Which changes could harm us?", ORANGE)], 2, HALF) },
-  { id: "impact-effort", name: "Impact and effort", group: "Strategy", use: "Choose what to do first.", build: matrix("Impact and effort", ["Effort", "Low", "High"], ["Impact", "High", "Low"], [["Quick wins", GREEN], ["Big projects", BLUE], ["Fill-ins", YELLOW], ["Time sinks", PINK]]) },
-  { id: "business-model", name: "Business model", group: "Strategy", use: "Describe how an organisation makes and delivers value.", build: regions("Business model", [now("Customers", "Who do we serve?", YELLOW), now("Value", "Which problem do we solve?", GREEN), now("Channels", "How do we reach people?", BLUE), now("Relationships", "How do we keep them?", PURPLE), now("Income", "What do people pay for?", TEAL), now("Resources", "What do we need?", ORANGE), now("Activities", "What must we do well?", PINK), now("Partners and costs", "Who helps, and what does it cost?", YELLOW)], 4, { w: 380, h: 300 }) },
-  { id: "okrs", name: "Goals and key results", group: "Strategy", use: "Tie each goal to a number that shows progress.", build: table("Goals and key results", ["Goal", "Key result 1", "Key result 2", "Key result 3"], [["Goal 1", PURPLE], ["Goal 2", BLUE], ["Goal 3", TEAL]]) },
-  { id: "journey-map", name: "User journey", group: "Design", use: "Follow one person through each step.", build: table("User journey", ["Discover", "Consider", "Start", "Use", "Return"], [["Does", BLUE], ["Thinks", YELLOW], ["Feels", PINK], ["Ideas", GREEN]]) },
-  { id: "empathy-map", name: "Empathy map", group: "Design", use: "Share what you know about a user.", build: regions("Empathy map", [now("Says", "What did you hear?", YELLOW), now("Thinks", "What matters to them?", BLUE), now("Does", "What did you see them do?", GREEN), now("Feels", "What worries or excites them?", PINK)], 2, HALF) },
-  { id: "how-might-we", name: "How might we", group: "Design", use: "Turn a problem into questions and ideas.", build: regions("How might we", [now("Problem", "What did we learn?", PINK), now("How might we...", "Write each problem as a question.", YELLOW, ["How might we ", "How might we "]), now("Ideas", "One idea on each note.", GREEN, ["", "", ""]), now("Try first", "Which one can we test this week?", BLUE)]) },
-  { id: "crazy-eights", name: "Crazy eights", group: "Design", use: "Sketch eight ideas in eight minutes.", build: regions("Crazy eights", Array.from({ length: 8 }, (_, i) => ({ title: `Idea ${i + 1}`, prompt: "One minute", colour: [YELLOW, BLUE, GREEN, PINK][i % 4] as string })), 4, { w: 300, h: 260 }) },
-  { id: "kanban", name: "Kanban board", group: "Planning", use: "See what waits, moves, and is done.", build: regions("Kanban board", [now("To do", "Next up", YELLOW, ["", ""]), now("Doing", "Three at most", BLUE), now("Review", "Waits for someone", PURPLE), now("Done", "Finished", GREEN)]) },
-  { id: "roadmap", name: "Now, next, later", group: "Planning", use: "Share direction without promising dates.", build: table("Now, next, later", ["Now", "Next", "Later"], [["Theme 1", BLUE], ["Theme 2", GREEN], ["Theme 3", ORANGE]], { w: 260, h: 130 }) },
-  { id: "kickoff", name: "Project kickoff", group: "Planning", use: "Start a project with one shared picture.", build: regions("Project kickoff", [now("Why", "Which problem do we solve?", YELLOW), now("Done means", "How will we know it worked?", GREEN), now("People", "Who does what?", BLUE), now("In and out", "What do we leave out?", PURPLE), now("Risks", "What could go wrong?", PINK), now("Next steps", "What happens this week?", TEAL)], 3, HALF) },
-  { id: "decision", name: "Decision", group: "Alignment", use: "Compare options and record why you chose one.", build: table("Decision", ["Option A", "Option B", "Option C"], [["For", GREEN], ["Against", PINK], ["Unknown", YELLOW], ["Agreement", BLUE]], { w: 260, h: 130 }) },
-  { id: "agreement", name: "Agreement scale", group: "Alignment", use: "See how far each person backs a proposal.", build: regions("Agreement scale", [now("1. No", "I can't support this.", PINK), now("2. Doubts", "We must change something first.", ORANGE), now("3. I can live with it", "I won't stand in the way.", YELLOW), now("4. Yes", "I support this.", BLUE), now("5. Fully", "I will help to make it happen.", GREEN)], 5) },
-  { id: "stakeholders", name: "Stakeholder map", group: "Alignment", use: "Decide who to involve, and how closely.", build: matrix("Stakeholder map", ["Interest", "Low", "High"], ["Influence", "High", "Low"], [["Keep satisfied", YELLOW], ["Work closely with", GREEN], ["Watch", BLUE], ["Keep informed", PURPLE]]) },
-  { id: "working-agreement", name: "Working agreement", group: "Alignment", use: "Write down how the team wants to work.", build: regions("Working agreement", [now("We meet", "When, and for how long?", BLUE), now("We talk", "Where, and how fast do we answer?", GREEN), now("We decide", "Who decides what?", YELLOW), now("We disagree", "What do we do then?", PINK)], 2, HALF) },
+  { id: "swot", name: "SWOT", group: "Strategy", use: "Weigh what is inside and outside your control.", build: () => regions("SWOT analysis", [now("Strengths", "What do we do better than others?", GREEN), now("Weaknesses", "Where do we fall short?", PINK), now("Opportunities", "Which changes could help us?", BLUE), now("Threats", "Which changes could harm us?", ORANGE)], 2, HALF) },
+  { id: "impact-effort", name: "Impact and effort", group: "Strategy", use: "Choose what to do first.", build: () => matrix("Impact and effort", ["Effort", "Low", "High"], ["Impact", "High", "Low"], [["Quick wins", GREEN], ["Big projects", BLUE], ["Fill-ins", YELLOW], ["Time sinks", PINK]]) },
+  { id: "business-model", name: "Business model", group: "Strategy", use: "Describe how an organisation makes and delivers value.", build: () => regions("Business model", [now("Customers", "Who do we serve?", YELLOW), now("Value", "Which problem do we solve?", GREEN), now("Channels", "How do we reach people?", BLUE), now("Relationships", "How do we keep them?", PURPLE), now("Income", "What do people pay for?", TEAL), now("Resources", "What do we need?", ORANGE), now("Activities", "What must we do well?", PINK), now("Partners and costs", "Who helps, and what does it cost?", YELLOW)], 4, { w: 380, h: 300 }) },
+  { id: "okrs", name: "Goals and key results", group: "Strategy", use: "Tie each goal to a number that shows progress.", build: () => table("Goals and key results", ["Goal", "Key result 1", "Key result 2", "Key result 3"], [["Goal 1", PURPLE], ["Goal 2", BLUE], ["Goal 3", TEAL]]) },
+  { id: "journey-map", name: "User journey", group: "Design", use: "Follow one person through each step.", build: () => table("User journey", ["Discover", "Consider", "Start", "Use", "Return"], [["Does", BLUE], ["Thinks", YELLOW], ["Feels", PINK], ["Ideas", GREEN]]) },
+  { id: "empathy-map", name: "Empathy map", group: "Design", use: "Share what you know about a user.", build: () => regions("Empathy map", [now("Says", "What did you hear?", YELLOW), now("Thinks", "What matters to them?", BLUE), now("Does", "What did you see them do?", GREEN), now("Feels", "What worries or excites them?", PINK)], 2, HALF) },
+  { id: "how-might-we", name: "How might we", group: "Design", use: "Turn a problem into questions and ideas.", build: () => regions("How might we", [now("Problem", "What did we learn?", PINK), now("How might we...", "Write each problem as a question.", YELLOW, ["How might we ", "How might we "]), now("Ideas", "One idea on each note.", GREEN, ["", "", ""]), now("Try first", "Which one can we test this week?", BLUE)]) },
+  { id: "crazy-eights", name: "Crazy eights", group: "Design", use: "Sketch eight ideas in eight minutes.", build: () => regions("Crazy eights", Array.from({ length: 8 }, (_, i) => ({ title: `Idea ${i + 1}`, prompt: "One minute", colour: [YELLOW, BLUE, GREEN, PINK][i % 4] as string })), 4, { w: 300, h: 260 }) },
+  { id: "kanban", name: "Kanban board", group: "Planning", use: "See what waits, moves, and is done.", build: () => regions("Kanban board", [now("To do", "Next up", YELLOW, ["", ""]), now("Doing", "Three at most", BLUE), now("Review", "Waits for someone", PURPLE), now("Done", "Finished", GREEN)]) },
+  { id: "roadmap", name: "Now, next, later", group: "Planning", use: "Share direction without promising dates.", build: () => table("Now, next, later", ["Now", "Next", "Later"], [["Theme 1", BLUE], ["Theme 2", GREEN], ["Theme 3", ORANGE]], { w: 260, h: 130 }) },
+  { id: "kickoff", name: "Project kickoff", group: "Planning", use: "Start a project with one shared picture.", build: () => regions("Project kickoff", [now("Why", "Which problem do we solve?", YELLOW), now("Done means", "How will we know it worked?", GREEN), now("People", "Who does what?", BLUE), now("In and out", "What do we leave out?", PURPLE), now("Risks", "What could go wrong?", PINK), now("Next steps", "What happens this week?", TEAL)], 3, HALF) },
+  { id: "decision", name: "Decision", group: "Alignment", use: "Compare options and record why you chose one.", build: () => table("Decision", ["Option A", "Option B", "Option C"], [["For", GREEN], ["Against", PINK], ["Unknown", YELLOW], ["Agreement", BLUE]], { w: 260, h: 130 }) },
+  { id: "agreement", name: "Agreement scale", group: "Alignment", use: "See how far each person backs a proposal.", build: () => regions("Agreement scale", [now("1. No", "I can't support this.", PINK), now("2. Doubts", "We must change something first.", ORANGE), now("3. I can live with it", "I won't stand in the way.", YELLOW), now("4. Yes", "I support this.", BLUE), now("5. Fully", "I will help to make it happen.", GREEN)], 5) },
+  { id: "stakeholders", name: "Stakeholder map", group: "Alignment", use: "Decide who to involve, and how closely.", build: () => matrix("Stakeholder map", ["Interest", "Low", "High"], ["Influence", "High", "Low"], [["Keep satisfied", YELLOW], ["Work closely with", GREEN], ["Watch", BLUE], ["Keep informed", PURPLE]]) },
+  { id: "working-agreement", name: "Working agreement", group: "Alignment", use: "Write down how the team wants to work.", build: () => regions("Working agreement", [now("We meet", "When, and for how long?", BLUE), now("We talk", "Where, and how fast do we answer?", GREEN), now("We decide", "Who decides what?", YELLOW), now("We disagree", "What do we do then?", PINK)], 2, HALF) },
   { id: "flowchart", name: "Flowchart", group: "Diagrams", use: "Show steps and choices.", build: flowchart },
   { id: "org-chart", name: "Organisation chart", group: "Diagrams", use: "Show who works with whom.", build: orgChart },
   { id: "mind-map", name: "Mind map", group: "Diagrams", use: "Branch out from one idea.", build: mindMap },
