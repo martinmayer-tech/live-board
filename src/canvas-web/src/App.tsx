@@ -1,4 +1,4 @@
-import { listItems, listNotes, setNoteText } from "board-model";
+import { generateId, listItems, listNotes, setNoteText } from "board-model";
 import type { BoardItem, Note } from "board-model";
 import { joinSpace, type Chat, type ChatDebug } from "proximity-client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -8,12 +8,15 @@ import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, newBoardHash } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import { BoardView } from "./board-view.ts";
+import { BoardSession, guestId } from "./board-session.ts";
+import { SessionBar } from "./SessionBar.tsx";
+import { VoteLayer } from "./vote-layer.ts";
 import { StyleBar } from "./StyleBar.tsx";
 import { ToolRail } from "./ToolRail.tsx";
 import { ViewBar } from "./ViewBar.tsx";
 import { watchClipboard } from "./clipboard.ts";
 import { BoardVoice } from "./board-voice.ts";
-import { screenToWorld, type Camera } from "./camera.ts";
+import { screenToWorld, type Camera, type Point } from "./camera.ts";
 import { createCursorThrottle, CursorLayer, remoteCursors } from "./cursors.ts";
 import { JoinBoard } from "./JoinBoard.tsx";
 import { MembersPanel } from "./MembersPanel.tsx";
@@ -50,11 +53,11 @@ declare global {
   }
 }
 
-function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: boolean }) {
+function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; reset: boolean; me: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
-  const [editor, setEditor] = useState<BoardEditor | null>(null);
+  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession } | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
   const notice = connectionNotice(status, refusal, location.origin);
@@ -67,7 +70,11 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
     if (!host || !overlay) return;
     let cancelled = false;
     let view: BoardView | undefined;
-    const start = BoardView.create(host, overlay, sync.doc, (_, items) => setItemCount(items.length));
+    const start = BoardView.create(host, overlay, sync.doc, (_, items) => {
+      setItemCount(items.length);
+      session.setItems(items);
+      drawVotes();
+    });
     // A start past the limit shows the message, and a late success still shows the board (ADR-0020).
     const onLate = () => {
       if (!cancelled) setBoardError(BOARD_START_FAILED);
@@ -79,7 +86,25 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
       }
       view = created;
       setBoardError(null);
-      setEditor(created.editor);
+      const { editor } = created;
+      editor.onPick = session.vote;
+      session.onView = (seen) => created.follow(seen);
+      created.onOwnMove = () => session.state.get().following && session.follow(0);
+      let round = "";
+      stopSession = session.state.subscribe(() => {
+        editor.author = session.author;
+        const next = session.state.get().round;
+        if (next !== round) {
+          round = next;
+          created.setMask(session.mask);
+        }
+        drawVotes();
+      });
+      editor.author = session.author;
+      round = session.state.get().round;
+      created.setMask(session.mask);
+      setTools({ editor, session });
+      viewThrottle.push({ x: 0, y: 0 });
       stopClipboard = watchClipboard(document, created.editor);
       created.onSurfaceLost = (lost) => setBoardError(lost ? BOARD_STOPPED : null);
       const awareness = sync.provider.awareness;
@@ -87,12 +112,17 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
         awareness ? remoteCursors(awareness.getStates(), awareness.clientID, created.currentCamera, (userId) => voice.voiceOf(userId)) : [];
       const drawCursors = () => layer.render(cursors());
       created.onPointerWorld = (world) => {
+        pointer = world;
         throttle.push(world);
         voice.position.pointer(world);
       };
       voice.position.setViewCentre(() => screenToWorld(created.currentCamera, { x: host.clientWidth / 2, y: host.clientHeight / 2 }));
       created.onCameraChange = () => {
         drawCursors();
+        drawVotes();
+        // The view goes out with the cursor. Without one, it goes out alone.
+        if (pointer) throttle.push(pointer);
+        else viewThrottle.push({ x: 0, y: 0 });
         voice.position.cameraMoved();
       };
       awareness?.on("change", drawCursors);
@@ -119,31 +149,48 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
       setBoardError(BOARD_START_FAILED);
     });
     const layer = new CursorLayer(overlay);
-    const throttle = createCursorThrottle((cursor) => sync.provider.awareness?.setLocalStateField("cursor", cursor));
+    const session = new BoardSession(sync.doc, sync.provider.awareness, me);
+    const votes = new VoteLayer(overlay, (item) => session.vote(item, -1));
+    const drawVotes = () => view && votes.render(view.editor.itemsShown, view.currentCamera, session.state.get());
+    let pointer: Point | null = null;
+    // Two people who follow each other would zoom out for ever, so a follower shares no view.
+    const seenHere = () => (view && session.state.get().following === 0 ? view.visible : undefined);
+    const send = (cursor: Point | null) => {
+      const { awareness } = sync.provider;
+      awareness?.setLocalState({ ...awareness.getLocalState(), cursor, view: seenHere() });
+    };
+    const throttle = createCursorThrottle(send);
+    const viewThrottle = createCursorThrottle(() => send(null), VIEW_INTERVAL_MS);
+    let stopSession = () => {};
     let stopCursors = () => {};
     let stopFlush = () => {};
     let stopClipboard = () => {};
     return () => {
       cancelled = true;
       throttle.cancel();
+      viewThrottle.cancel();
+      stopSession();
+      votes.destroy();
+      session.destroy();
       stopCursors();
       stopFlush();
       stopClipboard();
-      setEditor(null);
+      setTools(null);
       layer.destroy();
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
     };
-  }, [sync, voice]);
+  }, [sync, voice, me]);
 
   return (
     <div className="board" ref={hostRef}>
       <div className="overlay" ref={overlayRef} />
-      {editor && (
+      {tools && (
         <>
-          <ToolRail editor={editor} />
-          <StyleBar editor={editor} />
-          <ViewBar editor={editor} />
+          <ToolRail editor={tools.editor} />
+          <StyleBar editor={tools.editor} />
+          <ViewBar editor={tools.editor} />
+          <SessionBar session={tools.session} editor={tools.editor} />
         </>
       )}
       <VoiceBar voice={voice} awareness={sync.provider.awareness} />
@@ -221,6 +268,8 @@ function BoardPage({ boardName, auth, onOpened }: BoardPageProps) {
   const voice = useMemo(() => createVoice(boardName, auth), [boardName, auth]);
   useEffect(() => () => voice.close(), [voice]);
   useVoiceHook(voice);
+  const [guest] = useState(() => guestId(() => sessionStorage, generateId));
+  const me = auth?.subject ?? guest;
   useEffect(() => {
     const created = createSync(boardName, auth, {
       pending: reset?.pending,
@@ -244,18 +293,21 @@ function BoardPage({ boardName, auth, onOpened }: BoardPageProps) {
       created.destroy();
     };
   }, [boardName, auth, onOpened, voice, reset?.generation, reset?.pending]);
-  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} /> : null;
+  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} /> : null;
 }
+
+/** Sends the view of a page whose pointer is elsewhere, well inside the limit of the server (ADR-0009). */
+const VIEW_INTERVAL_MS = 150;
 
 function startNewBoard(): void {
   location.hash = newBoardHash();
 }
 
 /** The board, or the page for a person whom the server keeps off it (ADR-0093). */
-function OpenBoard({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: boolean }) {
+function OpenBoard({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; reset: boolean; me: string }) {
   const refusal = useRefusal(sync.refusal);
   if (keepsOff(refusal)) return <RefusedPage reason={refusal} onNewBoard={startNewBoard} />;
-  return <Board sync={sync} voice={voice} reset={reset} />;
+  return <Board sync={sync} voice={voice} reset={reset} me={me} />;
 }
 
 function useHash(): [string, () => void] {

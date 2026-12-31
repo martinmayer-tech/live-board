@@ -47,3 +47,9 @@ export function fitCamera(box: { x: number; y: number; w: number; h: number }, v
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, wanted));
   return { x: box.x + box.w / 2 - view.w / 2 / zoom, y: box.y + box.h / 2 - view.h / 2 / zoom, zoom };
 }
+
+/** The camera that shows a whole view of another size, at the largest zoom that fits. */
+export function coverCamera(view: { x: number; y: number; w: number; h: number }, screen: { w: number; h: number }): Camera {
+  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, screen.w / view.w, screen.h / view.h));
+  return { x: view.x + view.w / 2 - screen.w / 2 / zoom, y: view.y + view.h / 2 - screen.h / 2 / zoom, zoom };
+}

@@ -58,7 +58,7 @@ const reference: Rule<string> = {
 const liveText: Rule<string> = { ok: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH, fallback: "" };
 
 /** The fields that a note shares with every element. A note stores them only once they differ from the fallback. */
-export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag };
+export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag, by: reference };
 
 const PLACE = number(-POSITION_LIMIT, POSITION_LIMIT);
 const BOX = {

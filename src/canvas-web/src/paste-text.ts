@@ -12,7 +12,7 @@ export function itemsFromText(text: string): BoardItem[] {
     const body = cutText(text.trim());
     const rows = body.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 40)), 0);
     return [{
-      id: "text", kind: "text", x: 0, y: 0, w: 400, h: rows * 26, z: 0, group: "", locked: false,
+      id: "text", kind: "text", x: 0, y: 0, w: 400, h: rows * 26, z: 0, group: "", locked: false, by: "",
       text: body, textColour: "#1f2328", fontSize: 20, align: "left", bold: false,
     }];
   }

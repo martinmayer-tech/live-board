@@ -21,13 +21,14 @@ function contentSecurityPolicyTag(env: Record<string, string>): Plugin {
 }
 
 /**
- * Library chunks a release can leave cached (ADR-0021). PixiJS gets no group, so its renderers
- * stay in chunks that load on demand.
+ * Library chunks a release can leave cached (ADR-0021). PixiJS splits by the chunks that need each part,
+ * so its renderers still load on demand, and the page's own code stays apart from it.
  */
 const libraryChunks = [
   { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
   { name: "sync", test: /node_modules[\\/](yjs|y-indexeddb|y-protocols|lib0|@hocuspocus[\\/][^\\/]+)[\\/]/ },
   { name: "auth", test: /node_modules[\\/]oidc-client-ts[\\/]/ },
+  { name: "drawing", test: /node_modules[\\/](pixi\.js|@pixi[\\/][^\\/]+|earcut|eventemitter3|tiny-lru|gifuct-js|parse-svg-path|@xmldom[\\/][^\\/]+)[\\/]/, includeDependenciesRecursively: false, entriesAware: true },
 ];
 
 export default defineConfig(({ mode }) => ({

@@ -37,6 +37,8 @@ export interface Note {
   locked?: boolean;
   /** Text size in world units. Absent at the default of 14. */
   fontSize?: number;
+  /** The mark of its writer, from private writing only (ADR-0117). */
+  by?: string;
 }
 
 export interface NewNote {
@@ -51,6 +53,8 @@ export interface NewNote {
   group?: string;
   locked?: boolean;
   fontSize?: number;
+  /** Who wrote it, during private writing only (ADR-0117). */
+  by?: string;
 }
 
 /** The optional fields, with the value that stays out of the store. */
@@ -58,6 +62,7 @@ const EXTRAS = {
   z: { ok: (value: unknown) => isFiniteNumber(value) && Math.abs(value) <= 1e12, fallback: 0 },
   group: { ok: (value: unknown) => typeof value === "string" && ID_PATTERN.test(value), fallback: "" },
   locked: { ok: (value: unknown) => typeof value === "boolean", fallback: false },
+  by: { ok: (value: unknown) => typeof value === "string" && ID_PATTERN.test(value), fallback: "" },
   fontSize: { ok: (value: unknown) => isFiniteNumber(value) && value >= 6 && value <= 400, fallback: 14 },
 } as const;
 export const EXTRA_FIELDS = Object.keys(EXTRAS) as (keyof typeof EXTRAS)[];

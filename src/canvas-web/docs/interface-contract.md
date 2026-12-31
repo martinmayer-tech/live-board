@@ -59,7 +59,7 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 - `react` holds `react`, `react-dom`, and `scheduler`.
 - `sync` holds `yjs`, `y-indexeddb`, `y-protocols`, `lib0`, and `@hocuspocus/*`.
 - `auth` holds `oidc-client-ts`.
-- PixiJS stays out of the groups, so its renderer chunks load on demand.
+- The `drawing` group splits PixiJS by the chunks that need each part, so its renderers load on demand.
 - LiveKit is one chunk of 613 084 bytes, which the page fetches only on a voice join. It has its own limit of 650 000 bytes (ADR-0103).
 - `bundle-report.ts` exports `CHUNK_LIMIT_BYTES` (500 000), `LIVEKIT_LIMIT_BYTES`, `oversizeChunks(chunks)`, `firstLoad(html)`, `staticImports(script)`, and `rendererPreloads(html)`. The build tests use them.
 
@@ -187,6 +187,10 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `note-selection` | Outline around the selection | An item is selected and not in edit mode |
 | `ink-pen`, `ink-highlighter`, `ink-eraser` | Drawing tools | A drawing tool is in use |
 | `stamp-{name}` | One stamp | The stamp panel is open |
+| `session-toggle`, `session-panel` | Session menu and its button | The board draws. The panel shows when open |
+| `people` | The other people. A press follows one | Someone else is on the board |
+| `timer`, `private-note`, `vote-note`, `following-note` | What the group does now | It goes on |
+| `vote-badge` | The dots on one item | A vote runs or has ended |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |
 | `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
 | `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |

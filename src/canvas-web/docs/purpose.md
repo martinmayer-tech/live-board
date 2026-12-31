@@ -14,6 +14,7 @@ canvas-web does these things:
 - Adds, edits, and moves notes, shapes, and text blocks.
 - Selects many items at once, and resizes, styles, lines up, groups, locks, orders, and copies them.
 - Draws by hand, and puts stamps on objects.
+- Runs a session with a timer, private writing, and votes.
 - Fills a board from a template, and divides it into frames.
 - Joins objects with connectors that follow them.
 - Undoes and redoes the person's own changes.

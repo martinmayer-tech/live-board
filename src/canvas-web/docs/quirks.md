@@ -9,7 +9,7 @@ summary: "Behaviour that differs from what a reader might expect from the code."
 - A press on a note selects it and starts a drag. Delete or Backspace on the focused board canvas deletes the selected note, and no undo exists (ADR-0019).
 - The selection stays on its page. Other people don't see it.
 - `main.tsx` does not wrap the app in React StrictMode. This avoids a second PixiJS initialisation in development.
-- The build splits `react`, `sync`, and `auth` chunks (ADR-0021). PixiJS has no group, because a group pulls its renderer chunks into the first load.
+- The build splits `react`, `sync`, and `auth` chunks (ADR-0021). The `drawing` group needs `entriesAware`. Without it, the group pulls the PixiJS renderers into the first load.
 - Two unit tests build the page, so the unit run takes a few seconds longer.
 - canvas-web owns one IndexedDB database per board name. `data-contract.md` describes it. Nothing clears an old copy.
 - A person removed from a board keeps their offline copy until sign-out. The page hides it, but browser tools can still read it (ADR-0093).

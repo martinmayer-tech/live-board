@@ -3,8 +3,9 @@ import { listItems, listNotes, type BoardItem, type Note } from "board-model";
 import * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
 import { diffItems, gridLayout, sameLook, textResolution, wheelSteps } from "./board-input.ts";
-import { screenToWorld, worldToScreen, zoomAt } from "./camera.ts";
+import { coverCamera, screenToWorld, worldToScreen, zoomAt } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
+import type { View } from "board-model";
 import type { Box, GuideLine } from "./geometry.ts";
 import { drawItem, labelStyle, strokeInk } from "./item-draw.ts";
 import { watchPixelRatio } from "./pixel-ratio.ts";
@@ -27,6 +28,11 @@ export class BoardView {
   readonly editor: BoardEditor;
   /** Receives the pointer's world point on each move, and `null` when it leaves the canvas. */
   onPointerWorld: ((world: Point | null) => void) | undefined;
+  /** Runs when the person moves the camera, and not when the page follows someone. */
+  onOwnMove: (() => void) | undefined;
+  private following = false;
+  /** Changes how an item shows on this page alone, such as a note from private writing. */
+  private mask: (item: BoardItem) => BoardItem = (item) => item;
   /** Runs after each camera change. */
   onCameraChange: (() => void) | undefined;
   /** Runs with true when the browser takes the WebGL context back, and false when it returns it. */
@@ -105,6 +111,25 @@ export class BoardView {
 
   get currentCamera(): Camera {
     return this.camera;
+  }
+
+  /** The part of the board on the screen, in world units. */
+  get visible(): View {
+    const { x, y, zoom } = this.camera;
+    return { x, y, w: Math.max(1, this.app.screen.width) / zoom, h: Math.max(1, this.app.screen.height) / zoom };
+  }
+
+  /** Shows what another person sees, as large as it fits here. */
+  follow(view: View): void {
+    this.following = true;
+    this.camera = coverCamera(view, { w: this.app.screen.width, h: this.app.screen.height });
+    this.applyCamera();
+    this.following = false;
+  }
+
+  setMask(mask: (item: BoardItem) => BoardItem): void {
+    this.mask = mask;
+    this.refreshItems();
   }
 
   /** Commits the open editor's text while the document is still open (ADR-0055). */
@@ -205,6 +230,7 @@ export class BoardView {
     this.applyTextResolution();
     this.gridStale = true;
     this.editor.refresh();
+    if (!this.following) this.onOwnMove?.();
     this.onCameraChange?.();
   }
 
@@ -266,7 +292,7 @@ export class BoardView {
   }
 
   private refreshItems(): void {
-    const next = listItems(this.doc);
+    const next = listItems(this.doc).map(this.mask);
     const { added, changed, removed } = diffItems(this.items, next);
     const before = new Map(this.items.map((item) => [item.id, item]));
     const after = new Map(next.map((item) => [item.id, item]));
