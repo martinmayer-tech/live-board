@@ -25,7 +25,8 @@
  *   7. Story map (feature 0000170) — when requirement files exist, plan/current/
  *      story-map.md exists, every requirement Source US-nnn appears in it, and
  *      every Backbone row has a Requirement cell. The cell names a REQ-nnn that
- *      has a req-nnn-*.md file, or reads "gap: {disposition}".
+ *      has a req-nnn-*.md file, or reads "gap: {disposition}". A design with
+ *      "- Track: light" may leave the story map out (0000103).
  *   8. Concurrency plan (feature 0000201, ADR-002) — when execution-plan.md
  *      exists, it holds a "## Concurrency plan" table with the columns Unit,
  *      Depends on, Writes, Batch, and Sequential reason, and at least one unit
@@ -45,6 +46,11 @@
  *  11. ADR decider (ADR-0005): each docs/adr ADR that the run references,
  *      and each proposed one, holds a "**Decided by:** agent | human" line.
  *
+ *  12. Leftover gap (0000111, ADR-0082): no .md file, requirements included,
+ *      holds a "{{gap: ...}}" that p0-draft.mjs left.
+ *  13. Planned docs (0000112, ADR-0083): when a file in the "Branch-point reads" table
+ *      matches an update_when glob in docs/manifest/, the plan names that doc.
+ *
  * A finding that echoes a story map row label prints at most 200 characters of
  * it, with a trailing marker if it cut the label (feature 0000198).
  *
@@ -53,6 +59,8 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { gapFiles, packPath } from "./run-facts.mjs";
+import { globToRegex, parseManifest } from "../hooks/enforcement/docs-rules.mjs";
 
 const dir = process.argv[2] ?? join(process.cwd(), "plan", "current");
 const findings = [];
@@ -139,8 +147,9 @@ for (const f of reqFiles) {
 // ---- 7: story map (feature 0000170) -----------------------------------------
 if (reqFiles.length > 0) {
   const mapText = read(join(dir, "story-map.md"));
+  const light = /^- Track: light\b/m.test(read(join(dir, "design.md")) ?? "");
   if (mapText === null) {
-    findings.push("story-map.md: missing — requirement files exist but no story map maps them");
+    if (!light) findings.push("story-map.md: missing — requirement files exist but no story map maps them");
   } else {
     for (const f of reqFiles) {
       const us = (read(join(reqDir, f)) ?? "").match(/\*\*Source:\*\*\s*(US-\d+)/)?.[1];
@@ -350,6 +359,23 @@ if (design === null) {
   findings.push("design.md: missing — nothing declares component Scope/paths");
 } else if (!/^##\s+(Scope|Component Paths)\s*$/im.test(design)) {
   findings.push("design.md: no '## Scope' or '## Component Paths' section — component paths undeclared");
+}
+
+// ---- 12: leftover gap (0000111, ADR-0082) ------------------------------------
+for (const f of gapFiles(dir)) findings.push(`${f}: holds a leftover {{gap}}. Write the fact it names`);
+
+// ---- 13: planned docs (0000112, ADR-0083) -------------------------------------
+const manifestDir = join(dir, "..", "..", "docs", "manifest");
+if (planText !== null && existsSync(manifestDir)) {
+  const reads = section(planText, "Branch-point reads") ?? "";
+  const planned = [...reads.matchAll(/^\|\s*`([^`|]+)`\s*\|/gm)].map((m) => m[1].trim());
+  for (const f of readdirSync(manifestDir).filter((x) => x.endsWith(".yml")).sort()) {
+    const { value } = parseManifest(read(join(manifestDir, f)) ?? "");
+    if (!value.doc || !Array.isArray(value.update_when) || planText.includes(value.doc)) continue;
+    const globs = value.update_when.map(globToRegex);
+    const hit = planned.find((p) => globs.some((g) => g.test(packPath(p))));
+    if (hit) findings.push(`execution-plan.md: ${cap(hit)} triggers ${value.doc}, which the plan does not name`);
+  }
 }
 
 // ---- report ------------------------------------------------------------------

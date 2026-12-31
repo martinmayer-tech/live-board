@@ -2,7 +2,7 @@
 
 **Feature:** Pictures and export
 **Version:** 0.99.0
-**PR:** pending
+**PR:** [#18](https://github.com/martinmayer-tech/live-board/pull/18)
 
 ## What changed
 
