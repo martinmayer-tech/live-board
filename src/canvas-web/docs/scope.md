@@ -21,13 +21,15 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - One selected note, and its deletion by key or button (0000027).
 - The board start limit, the start and stop messages, and the 2D canvas fallback (0000028).
 - Library chunks and a 500 kB limit per chunk (0000029).
+- Shapes and text blocks, and a tool rail (0000131 REQ-001).
+- A selection of many items with resize, style, align, group, lock, order, copy, and undo (0000131 REQ-002).
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 
 ## Out of scope
 
-- Undo, a trash bin, and selecting more than one note.
+- A trash bin, and undo of other people's changes.
 - Speaking indicators, input device choice, volume per voice, and room reverb.
 - Video, and the relay of the media server.
 - Text messages of the space. The service offers them, but the board shows none.
-- Avatars, selection highlights, and follow mode.
+- Avatars, other people's selections, and follow mode.

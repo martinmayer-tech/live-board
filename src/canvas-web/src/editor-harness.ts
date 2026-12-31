@@ -1,0 +1,103 @@
+import { listItems, type BoardItem } from "board-model";
+import * as Y from "yjs";
+import { BoardEditor, type Surface } from "./board-editor.ts";
+import type { Camera } from "./camera.ts";
+
+/** Runs the real editor in Node, over a board with no renderer. Only tests import it. */
+export interface Harness {
+  doc: Y.Doc;
+  editor: BoardEditor;
+  items: () => readonly BoardItem[];
+  item: (id: string) => BoardItem;
+  selected: () => string[];
+  camera: () => Camera;
+  helpers: () => { lines: number; box: unknown };
+  textarea: () => FakeField | null;
+  covered: () => string | null;
+  /** Presses at the first point, moves through the others, and lets go. */
+  drag: (points: [number, number][], keys?: Partial<PointerEvent>) => void;
+  key: (key: string, keys?: Partial<KeyboardEvent>) => boolean;
+}
+
+export class FakeField {
+  className = "";
+  dataset: Record<string, string> = {};
+  style: Record<string, string> = {};
+  value = "";
+  maxLength = 0;
+  scrollHeight = 20;
+  removed = false;
+  private readonly listeners = new Map<string, (e: unknown) => void>();
+  addEventListener(name: string, run: (e: unknown) => void): void {
+    this.listeners.set(name, run);
+  }
+  fire(name: string, event: object = {}): void {
+    this.listeners.get(name)?.({ preventDefault: () => {}, ...event });
+  }
+  focus(): void {}
+  remove(): void {
+    this.removed = true;
+    this.fire("blur");
+  }
+}
+
+export function createHarness(): Harness {
+  const doc = new Y.Doc();
+  let field: FakeField | null = null;
+  (globalThis as { document?: unknown }).document = {
+    activeElement: null,
+    createElement: () => (field = new FakeField()),
+  };
+  let items: BoardItem[] = [];
+  let camera: Camera = { x: 0, y: 0, zoom: 1 };
+  let shown = { lines: 0, box: null as unknown };
+  let covered: string | null = null;
+  const canvas = { style: {}, focus: () => {}, setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} };
+  const surface: Surface = {
+    canvas: canvas as unknown as HTMLCanvasElement,
+    overlay: { append: () => {} } as unknown as HTMLElement,
+    get camera() {
+      return camera;
+    },
+    set camera(next) {
+      camera = next;
+      editor.refresh();
+    },
+    get items() {
+      return items;
+    },
+    viewSize: () => ({ w: 800, h: 600 }),
+    drawHelpers: (lines, box) => (shown = { lines: lines.length, box }),
+    coverText: (id) => (covered = id),
+    textHeight: (item) => ("text" in item ? item.text.split("\n").length * 30 : 0),
+  };
+  const editor = new BoardEditor(doc, surface);
+  doc.on("update", () => {
+    const before = new Map(items.map((item) => [item.id, item]));
+    items = listItems(doc).map((item) => {
+      const old = before.get(item.id);
+      return old && JSON.stringify(old) === JSON.stringify(item) ? old : item;
+    });
+    editor.refresh();
+  });
+  const world = (x: number, y: number) => ({ x: x / camera.zoom + camera.x, y: y / camera.zoom + camera.y });
+  const event = (x: number, y: number, keys: object) => ({ pointerId: 1, button: 0, clientX: x, clientY: y, ...keys }) as PointerEvent;
+  return {
+    doc,
+    editor,
+    items: () => items,
+    item: (id) => items.find((item) => item.id === id) as BoardItem,
+    selected: () => editor.state.get().selected.map((item) => item.id),
+    camera: () => camera,
+    helpers: () => shown,
+    textarea: () => (field?.removed ? null : field),
+    covered: () => covered,
+    drag([first, ...rest], keys = {}) {
+      const [x, y] = first as [number, number];
+      editor.pointerDown(event(x, y, keys), world(x, y));
+      for (const [mx, my] of rest) editor.pointerMove(event(mx, my, keys), world(mx, my));
+      editor.pointerUp(event(x, y, keys));
+    },
+    key: (key, keys = {}) => editor.keyDown({ key, ...keys } as KeyboardEvent),
+  };
+}

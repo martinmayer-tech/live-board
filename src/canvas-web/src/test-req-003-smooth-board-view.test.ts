@@ -73,6 +73,8 @@ let doc: Y.Doc;
 let view: BoardView;
 let app: FakeApp;
 let selection: FakeElement;
+/** The element around the canvas. A real wheel event on the canvas reaches it too. */
+let host: FakeElement;
 
 const world = () => app.stage.children[1]!;
 const grid = () => app.stage.children[0] as Graphics;
@@ -97,8 +99,8 @@ beforeEach(async () => {
     },
   });
   doc = new Y.Doc();
-  const host = new FakeElement() as unknown as HTMLElement;
-  view = await BoardView.create(host, new FakeElement() as unknown as HTMLElement, doc, () => {});
+  host = new FakeElement();
+  view = await BoardView.create(host as unknown as HTMLElement, new FakeElement() as unknown as HTMLElement, doc, () => {});
   app = FakeApp.last;
 });
 
@@ -155,7 +157,7 @@ describe("req-003-smooth-board-view", () => {
     const clear = vi.spyOn(grid(), "clear");
     const cameraChanges = vi.fn();
     view.onCameraChange = cameraChanges;
-    for (let i = 0; i < 5; i++) app.canvas.fire("wheel", { clientX: 400, clientY: 300, deltaY: -10, deltaMode: 0 });
+    for (let i = 0; i < 5; i++) host.fire("wheel", { target: app.canvas, clientX: 400, clientY: 300, deltaY: -10, deltaMode: 0 });
     // The camera and the cursor callback stay immediate, so notes and cursors move together.
     expect(cameraChanges).toHaveBeenCalledTimes(5);
     expect(world().scale.x).toBe(view.currentCamera.zoom);
@@ -178,7 +180,7 @@ describe("req-003-smooth-board-view", () => {
   it("AC-2: a destroyed view draws no grid on a later frame", () => {
     app.frame();
     const clear = vi.spyOn(grid(), "clear");
-    app.canvas.fire("wheel", { clientX: 0, clientY: 0, deltaY: -10, deltaMode: 0 });
+    host.fire("wheel", { target: app.canvas, clientX: 0, clientY: 0, deltaY: -10, deltaMode: 0 });
     clear.mockClear();
     view.destroy();
     app.frame();

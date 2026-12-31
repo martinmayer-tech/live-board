@@ -1,12 +1,17 @@
-import { listNotes, setNoteText } from "board-model";
-import type { Note } from "board-model";
+import { listItems, listNotes, setNoteText } from "board-model";
+import type { BoardItem, Note } from "board-model";
 import { joinSpace, type Chat, type ChatDebug } from "proximity-client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiBaseFrom } from "./agent-tokens.ts";
 import { authConfig, createUserManager, displayName, useAuth, type AuthConfig } from "./auth.ts";
 import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, newBoardHash } from "./board-name.ts";
+import type { BoardEditor } from "./board-editor.ts";
 import { BoardView } from "./board-view.ts";
+import { StyleBar } from "./StyleBar.tsx";
+import { ToolRail } from "./ToolRail.tsx";
+import { ViewBar } from "./ViewBar.tsx";
+import { watchClipboard } from "./clipboard.ts";
 import { BoardVoice } from "./board-voice.ts";
 import { screenToWorld, type Camera } from "./camera.ts";
 import { createCursorThrottle, CursorLayer, remoteCursors } from "./cursors.ts";
@@ -17,7 +22,7 @@ import { keepsOff, RefusedPage } from "./RefusedPage.tsx";
 import { proximityUrlFrom, syncUrlFrom } from "./settings.ts";
 import { ticketSource } from "./space-ticket.ts";
 import { createSync, useConnectionStatus, useRefusal } from "./sync.ts";
-import type { Sync, SyncAuth } from "./sync.ts";
+import type { PendingItem, Sync, SyncAuth } from "./sync.ts";
 import { TokenPanel } from "./TokenPanel.tsx";
 import { VoiceBar } from "./VoiceBar.tsx";
 
@@ -26,6 +31,7 @@ declare global {
     /** Test hook. Reads board state without pixel checks. */
     __board?: {
       listNotes: () => Note[];
+      listItems: () => BoardItem[];
       camera: () => Camera;
       setNoteText: (id: string, text: string) => void;
       remoteCursors: () => Array<{ name: string; colour: string; x: number; y: number; voice: string }>;
@@ -47,7 +53,8 @@ declare global {
 function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
-  const [noteCount, setNoteCount] = useState(() => listNotes(sync.doc).length);
+  const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
+  const [editor, setEditor] = useState<BoardEditor | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
   const notice = connectionNotice(status, refusal, location.origin);
@@ -60,7 +67,7 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
     if (!host || !overlay) return;
     let cancelled = false;
     let view: BoardView | undefined;
-    const start = BoardView.create(host, overlay, sync.doc, (notes) => setNoteCount(notes.length));
+    const start = BoardView.create(host, overlay, sync.doc, (_, items) => setItemCount(items.length));
     // A start past the limit shows the message, and a late success still shows the board (ADR-0020).
     const onLate = () => {
       if (!cancelled) setBoardError(BOARD_START_FAILED);
@@ -72,6 +79,8 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
       }
       view = created;
       setBoardError(null);
+      setEditor(created.editor);
+      stopClipboard = watchClipboard(document, created.editor);
       created.onSurfaceLost = (lost) => setBoardError(lost ? BOARD_STOPPED : null);
       const awareness = sync.provider.awareness;
       const cursors = () =>
@@ -98,6 +107,7 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
       if (import.meta.env.DEV) {
         window.__board = {
           listNotes: () => listNotes(sync.doc),
+          listItems: () => listItems(sync.doc),
           camera: () => created.currentCamera,
           setNoteText: (id: string, text: string) => setNoteText(sync.doc, id, text),
           remoteCursors: () => cursors().map(({ name, colour, x, y, voice }) => ({ name, colour, x, y, voice })),
@@ -112,11 +122,14 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
     const throttle = createCursorThrottle((cursor) => sync.provider.awareness?.setLocalStateField("cursor", cursor));
     let stopCursors = () => {};
     let stopFlush = () => {};
+    let stopClipboard = () => {};
     return () => {
       cancelled = true;
       throttle.cancel();
       stopCursors();
       stopFlush();
+      stopClipboard();
+      setEditor(null);
       layer.destroy();
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
@@ -126,13 +139,20 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
   return (
     <div className="board" ref={hostRef}>
       <div className="overlay" ref={overlayRef} />
+      {editor && (
+        <>
+          <ToolRail editor={editor} />
+          <StyleBar editor={editor} />
+          <ViewBar editor={editor} />
+        </>
+      )}
       <VoiceBar voice={voice} awareness={sync.provider.awareness} />
       {boardError && (
         <div className="board-error" data-testid="board-error" role="alert">
           {boardError}
         </div>
       )}
-      {noteCount === 0 && !boardError && (
+      {itemCount === 0 && !boardError && (
         <div className="empty-hint" data-testid="empty-hint">
           Double-click to add a note
         </div>
@@ -195,7 +215,7 @@ function useVoiceHook(voice: BoardVoice): void {
 
 function BoardPage({ boardName, auth, onOpened }: BoardPageProps) {
   const [sync, setSync] = useState<Sync | null>(null);
-  const [reset, setReset] = useState<{ generation: number; pending: Note[]; renewed: boolean } | null>(null);
+  const [reset, setReset] = useState<{ generation: number; pending: PendingItem[]; renewed: boolean } | null>(null);
   // Voice belongs to the page, not to the sync, so a history reset keeps the call (ADR-0103).
   const voice = useMemo(() => createVoice(boardName, auth), [boardName, auth]);
   useEffect(() => () => voice.close(), [voice]);

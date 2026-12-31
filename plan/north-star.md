@@ -1,6 +1,6 @@
 ---
 title: "North Star"
-status: "achieved"
+status: "active"
 speed: "standard"
 ---
 # North Star
@@ -105,6 +105,22 @@ Turn proximity chat into a service that other apps can use. The human approved t
 - **Sign-in:** apps share one Keycloak realm. Each app decides who enters its spaces.
 - **Hosting:** the service runs on one small server beside another app, and shares its Keycloak and voice relay. About 20 people in one place can all hear each other.
 - **First users:** the whiteboard runs on the service with no loss of voice features. The service covers what Event Storming's voice and chat do today, so that app can switch.
+
+### Eleventh goal (2026-12-31)
+
+Turn the board into a full collaboration platform, in the way of FigJam and Miro. The human set this goal on 2026-12-31.
+
+People bring ideas, share them, and take them all the way to a design, a strategy, or a decision, on one live board.
+
+- **Diagrams:** shapes, text, and connectors that stay attached. A diagram can also come from text.
+- **Workshops:** retrospectives and other sessions run from a template, with a timer, private writing, votes, and a view that others follow.
+- **Prototyping:** people sketch screens from a wireframe kit, link them, and click through them.
+- **Alignment:** people line up objects with guides, and line up opinions with votes and an agreement scale.
+- **Sharing:** people comment, find their boards, give view-only access, add pictures, and export their work.
+- **Agents:** an agent can do on the board what a person can.
+- **Feel:** the board stays smooth with 2,000 objects, works from the keyboard, and undoes each step.
+
+The Event Storming app is the first source of ideas for features and looks. The remit here is wider, and that repository stays unchanged.
 
 ## Quality bar
 

@@ -1,0 +1,171 @@
+import * as Y from "yjs";
+import {
+  BoardModelError, COLOUR_PATTERN, ID_PATTERN, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
+} from "./notes.ts";
+import { POSITION_LIMIT } from "./presence.ts";
+
+/** Every object on a board but a sticky note, in one Yjs root (ADR-0112). */
+export const ELEMENTS_ROOT = "elements";
+export const MAX_ELEMENT_SIZE = 20_000;
+export const Z_LIMIT = 1e12;
+export const SHAPES = [
+  "rect", "round", "ellipse", "diamond", "triangle", "parallelogram", "hexagon", "cylinder", "document", "star", "arrow", "cloud",
+] as const;
+export type ShapeName = (typeof SHAPES)[number];
+export const ALIGNS = ["left", "center", "right"] as const;
+/** The paint that draws nothing. */
+export const NO_PAINT = "none";
+
+/** What one stored field accepts. A field without a fallback must be valid, or the element does not exist. */
+export interface Rule<T> {
+  ok: (value: unknown) => boolean;
+  fallback?: T;
+}
+
+const number = (min: number, max: number, fallback?: number): Rule<number> => ({
+  ok: (value) => typeof value === "number" && value >= min && value <= max,
+  ...(fallback === undefined ? {} : { fallback }),
+});
+const oneOf = <T extends string>(values: readonly T[], fallback: T): Rule<T> => ({
+  ok: (value) => (values as readonly unknown[]).includes(value),
+  fallback,
+});
+const flag: Rule<boolean> = { ok: (value) => typeof value === "boolean", fallback: false };
+const colour = (fallback: string): Rule<string> => ({
+  ok: (value) => typeof value === "string" && COLOUR_PATTERN.test(value),
+  fallback,
+});
+const paint = (fallback: string): Rule<string> => ({
+  ok: (value) => value === NO_PAINT || (typeof value === "string" && COLOUR_PATTERN.test(value)),
+  fallback,
+});
+const reference: Rule<string> = {
+  ok: (value) => value === "" || (typeof value === "string" && ID_PATTERN.test(value)),
+  fallback: "",
+};
+/** Live text. The map holds a `Y.Text`, so two people can write in it at once. */
+const liveText: Rule<string> = { ok: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH, fallback: "" };
+
+/** The fields that a note shares with every element. A note stores them only once they differ from the fallback. */
+export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag };
+
+const BOX = {
+  x: number(-POSITION_LIMIT, POSITION_LIMIT),
+  y: number(-POSITION_LIMIT, POSITION_LIMIT),
+  w: number(1, MAX_ELEMENT_SIZE),
+  h: number(1, MAX_ELEMENT_SIZE),
+  ...ARRANGE,
+};
+const LABEL = {
+  text: liveText,
+  textColour: colour("#1f2328"),
+  fontSize: number(6, 400, 16),
+  align: oneOf(ALIGNS, "center"),
+  bold: flag,
+};
+
+/** The schema. A new kind of object is one more row, and it then syncs, stores, resets, and undoes like the others. */
+export const KINDS = {
+  shape: {
+    ...BOX,
+    ...LABEL,
+    shape: oneOf(SHAPES, "rect"),
+    fill: paint("#ffffff"),
+    stroke: paint("#1f2328"),
+    strokeWidth: number(0, 40, 2),
+    dashed: flag,
+  },
+  text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24) },
+} as const;
+
+export type ElementKind = keyof typeof KINDS;
+type ValueOf<R> = R extends Rule<infer T> ? T : never;
+type FieldsOf<K extends ElementKind> = { -readonly [F in keyof (typeof KINDS)[K]]: ValueOf<(typeof KINDS)[K][F]> };
+export type ElementOf<K extends ElementKind> = { id: string; kind: K } & FieldsOf<K>;
+export type BoardElement = { [K in ElementKind]: ElementOf<K> }[ElementKind];
+type RequiredField = "x" | "y" | "w" | "h";
+type NewOf<K extends ElementKind> = { kind: K; id?: string } & Pick<ElementOf<K>, RequiredField> & Partial<FieldsOf<K>>;
+export type NewElement = { [K in ElementKind]: NewOf<K> }[ElementKind];
+
+/** The rules of a kind as plain entries, for code that handles every kind alike. */
+export function rulesOf(kind: ElementKind): [string, Rule<unknown>][] {
+  return Object.entries(KINDS[kind]);
+}
+
+export function isElementKind(value: unknown): value is ElementKind {
+  return typeof value === "string" && Object.hasOwn(KINDS, value);
+}
+
+export function elementsRoot(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
+  return doc.getMap<Y.Map<unknown>>(ELEMENTS_ROOT);
+}
+
+function refuse(field: string): never {
+  throw new BoardModelError(`${field} is not valid`);
+}
+
+/** Writes one new element, and returns its id. Unknown fields and bad values throw. */
+export function createElement(doc: Y.Doc, input: NewElement): string {
+  const { kind, id = generateId(), ...given } = input as { kind: unknown; id?: string } & Record<string, unknown>;
+  if (!isElementKind(kind)) refuse("kind");
+  if (!ID_PATTERN.test(id)) refuse("id");
+  const rules = new Map(rulesOf(kind));
+  for (const field of Object.keys(given)) if (!rules.has(field)) refuse(field);
+  if (elementsRoot(doc).has(id) || doc.getMap(NOTES_ROOT).has(id)) throw new BoardModelError(`element already exists: ${id}`);
+  const map = new Y.Map<unknown>();
+  map.set("kind", kind);
+  for (const [field, rule] of rules) {
+    const value = given[field] ?? rule.fallback;
+    if (!rule.ok(value)) refuse(field);
+    if (rule === liveText) map.set(field, new Y.Text(wellFormed(value as string)));
+    // A value that equals the fallback stays out, so boards stay small.
+    else if (value !== rule.fallback) map.set(field, value);
+  }
+  doc.transact(() => elementsRoot(doc).set(id, map));
+  return id;
+}
+
+/** The element in `map`, or undefined when a peer wrote something that no page can draw. */
+export function readElement(id: string, map: unknown): BoardElement | undefined {
+  if (!(map instanceof Y.Map) || !ID_PATTERN.test(id)) return undefined;
+  const kind: unknown = map.get("kind");
+  if (!isElementKind(kind)) return undefined;
+  const element: Record<string, unknown> = { id, kind };
+  for (const [field, rule] of rulesOf(kind)) {
+    const stored: unknown = map.get(field);
+    if (rule === liveText) element[field] = isNoteText(stored) ? cutText(stored.toJSON()) : "";
+    else if (rule.ok(stored)) element[field] = stored;
+    else if (rule.fallback === undefined) return undefined;
+    else element[field] = rule.fallback;
+  }
+  return element as unknown as BoardElement;
+}
+
+export function listElements(doc: Y.Doc): BoardElement[] {
+  const elements: BoardElement[] = [];
+  elementsRoot(doc).forEach((map, id) => {
+    const element = readElement(id, map);
+    if (element) elements.push(element);
+  });
+  return elements;
+}
+
+/** Writes the fields of `patch` that differ. Text merges with the edits of others. */
+export function writeFields(doc: Y.Doc, map: Y.Map<unknown>, rules: ReadonlyMap<string, Rule<unknown>>, patch: Record<string, unknown>): boolean {
+  const changes = Object.entries(patch).filter(([field, value]) => {
+    const rule = rules.get(field);
+    if (!rule?.ok(value)) refuse(field);
+    return rule === liveText || (map.get(field) ?? rule.fallback) !== value;
+  });
+  let wrote = false;
+  doc.transact(() => {
+    for (const [field, value] of changes) {
+      if (rules.get(field) === liveText) wrote = setTextOf(doc, map, field, value as string) || wrote;
+      else {
+        map.set(field, value);
+        wrote = true;
+      }
+    }
+  });
+  return wrote;
+}

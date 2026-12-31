@@ -1,0 +1,580 @@
+import {
+  BoardModelError, addItem, beginTextEdit, deleteItems, groupItems, hasText, itemsFromJson, itemsToJson, pasteItems, reorderItems, ungroupItems,
+  updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type DepthMove, type ItemPatch, type NewItem,
+} from "board-model";
+import * as Y from "yjs";
+import { START_STATE, Store, type BoardState, type Tool } from "./board-state.ts";
+import { keyCommand, type KeyCommand } from "./board-keys.ts";
+import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
+import {
+  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, snapBox, spreadBoxes, tidyBoxes, unionOf, type Box, type Edge, type GuideLine, type Handle, type Moves,
+} from "./geometry.ts";
+import { itemAt, itemsIn } from "./item-shape.ts";
+import { itemsFromText } from "./paste-text.ts";
+import { openTextEditor, type TextEditor } from "./text-editor.ts";
+
+/** What the editor needs from the drawing surface. */
+export interface Surface {
+  readonly canvas: HTMLCanvasElement;
+  readonly overlay: HTMLElement;
+  camera: Camera;
+  readonly items: readonly BoardItem[];
+  viewSize(): { w: number; h: number };
+  /** Draws helper lines, and the box of a drag, over the board. */
+  drawHelpers(lines: readonly GuideLine[], box: Box | null): void;
+  /** Hides the drawn text of the item that a textarea covers. */
+  coverText(id: string | null): void;
+  /** The height that the text of a text block needs at its width. */
+  textHeight(item: BoardItem): number;
+}
+
+/** One press on the board, from the pointer going down to it going up. */
+interface Gesture {
+  move(e: PointerEvent, world: Point): void;
+  end?(): void;
+}
+
+/** Screen pixels that a pointer may drift before a press becomes a drag. */
+const DRAG_START = 3;
+const PRESS_REACH = 4;
+const SNAP_REACH = 6;
+const PASTE_STEP = 24;
+const NOTE_SIDES: [number, number] = [40, 2000];
+const ELEMENT_SIDES: [number, number] = [8, 20_000];
+const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 } } as const;
+
+const sidesOf = (item: Pick<BoardItem, "kind">) => (item.kind === "note" ? NOTE_SIDES : ELEMENT_SIDES);
+const clamp = (value: number, [min, max]: [number, number]) => Math.min(max, Math.max(min, value));
+
+/** Runs a board-model write and drops its validation error, since the model rejects bad input. */
+export function tryWrite(write: () => void): void {
+  try {
+    write();
+  } catch (error) {
+    if (!(error instanceof BoardModelError)) throw error;
+  }
+}
+
+/** The items that a board put in the HTML of the clipboard. Any page can write that HTML. */
+function copiedItems(html: string): BoardItem[] | undefined {
+  const own = /<meta name="live-board" content="([^"]*)"/.exec(html)?.[1];
+  if (own === undefined) return undefined;
+  try {
+    return itemsFromJson(decodeURIComponent(own));
+  } catch {
+    // A stray % from another page doesn't decode.
+    return undefined;
+  }
+}
+
+/** Turns presses, keys, and buttons into board-model writes. It owns the tool, the selection, and undo (ADR-0113). */
+export class BoardEditor {
+  readonly state = new Store<BoardState>(START_STATE);
+  private selected: ReadonlySet<string> = new Set();
+  private gesture: { pointerId: number; run: Gesture } | null = null;
+  private text: TextEditor | null = null;
+  private spaceDown = false;
+  private pastes = 0;
+  /** The last look a person chose for each kind, which their next item takes. */
+  private readonly looks = new Map<string, ItemPatch>();
+  private readonly undoer: Y.UndoManager;
+
+  constructor(
+    private readonly doc: Y.Doc,
+    private readonly surface: Surface,
+  ) {
+    // Each gesture and command ends the last step itself, so no timer cuts a slow drag in two.
+    this.undoer = new Y.UndoManager([doc.getMap(NOTES_ROOT), doc.getMap(ELEMENTS_ROOT)], { captureTimeout: Number.MAX_SAFE_INTEGER });
+    const onStack = () => this.state.set({ canUndo: this.undoer.canUndo(), canRedo: this.undoer.canRedo() });
+    for (const event of ["stack-item-added", "stack-item-popped", "stack-cleared"] as const) this.undoer.on(event, onStack);
+  }
+
+  destroy(): void {
+    this.closeText(false);
+    this.undoer.destroy();
+  }
+
+  /** Gives the board the keyboard back after a press on a bar. */
+  focus(): void {
+    this.surface.canvas.focus({ preventScroll: true });
+  }
+
+  get isWriting(): boolean {
+    return this.text !== null;
+  }
+
+  // Selection
+
+  select(ids: Iterable<string>): void {
+    this.selected = new Set(ids);
+    this.refresh();
+  }
+
+  selectedItems(): BoardItem[] {
+    return this.surface.items.filter((item) => this.selected.has(item.id));
+  }
+
+  private movable(): BoardItem[] {
+    return this.selectedItems().filter((item) => !item.locked);
+  }
+
+  /** Brings the bars, the outline, and the textarea up to date after the board or the camera changed. */
+  refresh(): void {
+    const items = this.selectedItems();
+    if (items.length !== this.selected.size) this.selected = new Set(items.map((item) => item.id));
+    const before = this.state.get().selected;
+    const same = items.length === before.length && items.every((item, i) => item === before[i]);
+    const { camera } = this.surface;
+    const box = this.text ? null : unionOf(items);
+    this.state.set({
+      zoom: camera.zoom,
+      ...(same ? {} : { selected: items }),
+      selectionBox: box && {
+        left: (box.x - camera.x) * camera.zoom,
+        top: (box.y - camera.y) * camera.zoom,
+        width: box.w * camera.zoom,
+        height: box.h * camera.zoom,
+      },
+    });
+    this.placeText();
+  }
+
+  // Commands
+
+  setTool(tool: Tool): void {
+    this.closeText(true);
+    if (tool.name !== "select") this.select([]);
+    this.state.set({ tool });
+    this.surface.canvas.style.cursor = { select: "default", hand: "grab", note: "crosshair", shape: "crosshair", text: "text" }[tool.name];
+  }
+
+  /** Runs one write as one undo step. */
+  private step(write: () => void): void {
+    this.undoer.stopCapturing();
+    tryWrite(write);
+    this.undoer.stopCapturing();
+  }
+
+  undo(): void {
+    this.closeText(true);
+    this.undoer.undo();
+  }
+
+  redo(): void {
+    this.undoer.redo();
+  }
+
+  /** Forgets the steps, for writes that the person did not make. */
+  clearUndo(): void {
+    this.undoer.clear();
+  }
+
+  deleteSelected(): void {
+    const ids = this.movable().map((item) => item.id);
+    this.step(() => deleteItems(this.doc, ids));
+  }
+
+  /** Changes the look of the selected items, and of the next new ones of the same kinds. */
+  style(patch: ItemPatch): void {
+    const items = this.movable();
+    for (const kind of new Set(items.map((item) => item.kind))) this.looks.set(kind, { ...this.looks.get(kind), ...patch });
+    this.step(() => updateItems(this.doc, new Map(items.map((item) => [item.id, patch]))));
+    this.fitTexts(items.map((item) => item.id));
+  }
+
+  lock(locked: boolean): void {
+    const items = this.selectedItems();
+    this.step(() => updateItems(this.doc, new Map(items.map((item) => [item.id, { locked }]))));
+  }
+
+  order(move: DepthMove): void {
+    this.step(() => reorderItems(this.doc, new Set(this.movable().map((item) => item.id)), move));
+  }
+
+  group(): void {
+    const ids = this.movable().map((item) => item.id);
+    if (ids.length > 1) this.step(() => groupItems(this.doc, ids));
+  }
+
+  ungroup(): void {
+    this.step(() => ungroupItems(this.doc, this.movable().map((item) => item.id)));
+  }
+
+  private arrange(plan: (items: BoardItem[]) => Moves): void {
+    this.step(() => updateItems(this.doc, plan(this.movable())));
+  }
+
+  align(edge: Edge): void {
+    this.arrange((items) => alignBoxes(items, edge));
+  }
+
+  spread(axis: "x" | "y"): void {
+    this.arrange((items) => spreadBoxes(items, axis));
+  }
+
+  tidy(): void {
+    this.arrange((items) => tidyBoxes(items));
+  }
+
+  nudge(dx: number, dy: number): void {
+    this.arrange((items) => new Map(items.map(({ id, x, y }) => [id, { x: x + dx, y: y + dy }])));
+  }
+
+  duplicate(): void {
+    this.paste(this.selectedItems(), PASTE_STEP, PASTE_STEP);
+  }
+
+  private paste(items: readonly BoardItem[], dx: number, dy: number): void {
+    if (items.length === 0) return;
+    this.step(() => this.select(pasteItems(this.doc, items, dx, dy)));
+  }
+
+  /** Adds items around the middle of the view, selects them, and brings them into sight. */
+  insert(items: readonly BoardItem[]): void {
+    const box = unionOf(items);
+    if (!box) return;
+    const middle = this.viewMiddle();
+    this.paste(items, middle.x - box.x - box.w / 2, middle.y - box.y - box.h / 2);
+  }
+
+  /** Adds one item, and selects it. */
+  add(item: NewItem): void {
+    this.step(() => this.select([addItem(this.doc, item)]));
+  }
+
+  // Clipboard
+
+  copy(data: DataTransfer): boolean {
+    const items = this.selectedItems();
+    if (items.length === 0) return false;
+    this.pastes = 0;
+    data.setData("text/plain", items.filter(hasText).map((item) => item.text).join("\n"));
+    data.setData("text/html", `<meta name="live-board" content="${encodeURIComponent(itemsToJson(items))}">`);
+    return true;
+  }
+
+  pasteFrom(data: DataTransfer): boolean {
+    const items = copiedItems(data.getData("text/html"));
+    if (items?.length) {
+      this.pastes++;
+      const inView = itemsIn(items, this.viewBox()).length > 0;
+      if (inView) this.paste(items, PASTE_STEP * this.pastes, PASTE_STEP * this.pastes);
+      else this.insert(items);
+      return true;
+    }
+    const added = itemsFromText(data.getData("text/plain"));
+    this.insert(added);
+    return added.length > 0;
+  }
+
+  // Camera
+
+  private viewBox(): Box {
+    const { camera } = this.surface;
+    const { w, h } = this.surface.viewSize();
+    return { x: camera.x, y: camera.y, w: w / camera.zoom, h: h / camera.zoom };
+  }
+
+  private viewMiddle(): Point {
+    return centreOf(this.viewBox());
+  }
+
+  zoomBy(steps: number): void {
+    const { w, h } = this.surface.viewSize();
+    this.surface.camera = zoomAt(this.surface.camera, { x: w / 2, y: h / 2 }, steps);
+  }
+
+  zoomReset(): void {
+    this.surface.camera = zoomTo(this.surface.camera, this.surface.viewSize(), 1);
+  }
+
+  /** Shows the given items, or the whole board. */
+  zoomFit(items: readonly BoardItem[] = this.surface.items): void {
+    const box = unionOf(items);
+    if (box) this.surface.camera = fitCamera(box, this.surface.viewSize());
+  }
+
+  // Text
+
+  openText(id: string): void {
+    this.closeText(true);
+    const item = this.surface.items.find((entry) => entry.id === id);
+    if (!item || !hasText(item) || item.locked) return;
+    this.undoer.stopCapturing();
+    this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (commit) => this.closeText(commit));
+    this.surface.coverText(item.kind === "note" ? null : id);
+    this.refresh();
+  }
+
+  closeText(commit: boolean): void {
+    const editor = this.text;
+    if (!editor) return;
+    // Taking the textarea away blurs it, which calls this again.
+    this.text = null;
+    let focused = false;
+    tryWrite(() => (focused = editor.close(commit)));
+    this.surface.coverText(null);
+    // A removed editor drops focus to the page body, so the canvas takes it back for the keys (ADR-0036).
+    if (focused) this.surface.canvas.focus({ preventScroll: true });
+    this.fitTexts([editor.id]);
+    this.dropBlankText(editor.id);
+    this.undoer.stopCapturing();
+    this.refresh();
+  }
+
+  private placeText(): void {
+    const editor = this.text;
+    if (!editor) return;
+    const item = this.surface.items.find((entry) => entry.id === editor.id);
+    if (item) editor.place(this.surface.camera, item);
+    else this.closeText(false);
+  }
+
+  /** A text block is as tall as its text. */
+  private fitTexts(ids: readonly string[]): void {
+    const texts = this.surface.items.filter((item) => item.kind === "text" && ids.includes(item.id));
+    if (texts.length === 0) return;
+    tryWrite(() => updateItems(this.doc, new Map(texts.map((item) => [item.id, { h: Math.max(8, this.surface.textHeight(item)) }]))));
+  }
+
+  /** A text block with no text is invisible, so it goes. */
+  private dropBlankText(id: string): void {
+    const item = this.surface.items.find((entry) => entry.id === id);
+    if (item?.kind === "text" && item.text.trim() === "") deleteItems(this.doc, [id]);
+  }
+
+  // Presses
+
+  pointerDown(e: PointerEvent, world: Point): void {
+    if (this.gesture) return;
+    this.surface.canvas.focus({ preventScroll: true });
+    const run = this.gestureFor(e, world);
+    if (!run) return;
+    this.undoer.stopCapturing();
+    this.gesture = { pointerId: e.pointerId, run };
+    this.surface.canvas.setPointerCapture(e.pointerId);
+  }
+
+  pointerMove(e: PointerEvent, world: Point): void {
+    if (this.gesture?.pointerId === e.pointerId) this.gesture.run.move(e, world);
+  }
+
+  pointerUp(e: PointerEvent): void {
+    if (this.gesture?.pointerId !== e.pointerId) return;
+    const { run } = this.gesture;
+    this.gesture = null;
+    const { canvas } = this.surface;
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    this.surface.drawHelpers([], null);
+    run.end?.();
+    this.undoer.stopCapturing();
+  }
+
+  doubleClick(world: Point): void {
+    if (this.state.get().tool.name !== "select") return;
+    const item = itemAt(this.surface.items, world, PRESS_REACH / this.surface.camera.zoom);
+    if (item) this.openText(item.id);
+    else this.create({ kind: "note", x: world.x, y: world.y });
+  }
+
+  /** Adds an item with the last look of its kind, and starts writing in it. */
+  private create(item: NewItem): void {
+    let id = "";
+    this.undoer.stopCapturing();
+    tryWrite(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item })));
+    this.setTool({ name: "select" });
+    this.select([id]);
+    this.openText(id);
+  }
+
+  private gestureFor(e: PointerEvent, world: Point): Gesture | null {
+    const { tool } = this.state.get();
+    // The middle and right buttons pan with any tool, even over an item.
+    if (e.button === 1 || e.button === 2 || tool.name === "hand" || this.spaceDown) return this.pan(e);
+    if (e.button !== 0) return null;
+    if (tool.name === "select") return this.press(e, world);
+    return this.draw(tool, world);
+  }
+
+  private pan(e: PointerEvent): Gesture {
+    let last = { x: e.clientX, y: e.clientY };
+    return {
+      move: ({ clientX: x, clientY: y }) => {
+        this.surface.camera = panBy(this.surface.camera, x - last.x, y - last.y);
+        last = { x, y };
+      },
+    };
+  }
+
+  private press(e: PointerEvent, world: Point): Gesture | null {
+    const item = itemAt(this.surface.items, world, PRESS_REACH / this.surface.camera.zoom);
+    if (!item) {
+      if (e.shiftKey) return this.marquee(world);
+      this.select([]);
+      return this.pan(e);
+    }
+    const members = withGroups(this.surface.items, [item.id]);
+    if (e.shiftKey) {
+      const rest = [...this.selected].filter((id) => !members.has(id));
+      this.select(this.selected.has(item.id) ? rest : [...rest, ...members]);
+      return null;
+    }
+    const wasSelected = this.selected.has(item.id);
+    if (!wasSelected) this.select(members);
+    // A press on one of several selected items picks it alone, unless the press turns into a drag.
+    return this.drag(e, world, e.altKey, () => wasSelected && this.select(members));
+  }
+
+  private marquee(start: Point): Gesture {
+    const before = [...this.selected];
+    return {
+      move: (_, world) => {
+        const box = boxOf(start, world);
+        const touched = itemsIn(this.surface.items, box).filter((item) => !item.locked);
+        this.select([...before, ...withGroups(this.surface.items, touched.map((item) => item.id))]);
+        this.surface.drawHelpers([], box);
+      },
+    };
+  }
+
+  private drag(e: PointerEvent, start: Point, copy: boolean, onClick: () => void): Gesture {
+    const from = { x: e.clientX, y: e.clientY };
+    let began = false;
+    let movers: BoardItem[] = [];
+    let others: BoardItem[] = [];
+    const begin = () => {
+      began = true;
+      if (copy) tryWrite(() => this.select(pasteItems(this.doc, this.selectedItems(), 0, 0)));
+      movers = this.movable();
+      others = itemsIn(this.surface.items, this.viewBox()).filter((item) => !this.selected.has(item.id));
+    };
+    return {
+      move: (event, world) => {
+        if (!began && Math.hypot(event.clientX - from.x, event.clientY - from.y) < DRAG_START) return;
+        if (!began) begin();
+        const box = unionOf(movers);
+        if (!box) return;
+        let [dx, dy] = [world.x - start.x, world.y - start.y];
+        // Control or Command lets the items go anywhere.
+        const free = event.ctrlKey || event.metaKey;
+        const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, free ? [] : others, SNAP_REACH / this.surface.camera.zoom);
+        [dx, dy] = [dx + snap.dx, dy + snap.dy];
+        tryWrite(() => updateItems(this.doc, new Map(movers.map((item) => [item.id, { x: item.x + dx, y: item.y + dy }]))));
+        this.surface.drawHelpers(snap.lines, null);
+      },
+      end: () => {
+        if (!began) onClick();
+      },
+    };
+  }
+
+  /** Starts a resize from a handle of the selection outline. */
+  resize(e: PointerEvent, handle: Handle, start: Point): void {
+    const movers = this.movable();
+    const from = unionOf(movers);
+    if (!from || this.gesture) return;
+    this.undoer.stopCapturing();
+    const corner = handle.length === 2;
+    const min = Math.max(...movers.map((item) => (sidesOf(item)[0] * from.w) / item.w));
+    const move = (event: PointerEvent, world: Point) => {
+      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "text"));
+      const to = resizeBox(from, handle, world.x - start.x, world.y - start.y, Math.min(min, from.w), whole);
+      const patches = movers.map((item): [string, ItemPatch] => {
+        const next = scaleBox(item, from, to);
+        const sides = sidesOf(item);
+        const patch: ItemPatch = { ...next, w: clamp(next.w, sides), h: clamp(next.h, sides) };
+        // A corner scales the letters of a text block, and a side only wraps them again.
+        if (item.kind === "text" && corner) patch["fontSize"] = clamp((item.fontSize * to.w) / from.w, [6, 400]);
+        return [item.id, patch];
+      });
+      tryWrite(() => updateItems(this.doc, new Map(patches)));
+    };
+    this.gesture = { pointerId: e.pointerId, run: { move, end: () => this.fitTexts(movers.map((item) => item.id)) } };
+    this.surface.canvas.setPointerCapture(e.pointerId);
+  }
+
+  /** Draws a new item. A click without a drag places one of the usual size around the pointer. */
+  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" }>, start: Point): Gesture {
+    let box: Box | null = null;
+    return {
+      move: (e, world) => {
+        const drawn = boxOf(start, world);
+        const side = Math.max(drawn.w, drawn.h);
+        const square = { x: world.x < start.x ? start.x - side : start.x, y: world.y < start.y ? start.y - side : start.y, w: side, h: side };
+        box = side * this.surface.camera.zoom < DRAG_START ? null : e.shiftKey ? square : drawn;
+        this.surface.drawHelpers([], box);
+      },
+      end: () => {
+        const usual = NEW_SIZE[tool.name];
+        const sides = sidesOf({ kind: tool.name });
+        const place = box
+          ? { ...box, w: clamp(box.w, sides), h: tool.name === "text" ? usual.h : clamp(box.h, sides) }
+          : { ...usual, x: start.x - (tool.name === "text" ? 0 : usual.w / 2), y: start.y - usual.h / 2 };
+        this.create(tool.name === "shape" ? { kind: "shape", shape: tool.shape, ...place } : { kind: tool.name, ...place });
+      },
+    };
+  }
+
+  // Keys
+
+  /** Returns true when the key did something, so the page leaves it alone. */
+  keyDown(e: KeyboardEvent): boolean {
+    if (this.text) return false;
+    if (e.key === " ") {
+      this.spaceDown = true;
+      return true;
+    }
+    const command = keyCommand(e, this.selected.size);
+    if (command) this.run(command);
+    return command !== null;
+  }
+
+  keyUp(e: KeyboardEvent): void {
+    if (e.key === " ") this.spaceDown = false;
+  }
+
+  /** The board lost the keyboard, so no key is down for it. */
+  releaseKeys(): void {
+    this.spaceDown = false;
+  }
+
+  private run(command: KeyCommand): void {
+    switch (command.do) {
+      case "tool": return this.setTool(command.tool);
+      case "order": return this.order(command.move);
+      case "nudge": return this.nudge(command.dx, command.dy);
+      case "cycle": return this.cycle(command.by);
+      case "undo": return this.undo();
+      case "redo": return this.redo();
+      case "selectAll": return this.select(this.surface.items.filter((item) => !item.locked).map((item) => item.id));
+      case "duplicate": return this.duplicate();
+      case "group": return this.group();
+      case "ungroup": return this.ungroup();
+      case "delete": return this.deleteSelected();
+      case "clear": return this.select([]);
+      case "edit": return this.openText([...this.selected][0] as string);
+      case "zoomIn": return this.zoomBy(2);
+      case "zoomOut": return this.zoomBy(-2);
+      case "zoomReset": return this.zoomReset();
+      case "zoomFit": return this.zoomFit();
+    }
+  }
+
+  /** Selects the next item in reading order. From no selection, it starts at the item nearest the middle of the view. */
+  private cycle(by: 1 | -1): void {
+    const items = [...this.surface.items].sort((a, b) => a.y - b.y || a.x - b.x);
+    if (items.length === 0) return;
+    const at = items.findIndex((item) => this.selected.has(item.id));
+    const middle = this.viewMiddle();
+    const distance = (item: BoardItem) => Math.hypot(centreOf(item).x - middle.x, centreOf(item).y - middle.y);
+    const nearest = items.reduce((best, item) => (distance(item) < distance(best) ? item : best));
+    const next = at < 0 ? nearest : (items[(at + by + items.length) % items.length] as BoardItem);
+    this.select([next.id]);
+    if (itemsIn([next], this.viewBox()).length === 0) {
+      const { w, h } = this.surface.viewSize();
+      const { zoom } = this.surface.camera;
+      const to = centreOf(next);
+      this.surface.camera = { x: to.x - w / 2 / zoom, y: to.y - h / 2 / zoom, zoom };
+    }
+  }
+}

@@ -33,3 +33,17 @@ export function zoomAt(camera: Camera, screenPoint: Point, steps: number): Camer
   const world = screenToWorld(camera, screenPoint);
   return { x: world.x - screenPoint.x / zoom, y: world.y - screenPoint.y / zoom, zoom };
 }
+
+/** Zooms to an exact scale around the middle of the view. */
+export function zoomTo(camera: Camera, view: { w: number; h: number }, zoom: number): Camera {
+  const steps = Math.log(zoom / camera.zoom) / Math.log(ZOOM_STEP);
+  return zoomAt(camera, { x: view.w / 2, y: view.h / 2 }, steps);
+}
+
+/** The camera that shows a whole box with a margin, and never closer than `closest`. */
+export function fitCamera(box: { x: number; y: number; w: number; h: number }, view: { w: number; h: number }, margin = 80, closest = 1): Camera {
+  const room = (side: number) => Math.max(1, side - 2 * margin);
+  const wanted = Math.min(room(view.w) / Math.max(1, box.w), room(view.h) / Math.max(1, box.h), closest);
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, wanted));
+  return { x: box.x + box.w / 2 - view.w / 2 / zoom, y: box.y + box.h / 2 - view.h / 2 / zoom, zoom };
+}

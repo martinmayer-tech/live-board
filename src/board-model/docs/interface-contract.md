@@ -56,6 +56,30 @@ Returns valid notes sorted by `id`. Skips entries with a missing or invalid fiel
 - `historyRatio(doc)` returns the stored size, the rebuilt size, and their ratio.
 - `reapplyNotes(target, local)` writes each local note that the target lacks or differs on, field by field, and returns the count.
 
+## Elements (ADR-0112)
+
+- `SHAPES`, `ALIGNS`, `NO_PAINT`, `MAX_ELEMENT_SIZE`, and `Z_LIMIT` export the element limits.
+- `createElement(doc, input)` adds an element and returns its id. It throws `BoardModelError` for an unknown kind or a field that breaks its rule.
+- `listElements(doc)` returns valid elements. It never throws.
+
+| Kind | Fields beside `id`, `kind`, `x`, `y`, `w`, `h`, `z`, `group`, `locked` |
+|------|------|
+| `shape` | `shape`, `text`, `fill`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold`, `align` |
+| `text` | `text`, `textColour`, `fontSize`, `bold`, `align` |
+
+## Items (ADR-0112)
+
+An item is a note with `kind` set to `note`, or an element. Each write runs in one transaction.
+
+- `listItems(doc)` returns every item by `z` and then by id.
+- `addItem(doc, input)` adds one item above the others, and returns its id.
+- `updateItems(doc, patches)` writes the given fields of each item. It skips an item that is gone, and fields that the kind lacks. A value that breaks its rule throws `BoardModelError`.
+- `deleteItems(doc, ids)` removes items and returns the count.
+- `pasteItems(doc, items, dx, dy)` adds copies with new ids and new groups, and returns the ids.
+- `reorderItems(doc, ids, move)` moves items to `front`, `back`, `forward`, or `backward`.
+- `groupItems(doc, ids)` and `ungroupItems(doc, ids)` set and clear the group. `withGroups(items, ids)` widens a list of ids to whole groups.
+- `itemsToJson(items)` and `itemsFromJson(text)` carry items as JSON. It drops a malformed item, and text that isn't a board gives `undefined`. One import takes at most 5,000 items.
+
 ## BoardModelError
 
 An `Error` subclass named `BoardModelError`. The three write functions throw it.
