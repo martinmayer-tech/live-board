@@ -15,6 +15,7 @@ const PATHS = {
   session: "M12 21a8 8 0 100-16 8 8 0 000 16zM12 13V9M9 2h6M12 13l3 2",
   play: "M7 4l12 8-12 8z",
   pause: "M8 5v14M16 5v14",
+  comment: "M4 5h16v11h-9l-5 4v-4H4z",
   link: "M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1",
   wireframe: "M3 4h18v16H3zM3 8h18M7 12h5v4H7zM15 12h2M15 16h2",
   previous: "M15 5l-7 7 7 7",

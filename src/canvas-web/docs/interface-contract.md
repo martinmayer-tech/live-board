@@ -195,6 +195,8 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `tool-parts`, `part-{name}` | Screens and parts | The board draws. The parts show when their panel is open |
 | `style-link`, `link-frame` | The frame that the selection opens | Shapes or text are selected |
 | `play`, `player`, `hotspot` | The player and its links | The board holds a frame |
+| `pin`, `thread`, `message` | A comment thread | Someone commented. The thread shows when open |
+| `comments-toggle`, `thread-list` | The list of threads | The board draws. The list shows when open |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |
 | `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
 | `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |

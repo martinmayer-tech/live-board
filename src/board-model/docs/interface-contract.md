@@ -88,6 +88,12 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `authorMark` makes the value of `by`, which a new item carries during private writing.
 - The presence of a person may hold `view`, the box that they see.
 
+## Comments (ADR-0119)
+
+- `listThreads(doc)` returns the threads that a page can show, from the oldest to the newest.
+- `startThread`, `reply`, `resolveThread`, `deleteMessage`, and `deleteThread` change them.
+- `placeOf(pin, items)` returns where a thread is now.
+
 ## Ink (ADR-0116)
 
 - `points` is a string of pairs, such as `0,0 5000,10000`. Each number is a share of the box, from 0 to 10,000.

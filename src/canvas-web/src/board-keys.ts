@@ -26,6 +26,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   n: { name: "note" },
   t: { name: "text" },
   l: { name: "connector" },
+  c: { name: "comment" },
   f: { name: "frame" },
   p: { name: "pen" },
   m: { name: "highlighter" },

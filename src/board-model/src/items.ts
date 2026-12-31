@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import { ARRANGE, KINDS, Z_LIMIT, createElement, elementsRoot, isElementKind, listElements, rulesOf, writeFields } from "./elements.ts";
 import type { BoardElement, ElementOf, NewElement, Rule } from "./elements.ts";
+import { settleThreads } from "./comments.ts";
 import { resolveConnector, type ConnectorItem, type Target } from "./connect.ts";
 import { NOTES_ROOT, NOTE_RULES, createNote, generateId, listNotes } from "./notes.ts";
 import type { Note } from "./notes.ts";
@@ -70,7 +71,9 @@ export function deleteItems(doc: Y.Doc, ids: Iterable<string>): number {
   const gone = new Set(ids);
   let count = 0;
   doc.transact(() => {
-    updateItems(doc, new Map(listItems(doc).filter((item) => !gone.has(item.id)).flatMap((item) => [...looseEnds(item, (id) => gone.has(id)), ...lostLink(item, gone)])));
+    const items = listItems(doc);
+    settleThreads(doc, gone, items);
+    updateItems(doc, new Map(items.filter((item) => !gone.has(item.id)).flatMap((item) => [...looseEnds(item, (id) => gone.has(id)), ...lostLink(item, gone)])));
     for (const id of gone) {
       for (const root of [doc.getMap(NOTES_ROOT), elementsRoot(doc)]) {
         if (!root.has(id)) continue;

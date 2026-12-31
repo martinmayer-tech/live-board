@@ -41,5 +41,9 @@ export {
   setPrivate, startVote, timeLeft, totalVotes, votesOf,
 } from "./session.ts";
 export type { Session, Timer, Vote } from "./session.ts";
+export {
+  COMMENTS_ROOT, MAX_COMMENT_LENGTH, MAX_THREAD_LENGTH, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread,
+} from "./comments.ts";
+export type { Author, Message, Pin, Thread } from "./comments.ts";
 export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";

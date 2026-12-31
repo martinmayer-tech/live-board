@@ -29,6 +29,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - A pen, a highlighter, an eraser, and stamps (0000134 REQ-001).
 - A timer, a shared view, private writing, and votes (0000135 REQ-001, REQ-002).
 - A player for frames, and wireframe parts (0000136 REQ-001, REQ-002).
+- Comment threads, with a list (0000137 REQ-001).
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 

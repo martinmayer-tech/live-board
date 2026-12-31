@@ -14,6 +14,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Turn strokes into stored points and back (0000134).
 - Hold the session of a group: timer, private writing, votes, and leader (0000135).
 - Link shapes and text to frames (0000136).
+- Hold the comment threads of a board (0000137).
 - Validate note input and reject invalid values.
 - List notes and skip malformed entries.
 - Delete a note (0000027 REQ-001).

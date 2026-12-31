@@ -1,12 +1,12 @@
 ---
-version: "0.97.0"
-feature: "0000136-prototypes"
+version: "0.98.0"
+feature: "0000137-comments"
 updated: "31 DEC 2026"
 ---
 # About
 
 | Field | Value |
 |-------|-------|
-| Version | `0.97.0` |
-| Last feature | `0000136-prototypes` |
+| Version | `0.98.0` |
+| Last feature | `0000137-comments` |
 | Updated | `31 DEC 2026` |
