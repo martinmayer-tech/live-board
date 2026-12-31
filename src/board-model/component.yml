@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "board-model"
 name: "Board Model"
-feature: "0000153-mentions"
-version: "0.112.0"
+feature: "0000154-mind-maps"
+version: "0.113.0"
 status: "active"
 type: "component-pack"
 domain: "board"

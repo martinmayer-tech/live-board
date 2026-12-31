@@ -93,6 +93,10 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `startThread(doc, pin, author, text, at, to)` and `reply(doc, id, author, text, at, to)` write a message. `to` lists the people whom it names, at most `MAX_MENTIONS`.
 - `listThreads(doc)` returns the threads. A message holds `to` only when it names someone.
 
+## Layouts (ADR-0138)
+
+`layOutBoxes(boxes, links, direction)` places boxes in layers. It returns the place of each box and the sides of each link. Past `MAX_DIAGRAM_NODES` boxes or 500 links, it returns no sides.
+
 ## Connectors (ADR-0114)
 
 - `ROUTES`, `LINE_HEADS`, and `LINK_SIDES` export the choices.

@@ -115,9 +115,10 @@ function orgChart(): NewItem[] {
   ]);
 }
 
+/** The branches stand where the layout puts them, so new ones keep the map in order (ADR-0138). */
 function mindMap(): NewItem[] {
   const idea = (id: string, x: number, y: number, value: string, fill: string, kind: ShapeName = "round") => ({ ...shape(kind, x, y, 180, 70, value, { fill }), id }) as NewItem;
-  const spots: [number, number, string][] = [[120, 140, YELLOW], [120, 305, PINK], [120, 470, ORANGE], [820, 140, BLUE], [820, 305, GREEN], [820, 470, TEAL]];
+  const spots: [number, number, string][] = [[190, 211, YELLOW], [190, 305, PINK], [190, 399, ORANGE], [750, 211, BLUE], [750, 305, GREEN], [750, 399, TEAL]];
   return frame("Mind map", 1120, 640, [
     { ...shape("ellipse", 450, 280, 220, 120, "Main idea", { fill: PURPLE, fontSize: 20, bold: true }), id: "main" },
     ...spots.flatMap(([x, y, fill], i) => [idea(`i${i}`, x, y, `Branch ${i + 1}`, fill), join("main", `i${i}`, { route: "curved", endHead: "none", fromSide: x < 450 ? "left" : "right", toSide: x < 450 ? "right" : "left" })]),

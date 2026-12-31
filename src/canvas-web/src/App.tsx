@@ -144,6 +144,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       let round = "";
       stopSession = session.state.subscribe(() => {
         editor.author = session.author;
+        const { vote, totals } = session.state.get();
+        // An open vote stays secret.
+        editor.votes = vote?.open ? new Map() : totals;
         const next = session.state.get().round;
         if (next !== round) {
           round = next;

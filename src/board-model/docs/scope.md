@@ -27,6 +27,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Marks in text, tags, and writers of notes (0000151).
 - Tables, their rows, columns, and cells, and tasks (0000152).
 - The people whom a comment names (0000153).
+- The layout of boxes and links, for flowcharts and for any board (0000154).
 
 ## Out of scope
 

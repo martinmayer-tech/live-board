@@ -63,3 +63,5 @@ For 0000151, `test/test-req-001-rich-text.test.ts` and `test/test-req-002-note-t
 For 0000152, `test/test-req-001-table.test.ts` and `test/test-req-002-card.test.ts` cover tables and tasks.
 
 For 0000153, `test/test-req-001-mentions.test.ts` covers the people whom a message names.
+
+For 0000154, `test/test-req-002-layouts.test.ts` covers the places and the ways of joined boxes.

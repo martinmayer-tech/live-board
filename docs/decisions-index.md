@@ -143,6 +143,7 @@
 | [ADR-0135](adr/0135-marks-in-plain-text.md) | Marks in plain text, tags, and writers | |
 | [ADR-0136](adr/0136-tables-and-task-cards.md) | Tables in one live text, and task cards | |
 | [ADR-0137](adr/0137-notices-for-named-people.md) | Notices for people whom a comment names | |
+| [ADR-0138](adr/0138-branches-and-layouts-of-plain-objects.md) | Branches and layouts of plain boxes | |
 
 ## Status key
 

@@ -14,6 +14,10 @@ const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_CO
 export type Written = TextItem | TableItem;
 /** Where the writing goes on in a table. */
 export type CellStep = "next" | "back" | "below";
+/** Where it goes on from an object: out along a new branch, or in one more beside it (ADR-0138). */
+export type BranchStep = "branch" | "beside";
+/** True for an object that can hold a branch. */
+export const canBranch = ({ kind }: { kind: string }): boolean => kind === "note" || kind === "shape" || kind === "card" || kind === "text";
 const FIRST_CELL: Cell = { row: 0, column: 0 };
 const groundOf = (fill: string) => (fill === NO_PAINT ? "#ffffff" : fill);
 
@@ -29,7 +33,7 @@ export interface TextEditor {
   close(commit: boolean): boolean;
 }
 
-export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean, step?: CellStep) => void, cell = FIRST_CELL): TextEditor {
+export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean, step?: CellStep | BranchStep) => void, cell = FIRST_CELL): TextEditor {
   const element = document.createElement("textarea");
   element.className = item.kind === "note" || item.kind === "card" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";
@@ -106,10 +110,13 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
       place();
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      onDone(true, item.kind === "table" ? "below" : undefined);
+      onDone(true, item.kind === "table" ? "below" : e.altKey && canBranch(item) ? "beside" : undefined);
     } else if (e.key === "Tab" && item.kind === "table") {
       e.preventDefault();
       onDone(true, e.shiftKey ? "back" : "next");
+    } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && canBranch(item)) {
+      e.preventDefault();
+      onDone(true, "branch");
     } else if (e.key === "Escape") {
       e.preventDefault();
       onDone(false);
