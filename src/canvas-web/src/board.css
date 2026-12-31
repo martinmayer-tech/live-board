@@ -1367,3 +1367,68 @@ textarea:focus-visible {
     border-left: 0;
   }
 }
+
+.text-tools {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  pointer-events: auto;
+  z-index: 3;
+}
+
+.text-tools .text-button {
+  white-space: nowrap;
+}
+
+.note-panel {
+  display: grid;
+  gap: 8px;
+  max-width: 20rem;
+}
+
+.note-panel p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.note-panel .panel-row {
+  flex-wrap: wrap;
+}
+
+.note-panel .panel-row:empty {
+  display: none;
+}
+
+.note-panel input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 6px 8px;
+}
+
+.tag-button {
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  padding: 4px 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.tag-button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
+
+.link-list a {
+  color: var(--accent);
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+.viewer-links {
+  bottom: 64px;
+}

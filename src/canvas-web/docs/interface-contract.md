@@ -234,6 +234,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `invite-link` | The new invite link | The owner created an invite |
 | `refused-page` | Alert with the refusal sentence | The server refused the person, or refused their invite |
 | `new-board` | **Start a new board** button | The refused page shows |
+| `text-tools` | Buttons that mark text: bold, italic, lists, and a link | A person writes in an object other than a frame |
+| `tag`, `new-tag`, `unsign` | The tags of the board, a new tag, and a button that takes the name off | The person opened **Tags and writer** on notes |
+| `web-link` | A web address from the text of an object | The person opened **Links in the text**, or a viewer chose the object |
 | `find-bar`, `find-words`, `find-count`, `find-next` | Search on the board | The person opened the search |
 | `talk-bar`, `talk-words`, `talk-send`, `my-words` | Words and reactions | The person opened the bar |
 | `find`, `talk`, `map` | Buttons for search, talk, and the small map | Always |

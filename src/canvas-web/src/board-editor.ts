@@ -1,6 +1,6 @@
 import {
-  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, movePatch, pasteItems, reorderItems, restoreItems, ungroupItems,
-  updateItems, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
+  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, joinTags, movePatch, pasteItems, reorderItems, restoreItems, ungroupItems,
+  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -91,6 +91,8 @@ const point = (end: "from" | "to", { x, y }: Point): ItemPatch => ({ [`${end}X`]
 export class BoardEditor {
   /** The mark on each new item during private writing, and `""` outside it (ADR-0117). */
   author = "";
+  /** The name that this person signs new notes with (ADR-0135). */
+  writer = "";
   /** Takes a press on an item in place of the selection, such as a vote. Returns false to leave it. */
   onPick: ((item: BoardItem) => boolean) | null = null;
   private picked = false;
@@ -279,6 +281,26 @@ export class BoardEditor {
     this.fitTexts(items.map((item) => item.id));
   }
 
+  /** Nobody signs a note during private writing (ADR-0117). */
+  private get signature(): string {
+    return this.author ? "" : visibleName(this.writer);
+  }
+
+  /** Adds a tag to the selected notes, or takes it off. */
+  tag(tag: string, on: boolean): void {
+    const [name] = tagsOf(joinTags([tag]));
+    if (!name) return;
+    const notes = this.movable().filter((item) => item.kind === "note");
+    const next = (tags: string) => joinTags(on ? [...tagsOf(tags), name] : tagsOf(tags).filter((other) => other !== name));
+    this.step(() => updateItems(this.doc, new Map(notes.map((note) => [note.id, { tags: next(note.tags) }]))));
+  }
+
+  /** Takes the name of the writer off the selected notes. */
+  unsign(): void {
+    const notes = this.movable().filter((item) => item.kind === "note");
+    this.step(() => updateItems(this.doc, new Map(notes.map((note) => [note.id, { author: "" }]))));
+  }
+
   lock(locked: boolean): void {
     const items = this.selectedItems();
     this.step(() => updateItems(this.doc, new Map(items.map((item) => [item.id, { locked }]))));
@@ -450,7 +472,7 @@ export class BoardEditor {
     let id = "";
     this.step(() =>
       this.doc.transact(() => {
-        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author });
+        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author, ...(item.kind === "note" ? { author: this.signature, tags: "" } : {}) });
         this.addConnector({ ...endAt("from", item.id, side), ...endAt("to", id, "auto") });
       }),
     );
@@ -541,7 +563,7 @@ export class BoardEditor {
       else this.insert(items);
       return true;
     }
-    const added = itemsFromText(data.getData("text/plain"));
+    const added = itemsFromText(data.getData("text/plain")).map((item) => (item.kind === "note" ? { ...item, author: this.signature } : item));
     this.insert(added);
     return added.length > 0;
   }
@@ -678,7 +700,7 @@ export class BoardEditor {
   private create(item: NewItem): void {
     let id = "";
     this.undoer.stopCapturing();
-    this.write(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item, by: this.author })));
+    this.write(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item, by: this.author, ...(item.kind === "note" ? { author: this.signature } : {}) })));
     this.setTool({ name: "select" });
     this.select([id]);
     this.openText(id);

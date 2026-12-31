@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000150-ready-to-host"
-version: "0.109.0"
+feature: "0000151-rich-notes"
+version: "0.110.0"
 status: "active"
 type: "microfrontend"
 domain: "board"

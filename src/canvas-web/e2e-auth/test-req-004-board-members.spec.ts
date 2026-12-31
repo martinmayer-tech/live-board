@@ -19,6 +19,16 @@ test("0000139 REQ-001 AC-1 and REQ-002 AC-2: a member turns into a viewer, and f
   const member = await signedInPage(await browser.newContext(), link, user(12));
   await expect(member.getByTestId("tool-note")).toBeVisible();
 
+  // 0000151 REQ-003 AC-1 and AC-2: a new note names its writer, who takes the name off.
+  await owner.getByTestId("board-canvas").dblclick({ position: { x: 600, y: 520 } });
+  await owner.getByTestId("note-editor").fill("signed");
+  await owner.getByTestId("note-editor").press("Enter");
+  await expect(owner.getByTestId("selection-status")).toHaveText(/^Sticky note: signed\. Written by \w+ Tester$/);
+  await owner.getByTestId("style-note").click();
+  await owner.getByTestId("unsign").click();
+  await expect(owner.getByTestId("selection-status")).toHaveText("Sticky note: signed");
+  await owner.keyboard.press("Escape");
+
   const row = owner.getByTestId("members-panel").getByRole("listitem").nth(1);
   if (!(await owner.getByTestId("members-panel").isVisible())) await owner.getByTestId("members-toggle").click();
   // The panel opened before the person joined, so it opens again for the new list.

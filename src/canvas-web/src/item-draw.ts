@@ -1,14 +1,19 @@
-import { Container, Graphics, Sprite, Text, type TextStyleOptions, type Texture } from "pixi.js";
+import { CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle, type TextStyleOptions, type Texture } from "pixi.js";
 import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import { mostTextHeight } from "./board-sight.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk, type InkItem } from "./ink-line.ts";
-import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
+import { drawRich, TextStack } from "./rich-draw.ts";
+import { layoutHeight, layoutText } from "./rich-layout.ts";
+import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot, type NoteFoot } from "./note-foot.ts";
+import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText } from "./item-text.ts";
 import { FRAME_TITLE, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
 const NOTE_RADIUS = 8;
+/** About the line height that PixiJS takes from the letters of a plain note. */
+const NOTE_LINE = 1.25;
 const LINK_COLOUR = 0x2f5bd3;
 
 type Labelled = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "align" | "bold" | "w" | "h">;
@@ -69,9 +74,25 @@ function drawFrame(item: FrameItem, resolution: number): Container[] {
   return [body, title];
 }
 
-function drawNote(note: NoteItem, resolution: number): Container[] {
-  const card = () => new Graphics().roundRect(0, 0, note.w, note.h, NOTE_RADIUS);
-  const text = new Text({
+/** Draws the tags and the writer of a note. */
+function drawFoot({ chips, writer }: NoteFoot, resolution: number): TextStack {
+  const grounds = new Graphics();
+  const style = { fontSize: FOOT_SIZE, fontFamily: FONT, fill: FOOT_COLOUR };
+  for (const { x, y, w, h } of chips) grounds.roundRect(x, y, w, h, h / 2).fill({ color: 0xffffff, alpha: 0.65 });
+  const words = chips.map(({ text, x, y, h }) => new Text({ text, style, anchor: { x: 0, y: 0.5 }, x: x + CHIP_PADDING, y: y + h / 2, resolution }));
+  if (writer) words.push(new Text({ ...writer, style, resolution }));
+  return new TextStack(words, grounds);
+}
+
+function noteText(note: NoteItem, resolution: number): Text | TextStack {
+  const { fontSize } = note;
+  const layout = layoutText(note.text, { width: note.w - 2 * NOTE_PADDING, fontSize, bold: false, align: "left" }, measureText);
+  if (layout) {
+    const text = drawRich(layout, { fontSize, bold: false, colour: 0x222222, lineHeight: Math.ceil(fontSize * NOTE_LINE) }, resolution);
+    text.position.set(NOTE_PADDING);
+    return text;
+  }
+  return new Text({
     text: note.text,
     style: {
       fontSize: note.fontSize,
@@ -85,13 +106,21 @@ function drawNote(note: NoteItem, resolution: number): Container[] {
     y: NOTE_PADDING,
     resolution,
   });
+}
+
+function drawNote(note: NoteItem, resolution: number): Container[] {
+  const card = () => new Graphics().roundRect(0, 0, note.w, note.h, NOTE_RADIUS);
+  const text = noteText(note, resolution);
+  const foot = noteFoot(note, measureText);
+  const room = note.h - (foot?.height ?? 0);
+  const all = foot ? new TextStack([text, drawFoot(foot, resolution)]) : text;
   const body = card().fill(note.colour).stroke({ width: 1, color: 0x1a1a1a, alpha: 0.12, alignment: 1 });
   // Each mask stops the renderer from drawing objects together, so text that surely fits goes without (ADR-0123).
-  if (mostTextHeight(note.text, note.fontSize, note.w - 2 * NOTE_PADDING) <= note.h - NOTE_PADDING) return [body, text];
+  if (mostTextHeight(note.text, note.fontSize, note.w - 2 * NOTE_PADDING) <= room - NOTE_PADDING) return [body, all];
   // The mask keeps long text inside the note (ADR-0059). The editor shows the full text.
-  const mask = card().fill(0xffffff);
+  const mask = (foot ? new Graphics().rect(0, 0, note.w, room) : card()).fill(0xffffff);
   text.mask = mask;
-  return [body, text, mask];
+  return [body, all, mask];
 }
 
 export function labelStyle(item: Labelled): TextStyleOptions {
@@ -108,7 +137,22 @@ export function labelStyle(item: Labelled): TextStyleOptions {
   };
 }
 
-function drawLabel(item: Labelled, resolution: number, middle: boolean): Text {
+/** The styled lines of a label, or undefined for text of one look. */
+const richLabel = (item: Labelled) => layoutText(item.text, { ...item, width: Math.max(1, item.w - 2 * LABEL_PADDING) }, measureText);
+
+/** The height that the text of a text block needs at its width. */
+export function labelHeight(item: Labelled): number {
+  const layout = richLabel(item);
+  return layout ? layoutHeight(layout, item.fontSize) : CanvasTextMetrics.measureText(item.text || " ", new TextStyle(labelStyle(item))).height;
+}
+
+function drawLabel(item: Labelled, resolution: number, middle: boolean): Text | TextStack {
+  const layout = richLabel(item);
+  if (layout) {
+    const text = drawRich(layout, { ...item, colour: item.textColour, lineHeight: item.fontSize * LINE_HEIGHT }, resolution);
+    text.position.set(LABEL_PADDING, middle ? (item.h - layoutHeight(layout, item.fontSize)) / 2 : 0);
+    return text;
+  }
   const side = { left: 0, center: 0.5, right: 1 }[item.align];
   return new Text({
     text: item.text,
@@ -150,7 +194,16 @@ function drawConnector(item: ConnectorItem, resolution: number): Container[] {
     body.stroke(stroke);
   }
   const middle = here([middleOf(connectorPoints(item))])[0] as { x: number; y: number };
+  const ground = (w: number, h: number) => body.roundRect(middle.x - w / 2 - 4, middle.y - h / 2, w + 8, h, 4).fill(BOARD_COLOUR);
+  const layout = layoutText(item.text, { ...item, width: LABEL_WIDTH - 2 * LABEL_PADDING, align: "center" }, measureText);
+  if (layout) {
+    const height = layoutHeight(layout, item.fontSize);
+    ground(layout.width, height);
+    const rich = drawRich(layout, { ...item, colour: item.textColour, lineHeight: item.fontSize * LINE_HEIGHT }, resolution);
+    rich.position.set(middle.x - LABEL_WIDTH / 2 + LABEL_PADDING, middle.y - height / 2);
+    return [body, rich];
+  }
   const label = new Text({ text: item.text, style: labelStyle({ ...item, w: LABEL_WIDTH }), anchor: 0.5, ...middle, resolution });
-  if (item.text) body.roundRect(middle.x - label.width / 2 - 4, middle.y - label.height / 2, label.width + 8, label.height, 4).fill(BOARD_COLOUR);
+  if (item.text) ground(label.width, label.height);
   return [body, label];
 }

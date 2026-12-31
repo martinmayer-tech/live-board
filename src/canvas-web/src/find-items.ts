@@ -1,4 +1,4 @@
-import type { BoardItem } from "board-model";
+import { plainText, type BoardItem } from "board-model";
 import { HIDDEN_TEXT } from "./board-session.ts";
 
 /** Text without case and accents, so "cafe" finds "Café". */
@@ -9,7 +9,7 @@ function wordsOf(item: BoardItem): string {
   if (item.kind === "image") return item.alt;
   if (item.kind === "ink" || item.kind === "stamp") return "";
   // The words of a covered note stay secret, and so does the cover.
-  return item.locked && item.text === HIDDEN_TEXT ? "" : item.text;
+  return item.locked && item.text === HIDDEN_TEXT ? "" : [plainText(item.text), item.text, ...(item.kind === "note" ? [item.tags, item.author] : [])].join("\n");
 }
 
 /** The objects that hold the words, in reading order. */

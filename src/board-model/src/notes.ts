@@ -1,6 +1,8 @@
 import * as Y from "yjs";
 import { ID_PATTERN } from "./address.ts";
 import { POSITION_LIMIT } from "./address.ts";
+import { visibleName } from "./visible-text.ts";
+import { joinTags, tagsOf } from "./tags.ts";
 
 export const NOTES_ROOT = "notes";
 export const DEFAULT_WIDTH = 200;
@@ -39,6 +41,10 @@ export interface Note {
   fontSize?: number;
   /** The mark of its writer, from private writing only (ADR-0117). */
   by?: string;
+  /** Up to 5 tags with commas between them. Absent without one (ADR-0135). */
+  tags?: string;
+  /** The name of the person who wrote it. Absent when nobody signed it (ADR-0135). */
+  author?: string;
 }
 
 export interface NewNote {
@@ -55,6 +61,8 @@ export interface NewNote {
   fontSize?: number;
   /** Who wrote it, during private writing only (ADR-0117). */
   by?: string;
+  tags?: string;
+  author?: string;
 }
 
 /** The optional fields, with the value that stays out of the store. */
@@ -64,6 +72,8 @@ const EXTRAS = {
   locked: { ok: (value: unknown) => typeof value === "boolean", fallback: false },
   by: { ok: (value: unknown) => typeof value === "string" && ID_PATTERN.test(value), fallback: "" },
   fontSize: { ok: (value: unknown) => isFiniteNumber(value) && value >= 6 && value <= 400, fallback: 14 },
+  tags: { ok: (value: unknown) => typeof value === "string" && joinTags(tagsOf(value)) === value, fallback: "" },
+  author: { ok: (value: unknown) => typeof value === "string" && visibleName(value) === value, fallback: "" },
 } as const;
 export const EXTRA_FIELDS = Object.keys(EXTRAS) as (keyof typeof EXTRAS)[];
 
@@ -75,6 +85,8 @@ export const NOTE_RULES = {
   h: { ok: isSize },
   colour: { ok: (value: unknown) => typeof value === "string" && COLOUR_PATTERN.test(value) },
   fontSize: EXTRAS.fontSize,
+  tags: EXTRAS.tags,
+  author: EXTRAS.author,
 };
 
 /** The optional fields of `source` that are valid and differ from their fallback. */

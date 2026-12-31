@@ -3,7 +3,8 @@ import type { BoardItem } from "./items.ts";
 import { ID_PATTERN } from "./address.ts";
 import { MAX_TEXT_LENGTH, generateId, wellFormed } from "./notes.ts";
 import { POSITION_LIMIT } from "./address.ts";
-import { MAX_ID_LENGTH, visibleName } from "./presence.ts";
+import { MAX_ID_LENGTH } from "./presence.ts";
+import { visibleName } from "./visible-text.ts";
 
 /** Threads of comments, pinned to a place or to an object (ADR-0119). */
 export const COMMENTS_ROOT = "comments";

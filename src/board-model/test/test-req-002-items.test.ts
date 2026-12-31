@@ -25,7 +25,7 @@ describe("items treat notes and elements alike (ADR-0112)", () => {
     createElement(doc, { id: "c", kind: "text", ...box, z: -1 });
     createElement(doc, { id: "a", kind: "text", ...box });
     expect(ids()).toEqual(["c", "a", "b"]);
-    expect(item("b")).toEqual({ kind: "note", id: "b", x: 0, y: 0, w: 200, h: 120, colour: "#ffe58a", text: "", z: 0, group: "", locked: false, by: "", fontSize: 14 });
+    expect(item("b")).toEqual({ kind: "note", tags: "", author: "", id: "b", x: 0, y: 0, w: 200, h: 120, colour: "#ffe58a", text: "", z: 0, group: "", locked: false, by: "", fontSize: 14 });
     expect(hasText(item("b"))).toBe(true);
   });
 

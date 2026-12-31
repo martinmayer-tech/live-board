@@ -100,7 +100,7 @@ These routes make the same checks as the note routes, and share their limits (AD
 - `POST /items` takes `{ items }` with 1 to 1,000 objects, in at most 512 KiB. An `id` names an object for the `from`, `to`, and `link` of others in the call. The answer holds the real ids in the same order.
 - `PATCH /items` takes `{ changes }`, each with an `id` and new fields. `DELETE /items?ids=a,b` takes up to 200 ids.
 - Each call lands whole or not at all. A bad object gets 400 `invalid-request` with a `detail` that names it. A locked object changes only when the change sets `locked`.
-- No agent adds an `image`, or sets `z` or `by`.
+- No agent adds an `image`, or sets `z`, `by`, or `author`. A new note carries the name of the token as `author` (ADR-0135).
 - `GET /comments` gives the threads. A message holds the name of its writer, never their id.
 - `POST /comments` takes `text` with `thread`, `on`, or `x` and `y`. `PATCH /comments/{thread}` takes `{ resolved }`.
 - While people write in private, no agent route gives the objects of that round. An agent on the WebSocket still gets the whole document.

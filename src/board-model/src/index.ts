@@ -22,7 +22,6 @@ export type { BoardItem, BoxItem, DepthMove, ItemKind, ItemPatch, NewItem, NoteI
 export {
   CURSOR_LIMIT,
   MAX_ID_LENGTH,
-  MAX_NAME_LENGTH,
   PRESENCE_MAX_BYTES,
   USER_COLOURS,
   colourForUser,
@@ -30,7 +29,6 @@ export {
   parseView,
   readPresence,
   stampPresence,
-  visibleName,
   visibleWords,
   MAX_WORDS_LENGTH,
 } from "./presence.ts";
@@ -52,5 +50,9 @@ export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";
 export { AGENT_KINDS, addFacts, changeFacts, factsOf, fieldsOfKind, listFacts, listOpenNotes } from "./facts.ts";
 export type { FactsChange, ItemFacts } from "./facts.ts";
+export { isStyled, linksIn, parseText, plainText } from "./rich-text.ts";
+export type { TextLine, TextRun } from "./rich-text.ts";
+export { MAX_TAGS, MAX_TAG_LENGTH, joinTags, tagsOf } from "./tags.ts";
 export { MAX_DIAGRAM_TEXT, diagramFromText, isDiagramText } from "./diagram.ts";
 export type { Diagram } from "./diagram.ts";
+export { MAX_NAME_LENGTH, visibleName } from "./visible-text.ts";

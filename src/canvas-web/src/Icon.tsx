@@ -22,6 +22,8 @@ const PATHS = {
   pause: "M8 5v14M16 5v14",
   comment: "M4 5h16v11h-9l-5 4v-4H4z",
   link: "M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1",
+  tag: "M4 4h8l8 8-8 8-8-8zM8 8v.01",
+  web: "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   wireframe: "M3 4h18v16H3zM3 8h18M7 12h5v4H7zM15 12h2M15 16h2",
   previous: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",

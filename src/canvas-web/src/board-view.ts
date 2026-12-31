@@ -1,4 +1,4 @@
-import { Application, CanvasTextMetrics, Container, Graphics, Rectangle, Text, TextStyle, Texture } from "pixi.js";
+import { Application, Container, Graphics, Rectangle, Texture } from "pixi.js";
 import { ItemReader, type BoardItem } from "board-model";
 import type * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
@@ -9,7 +9,8 @@ import { coverCamera, screenToWorld, worldToScreen } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
 import type { View } from "board-model";
 import type { Box, GuideLine } from "./geometry.ts";
-import { drawItem, labelStyle, strokeInk } from "./item-draw.ts";
+import { drawItem, labelHeight, strokeInk } from "./item-draw.ts";
+import { isText } from "./rich-draw.ts";
 import { scaleFor, type Drawing } from "./board-export.ts";
 import { watchPixelRatio } from "./pixel-ratio.ts";
 import { SelectionOutline } from "./selection-outline.ts";
@@ -105,7 +106,7 @@ export class BoardView {
       drawHelpers: (lines: readonly GuideLine[], box: Box | null) => this.drawHelpers(lines, box),
       drawStroke: (line: readonly Point[], look: Parameters<typeof strokeInk>[2]) => this.drawStroke(line, look),
       coverText: (id: string | null) => this.coverText(id),
-      textHeight: (item: BoardItem) => (item.kind === "text" ? CanvasTextMetrics.measureText(item.text || " ", new TextStyle(labelStyle(item))).height : item.h),
+      textHeight: (item: BoardItem) => (item.kind === "text" ? labelHeight(item) : item.h),
     };
     return Object.defineProperties(methods, {
       canvas: read(() => this.app.canvas),
@@ -405,7 +406,7 @@ export class BoardView {
       // The reader sorts from back to front, and that order is the draw order.
       view.zIndex = index;
       const text = view.children[1];
-      if (!(text instanceof Text)) continue;
+      if (!isText(text)) continue;
       text.visible = item.id !== this.covered && readable(item, camera.zoom);
       if (!seen || !text.visible || !text.text || this.sharpness.get(view) === this.textRes) continue;
       if (left-- > 0) {
