@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --coverage",
     "mutation": "stryker run",
-    "mutation:part": "node mutation-parts.ts run",
-    "mutation:score": "node mutation-parts.ts score",
+    "mutation:part": "node ../../.github/scripts/mutation-parts.ts run",
+    "mutation:score": "node ../../.github/scripts/mutation-parts.ts score",
     "e2e": "playwright test",
     "e2e:auth": "playwright test -c playwright.auth.config.ts",
     "e2e:voice": "playwright test -c playwright.voice.config.ts"

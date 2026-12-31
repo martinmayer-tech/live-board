@@ -1,7 +1,8 @@
 import * as z from "zod";
+import { BOARD_ID_PATTERN } from "board-model";
 
 // The shape follows the limit in src/sync-server/docs/openapi.yaml.
-export const boardId = z.string().regex(/^[a-z0-9-]{1,64}$/).describe("Board id, for example `alpha`");
+export const boardId = z.string().regex(BOARD_ID_PATTERN).describe("Board id, for example `alpha`");
 
 export interface ToolResult {
   [key: string]: unknown;

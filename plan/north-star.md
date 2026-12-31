@@ -1,6 +1,6 @@
 ---
 title: "North Star"
-status: "achieved"
+status: "active"
 speed: "standard"
 ---
 # North Star
@@ -57,7 +57,16 @@ Keep long sessions lean, and prove the relay certificate. The human approved thi
 
 ## Next goals
 
-None.
+- Close the clearest gaps to FigJam and Miro. On 2026-12-31, the human asked the agent to pick them.
+  **Together:** people see who is here and what each person has selected, send emoji reactions, and type a short message beside their pointer.
+  **Find the way:** a small map shows the whole board, and a search finds any words on it.
+  **Rich notes:** text takes bold, italic, lists, and links. Notes take tags, and show who wrote them.
+  **Tables and cards:** a table object, and task cards with a person, a date, and a status that move across a kanban board.
+  **Mind maps and tidy diagrams:** a key adds a branch, and one press lays out a diagram. One press also sorts notes by tag, colour, or author.
+  **History:** people name a version, look at an older one, and bring it back.
+  **Mentions:** a comment names a member, and the home page shows them what is new.
+  **Reuse and output:** people save their own templates, export frames as PDF, and paste pictures from board to board. A board holds more than 4 MiB.
+  **Comfort:** a dark theme, and an app that installs on a phone or a computer.
 
 ## Limits
 
@@ -125,6 +134,12 @@ People bring ideas, share them, and take them all the way to a design, a strateg
 - **Feel:** the board stays smooth with 2,000 objects, works from the keyboard, and undoes each step.
 
 The Event Storming app is the first source of ideas for features and looks. The remit here is wider, and that repository stays unchanged.
+
+### Twelfth goal (2026-12-31)
+
+Clear the backlog. The human set this goal on 2026-12-31.
+
+- **Backlog:** each of the 13 open entries ships, or closes with a recorded reason.
 
 ## Quality bar
 

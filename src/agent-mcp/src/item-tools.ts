@@ -1,12 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { AGENT_KINDS, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, diagramFromText, fieldsOfKind } from "board-model";
+import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, POSITION_LIMIT, AGENT_KINDS, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, diagramFromText, fieldsOfKind } from "board-model";
 import * as z from "zod";
 import type { BoardClient, Item, ItemFields } from "./board-client.ts";
 import { boardId, refused, type ToolResult } from "./results.ts";
 
-const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const id = z.string().regex(ID_PATTERN);
 const value = z.union([z.string(), z.number(), z.boolean()]);
-const place = z.number().min(-1e9).max(1e9);
+const place = z.number().min(-POSITION_LIMIT).max(POSITION_LIMIT);
 const words = z.string().min(1).max(MAX_COMMENT_LENGTH);
 /** The space between a new diagram and what is on the board. */
 const MARGIN = 160;
@@ -48,7 +48,7 @@ export function registerItemTools(server: McpServer, client: BoardClient, run: (
         "Add objects to a board, up to 1,000 at once. Each needs a kind, and x and y unless it is a connector. " +
         "Give an object an id of your own to name it in the from, to, or link of another object in the same call. The answer holds the real ids. " +
         `A connector joins two objects with from and to. A frame holds what lies inside it. Later objects lie on top. Needs a write token.\n${HELP}`,
-      inputSchema: { boardId, items: z.array(z.object({ kind: z.enum(AGENT_KINDS as unknown as [string, ...string[]]) }).catchall(value)).min(1).max(1000) },
+      inputSchema: { boardId, items: z.array(z.object({ kind: z.enum(AGENT_KINDS as unknown as [string, ...string[]]) }).catchall(value)).min(1).max(MAX_ITEMS_PER_CALL) },
     },
     ({ boardId, items }) => run(async () => ({ items: await client.addItems(boardId, items) })),
   );
@@ -57,7 +57,7 @@ export function registerItemTools(server: McpServer, client: BoardClient, run: (
     "update_items",
     {
       description: `Change fields of objects, all of them or none. Each change holds the id of an object and its new fields. A locked object changes only when the change also sets locked. Needs a write token.\n${HELP}`,
-      inputSchema: { boardId, changes: z.array(z.object({ id }).catchall(value)).min(1).max(1000) },
+      inputSchema: { boardId, changes: z.array(z.object({ id }).catchall(value)).min(1).max(MAX_ITEMS_PER_CALL) },
     },
     ({ boardId, changes }) => run(async () => ({ items: await client.changeItems(boardId, changes) })),
   );
@@ -66,7 +66,7 @@ export function registerItemTools(server: McpServer, client: BoardClient, run: (
     "delete_items",
     {
       description: "Delete up to 200 objects from a board, all of them or none. Needs a write token.",
-      inputSchema: { boardId, ids: z.array(id).min(1).max(200) },
+      inputSchema: { boardId, ids: z.array(id).min(1).max(MAX_DELETES_PER_CALL) },
       annotations: { destructiveHint: true },
     },
     ({ boardId, ids }) =>

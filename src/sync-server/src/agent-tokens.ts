@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { decodeProtectedHeader, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
+import { BOARD_ID_PATTERN } from "board-model";
 import { Unauthorised } from "./auth.ts";
 
 /** Agent tokens carry these claims, so a Keycloak token can never pass as one (ADR-0022). */
@@ -12,7 +13,6 @@ export const MAX_BOARDS_PER_TOKEN = 20;
 export const MAX_TOKEN_DAYS = 90;
 const DAY_MS = 86_400_000;
 const MAX_TOKEN_LENGTH = 8192;
-const BOARD_ID = /^[a-z0-9-]{1,64}$/;
 // Visible text only: no control, format, surrogate, or line and paragraph separator
 // characters, so a name can't reorder or hide its letters (ADR-0052).
 const PRINTABLE = /^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
@@ -21,7 +21,7 @@ export const tokenRequest = z
   .object({
     name: z.string().trim().min(1).max(64).regex(PRINTABLE),
     boards: z
-      .array(z.string().regex(BOARD_ID))
+      .array(z.string().regex(BOARD_ID_PATTERN))
       .min(1)
       .max(MAX_BOARDS_PER_TOKEN)
       .refine((boards) => new Set(boards).size === boards.length, "boards must be unique"),
@@ -85,7 +85,7 @@ export function signAgentToken(secret: string, record: AgentTokenRecord): Promis
 const grantClaims = z.object({
   jti: z.uuid(),
   sub: z.string().min(1),
-  boards: z.array(z.string().regex(BOARD_ID)).min(1).max(MAX_BOARDS_PER_TOKEN),
+  boards: z.array(z.string().regex(BOARD_ID_PATTERN)).min(1).max(MAX_BOARDS_PER_TOKEN),
   access: z.enum(["read", "write"]),
 });
 

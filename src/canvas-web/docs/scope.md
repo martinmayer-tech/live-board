@@ -45,4 +45,4 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Speaking indicators, input device choice, volume per voice, and room reverb.
 - Video, and the relay of the media server.
 - Text messages of the space. The service offers them, but the board shows none.
-- Avatars, other people's selections, and follow mode.
+- Avatars, and other people's selections.

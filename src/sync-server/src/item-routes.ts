@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
+  BOARD_ID, ID_PATTERN, ITEM_ID, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, POSITION_LIMIT,
   MAX_COMMENT_LENGTH, addFacts, changeFacts, deleteItems, listFacts, listItems, listThreads, readTitle, reply, resolveThread, startThread,
   type Author, type ItemFacts, type ItemPatch, type Thread,
 } from "board-model";
@@ -8,19 +9,16 @@ import { z } from "zod";
 import { authoriseAgent, needsWrite, parse, recheckAgent, refuseRoute, type AgentIdentity, type BoardRouteOptions } from "./board-routes.ts";
 import { pathOf, refuseCheck, RouteError, send } from "./http.ts";
 
-const ITEM_ROUTE = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})\/(items|comments)(?:\/([A-Za-z0-9_-]{1,64}))?$/;
+const ITEM_ROUTE = new RegExp(`^/api/v1/boards/(${BOARD_ID})/(items|comments)(?:/(${ITEM_ID}))?$`);
 /** Room for a large diagram in one call (ADR-0122). */
-export const MAX_ITEMS_PER_CALL = 1000;
 export const MAX_ITEMS_BODY_BYTES = 512 * 1024;
-/** The ids travel in the address, which Node caps at 16 KiB with the headers. */
-export const MAX_DELETES_PER_CALL = 200;
 
-const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const id = z.string().regex(ID_PATTERN);
 const fields = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]));
 const newItems = z.object({ items: z.array(fields).min(1).max(MAX_ITEMS_PER_CALL) }).strict();
 const itemChanges = z.object({ changes: z.array(z.looseObject({ id }).and(fields)).min(1).max(MAX_ITEMS_PER_CALL) }).strict();
 const text = z.string().max(MAX_COMMENT_LENGTH).refine((value) => value.trim() !== "", "a comment needs words");
-const place = z.number().min(-1e9).max(1e9);
+const place = z.number().min(-POSITION_LIMIT).max(POSITION_LIMIT);
 const newComment = z.union([
   z.object({ thread: id, text }).strict(),
   z.object({ on: id, text }).strict(),

@@ -82,7 +82,7 @@ jobs:
             --config /repo/.github/gitleaks.toml --log-opts="HEAD" --redact --no-banner --verbose
 
   # Stryker mutates each package and fails below its score floor (ADR-0082).
-  # sync-server runs in mutation-nightly.yml, because its run takes about an hour.
+  # sync-server runs in mutation-nightly.yml, because its run takes hours of machine time.
   mutation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -154,7 +154,8 @@ jobs:
           path: src/canvas-web/reports/mutation
           merge-multiple: true
       - name: Score of all parts of canvas-web
-        run: node src/canvas-web/mutation-parts.ts score 3
+        working-directory: src/canvas-web
+        run: node ../../.github/scripts/mutation-parts.ts score 3
 
   # 100 clients edit one board for 10 minutes against PostgreSQL, beside the other jobs (ADR-0075).
   long-soak:

@@ -6,7 +6,7 @@ summary: "Reports the test run and the behaviour the tests cover and leave open.
 
 ## Mutation score
 
-`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. `mutation-nightly.yml` runs it each night and after each merge, because a run takes one to two hours. The job stops at 180 minutes. At the old limit of 90 minutes, the last three runs before 2026-12-28 stopped early.
+`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. `mutation-nightly.yml` runs it each night and after each merge, in six jobs beside each other with one score (ADR-0128). A newer commit on `main` stops the run of an older one.
 
 | Measured on 2026-12-20 | Break threshold |
 |------------------------|-----------------|

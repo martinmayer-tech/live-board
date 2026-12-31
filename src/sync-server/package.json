@@ -8,6 +8,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --coverage",
     "mutation": "stryker run",
+    "mutation:part": "node ../../.github/scripts/mutation-parts.ts run",
+    "mutation:score": "node ../../.github/scripts/mutation-parts.ts score",
     "soak": "vitest run --config vitest.soak.config.ts"
   },
   "dependencies": {

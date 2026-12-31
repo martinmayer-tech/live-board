@@ -22,13 +22,13 @@ function storedTexts(state: Uint8Array | undefined): string[] {
 describe("req-001-store-retry: a failed store retries until it works", () => {
   it("AC-1: an edit survives a failed store", async () => {
     const flaky = createFlakyStore();
-    const harness = await startAgentHarness({ store: flaky.store, storeRetryMs: 200 });
+    const harness = await startAgentHarness({ store: flaky.store, storeRetryMs: 200, storeDebounceMs: 300 });
     harnesses.push(harness);
     const visit = await visitBoard(harness, "outage", await harness.issuer.token("ada"));
     flaky.setFailing(true);
     createNote(visit.doc, { x: 1, y: 2, text: "kept through the outage" });
-    // The debounced store runs 2 seconds after the edit and fails.
-    await new Promise((resolve) => setTimeout(resolve, 2600));
+    // The debounced store runs 300 ms after the edit and fails.
+    await new Promise((resolve) => setTimeout(resolve, 900));
     flaky.setFailing(false);
     visit.leave();
     expect(await waitFor(() => storedTexts(flaky.states.get("board:outage")).includes("kept through the outage"), 5000)).toBe(true);
@@ -37,7 +37,7 @@ describe("req-001-store-retry: a failed store retries until it works", () => {
   it("AC-2: a failed store logs JSON", async () => {
     const flaky = createFlakyStore();
     const log = logLines();
-    const harness = await startAgentHarness({ store: flaky.store, storeRetryMs: 200, logger: pino({}, log.stream) });
+    const harness = await startAgentHarness({ store: flaky.store, storeRetryMs: 200, storeDebounceMs: 300, logger: pino({}, log.stream) });
     harnesses.push(harness);
     const visit = await visitBoard(harness, "logged", await harness.issuer.token("ada"));
     flaky.setFailing(true);

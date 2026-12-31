@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { COLOUR_PATTERN, MAX_SIZE, MAX_TEXT_LENGTH, MIN_SIZE, POSITION_LIMIT, BOARD_ID, ITEM_ID } from "board-model";
 
-const BOARD_ROUTE = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})\/(notes|events)(?:\/([A-Za-z0-9_-]{1,64}))?$/;
+const BOARD_ROUTE = new RegExp(`^/api/v1/boards/(${BOARD_ID})/(notes|events)(?:/(${ITEM_ID}))?$`);
 
 export type BoardRoute =
   | { kind: "notes"; boardId: string }
@@ -16,11 +17,7 @@ export function matchBoardRoute(path: string): BoardRoute | null {
   return noteId === undefined ? { kind: "notes", boardId } : { kind: "note", boardId, noteId };
 }
 
-// The same limits as board-model, which checks each value again when it writes.
-const MAX_TEXT_LENGTH = 2000;
-const MIN_SIZE = 40;
-const MAX_SIZE = 2000;
-const POSITION_LIMIT = 1e9;
+// board-model checks each value again when it writes.
 const position = z.number().finite().min(-POSITION_LIMIT).max(POSITION_LIMIT);
 const size = z.number().finite().min(MIN_SIZE).max(MAX_SIZE);
 const text = z.string().max(MAX_TEXT_LENGTH);
@@ -32,7 +29,7 @@ export const newNoteRequest = z
     w: size.optional(),
     h: size.optional(),
     text: text.optional(),
-    colour: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
+    colour: z.string().regex(COLOUR_PATTERN).optional(),
   })
   .strict();
 

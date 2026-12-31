@@ -4,7 +4,7 @@ import { Server, type Connection } from "@hocuspocus/server";
 import type { Duplex } from "node:stream";
 import type { Logger } from "pino";
 import pino from "pino";
-import { holdsRetired, readTitle } from "board-model";
+import { BOARD_ID, holdsRetired, readTitle } from "board-model";
 import * as Y from "yjs";
 import { allowsBoard, isAgentToken, verifyAgentToken } from "./agent-tokens.ts";
 import { createKeyRateCap } from "./board-api.ts";
@@ -29,7 +29,7 @@ import { handleTokenRoute } from "./token-routes.ts";
 import { createTokenSession, type TokenSession } from "./token-session.ts";
 import { createMemoryTokenStore } from "./token-store.ts";
 
-const BOARD_NAME_PATTERN = /^board:[a-z0-9-]{1,64}$/;
+const BOARD_NAME_PATTERN = new RegExp(`^board:${BOARD_ID}$`);
 const LOG_NAME_LIMIT = 70;
 const HEALTH_PATH = "/healthz";
 const API_PREFIX = "/api/";
@@ -57,6 +57,8 @@ export interface SyncServerOptions {
   proximity?: ProximityClient | undefined;
   /** Gap between retries of failed board stores. Defaults to STORE_RETRY_MS. Tests set a short gap. */
   storeRetryMs?: number;
+  /** How long a board rests before a store. Defaults to DEBOUNCE_MS. Tests set a short wait. */
+  storeDebounceMs?: number;
   /** When a board history is rebuilt (ADR-0078). Unset fields take the defaults. */
   history?: Partial<HistorySettings>;
 }
@@ -578,7 +580,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     address: options.host ?? "127.0.0.1",
     websocketOptions: { maxPayload: maxBoardBytes + PAYLOAD_MARGIN_BYTES },
     quiet: true,
-    debounce: DEBOUNCE_MS,
+    debounce: options.storeDebounceMs ?? DEBOUNCE_MS,
     maxDebounce: MAX_DEBOUNCE_MS,
     // The last person to leave stores the board at once, and it leaves memory (ADR-0098).
     unloadImmediately: true,

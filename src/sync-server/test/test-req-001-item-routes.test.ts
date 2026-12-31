@@ -1,7 +1,6 @@
-import { addItem, listItems, listThreads, setPrivate, setTitle, startThread, updateItems } from "board-model";
+import { MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, addItem, listItems, listThreads, setPrivate, setTitle, startThread, updateItems } from "board-model";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type * as Y from "yjs";
-import { MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL } from "../src/item-routes.ts";
 import { startAgentHarness, waitFor, type AgentHarness } from "./agent-harness.ts";
 
 let harness: AgentHarness;
