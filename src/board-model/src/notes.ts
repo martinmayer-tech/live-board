@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { ID_PATTERN } from "./address.ts";
-import { POSITION_LIMIT } from "./presence.ts";
+import { POSITION_LIMIT } from "./address.ts";
 
 export const NOTES_ROOT = "notes";
 export const DEFAULT_WIDTH = 200;

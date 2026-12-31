@@ -1,6 +1,6 @@
 ---
 title: "Backlog index"
-summary: "7 backlog entries across 4 themes."
+summary: "6 backlog entries across 3 themes."
 ---
 # Backlog index
 
@@ -11,12 +11,6 @@ summary: "7 backlog entries across 4 themes."
 | Id | Entry | Priority | Status | Filed |
 |----|-------|----------|--------|-------|
 | 0000109 | Ownership transfer | medium | open | 2026-12-28 |
-
-## performance
-
-| Id | Entry | Priority | Status | Filed |
-|----|-------|----------|--------|-------|
-| 0000101 | Cursor redraw cost | low | open | 2026-12-26 |
 
 ## quality
 

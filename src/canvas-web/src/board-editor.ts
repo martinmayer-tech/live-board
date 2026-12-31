@@ -194,6 +194,24 @@ export class BoardEditor {
     if (!help) this.focus();
   }
 
+  /** Opens a bar, or closes the open one and gives the board the keyboard back. */
+  showPanel(panel: BoardState["panel"]): void {
+    this.state.set({ panel });
+    if (!panel) this.focus();
+  }
+
+  showMap(map: boolean): void {
+    this.state.set({ map });
+  }
+
+  /** Selects an object, and moves the board to it. */
+  show(id: string): void {
+    this.closeText(true);
+    this.setTool({ name: "select" });
+    this.select([id]);
+    this.zoomFit(this.selectedItems());
+  }
+
   setInk(tool: InkTool, look: Partial<InkLook>): void {
     const { ink } = this.state.get();
     this.state.set({ ink: { ...ink, [tool]: { ...ink[tool], ...look } } });
@@ -346,7 +364,7 @@ export class BoardEditor {
 
   /** Adds a picture in the middle of the view, or around a place, at a size that leaves the board in sight. */
   insertPicture(picture: { id: string; w: number; h: number }, shift = 0, at = this.viewMiddle()): void {
-    const { w, h } = this.viewBox();
+    const { w, h } = this.view;
     const scale = Math.min(1 / this.surface.camera.zoom, (w * 0.6) / picture.w, (h * 0.6) / picture.h);
     const size = { w: clamp(picture.w * scale, ELEMENT_SIDES), h: clamp(picture.h * scale, ELEMENT_SIDES) };
     this.step(() => {
@@ -511,7 +529,7 @@ export class BoardEditor {
     const items = copiedItems(data.getData("text/html"));
     if (items?.length) {
       this.pastes++;
-      const inView = itemsIn(items, this.viewBox()).length > 0;
+      const inView = itemsIn(items, this.view).length > 0;
       if (inView) this.paste(items, PASTE_STEP * this.pastes, PASTE_STEP * this.pastes);
       else this.insert(items);
       return true;
@@ -523,14 +541,15 @@ export class BoardEditor {
 
   // Camera
 
-  private viewBox(): Box {
+  /** The part of the board on the screen, in world units. */
+  get view(): Box {
     const { camera } = this.surface;
     const { w, h } = this.surface.viewSize();
     return { x: camera.x, y: camera.y, w: w / camera.zoom, h: h / camera.zoom };
   }
 
   private viewMiddle(): Point {
-    return centreOf(this.viewBox());
+    return centreOf(this.view);
   }
 
   zoomBy(steps: number): void {
@@ -815,7 +834,7 @@ export class BoardEditor {
       if (copy) this.write(() => this.select(pasteItems(this.doc, withContents(this.surface.items, this.selectedItems()), 0, 0)));
       movers = this.movers();
       const moving = new Set(movers.map((item) => item.id));
-      others = itemsIn(this.surface.items, this.viewBox()).filter((item) => isBox(item) && !moving.has(item.id));
+      others = itemsIn(this.surface.items, this.view).filter((item) => isBox(item) && !moving.has(item.id));
     };
     return {
       move: (event, world) => {
@@ -922,6 +941,9 @@ export class BoardEditor {
       case "nudge": return this.nudge(command.dx, command.dy);
       case "size": return this.sizeBy(command.dw, command.dh);
       case "help": return this.showHelp(true);
+      case "find":
+      case "talk": return this.showPanel(command.do);
+      case "map": return this.showMap(!this.state.get().map);
       case "grow": return this.grow(command.side);
       case "cycle": return this.cycle(command.by);
       case "undo": return this.undo();
@@ -951,7 +973,7 @@ export class BoardEditor {
     const nearest = items.reduce((best, item) => (distance(item) < distance(best) ? item : best));
     const next = at < 0 ? nearest : (items[(at + by + items.length) % items.length] as BoardItem);
     this.select([next.id]);
-    if (itemsIn([next], this.viewBox()).length === 0) {
+    if (itemsIn([next], this.view).length === 0) {
       const { w, h } = this.surface.viewSize();
       const { zoom } = this.surface.camera;
       const to = centreOf(next);

@@ -1,4 +1,4 @@
-import { readPresence, type Cursor } from "board-model";
+import { readPresence, type Cursor, type Presence } from "board-model";
 import { worldToScreen, type Camera, type Point } from "./camera.ts";
 
 /** At most one cursor update per 50 ms, so 20 per second (NFR-002). */
@@ -39,67 +39,167 @@ export function createCursorThrottle(send: (cursor: Cursor | null) => void, inte
   };
 }
 
-export interface RemoteCursor {
+/** Another person on the board, as their presence shows them. */
+export interface Peer extends Omit<Presence, "user"> {
   clientId: number;
+  id: string;
   name: string;
   colour: string;
-  x: number;
-  y: number;
-  screen: Point;
-  /** Voice state of the peer, so the label can mark a muted voice. */
-  voice: "off" | "on" | "muted";
 }
 
-/** Lists the drawable cursors of other clients, with their screen points and voice marks. Skips bad states. */
-export function remoteCursors(
-  states: Map<number, unknown>,
-  ownClientId: number,
-  camera: Camera,
-  voiceOf: (userId: string) => RemoteCursor["voice"] = () => "off",
-): RemoteCursor[] {
-  const list: RemoteCursor[] = [];
-  for (const [clientId, state] of states) {
-    if (clientId === ownClientId) continue;
-    const presence = readPresence(state);
-    if (!presence?.cursor) continue;
-    const { x, y } = presence.cursor;
-    list.push({ clientId, name: presence.user.name, colour: presence.user.colour, x, y, screen: worldToScreen(camera, { x, y }), voice: voiceOf(presence.user.id) });
+/** The part of the Yjs awareness that the peers read. */
+export interface PeerSource {
+  clientID: number;
+  getStates(): Map<number, unknown>;
+  on(event: "change", run: (change: PeerChange) => void): void;
+  off(event: "change", run: (change: PeerChange) => void): void;
+}
+interface PeerChange {
+  added: number[];
+  updated: number[];
+  removed: number[];
+}
+
+export type VoiceMark = "off" | "on" | "muted";
+
+/** The other people on the board. It reads only those that changed, at most once a frame (ADR-0132). */
+export class Peers {
+  readonly all = new Map<number, Peer>();
+  private readonly changed = new Set<number>();
+  private readonly listeners = new Set<(changed: ReadonlySet<number>) => void>();
+  private stopped = false;
+  private readonly onChange = ({ added, updated, removed }: PeerChange): void => this.mark([...added, ...updated, ...removed]);
+
+  constructor(
+    private readonly source: PeerSource | null,
+    private readonly nextFrame: (run: () => void) => void = (run) => void requestAnimationFrame(run),
+  ) {
+    source?.on("change", this.onChange);
+    this.mark(source?.getStates().keys() ?? []);
   }
-  return list;
+
+  subscribe(run: (changed: ReadonlySet<number>) => void): () => void {
+    this.listeners.add(run);
+    return () => this.listeners.delete(run);
+  }
+
+  destroy(): void {
+    this.stopped = true;
+    this.source?.off("change", this.onChange);
+  }
+
+  private mark(ids: Iterable<number>): void {
+    const waits = this.changed.size > 0;
+    for (const id of ids) if (id !== this.source?.clientID) this.changed.add(id);
+    if (!waits && this.changed.size > 0) this.nextFrame(() => this.read());
+  }
+
+  private read(): void {
+    if (this.stopped) return;
+    const changed = new Set(this.changed);
+    this.changed.clear();
+    const states = this.source?.getStates();
+    for (const clientId of changed) {
+      const presence = readPresence(states?.get(clientId));
+      if (!presence) {
+        this.all.delete(clientId);
+        continue;
+      }
+      const { user, ...rest } = presence;
+      this.all.set(clientId, { clientId, ...user, ...rest });
+    }
+    for (const run of this.listeners) run(changed);
+  }
 }
 
 const ARROW_PATH = "M0 0 L0 16 L4.5 12 L8 19 L10.5 18 L7 11 L13 11 Z";
+/** The time that an emoji takes to rise. The style sheet uses the same. */
+const RISE_MS = 2000;
+/** The room between a frame and what it holds, on the screen. */
+const AREA_GAP = 4;
 
-/** Draws remote cursors as DOM elements in the board overlay. Names render as text only. */
+/** Lets an emoji rise from a place, and takes it away. */
+export function riseFrom(parent: HTMLElement, stamp: string, at: Point = { x: 0, y: 0 }): void {
+  const element = document.createElement("div");
+  element.className = "rising";
+  element.dataset["testid"] = "reaction";
+  element.textContent = stamp;
+  element.style.left = `${at.x}px`;
+  element.style.top = `${at.y}px`;
+  parent.append(element);
+  setTimeout(() => element.remove(), RISE_MS);
+}
+
+/** Draws the pointers of others, their words, and the frames around what they have selected. Text renders as text only. */
 export class CursorLayer {
-  private readonly elements = new Map<number, HTMLDivElement>();
+  private readonly pointers = new Map<number, HTMLElement>();
+  private readonly areas = new Map<number, HTMLElement>();
+  private readonly reactions = new Map<number, number>();
 
   constructor(private readonly overlay: HTMLElement) {}
 
-  render(cursors: RemoteCursor[]): void {
-    const live = new Set<number>();
-    for (const cursor of cursors) {
-      live.add(cursor.clientId);
-      const element = this.elements.get(cursor.clientId) ?? this.create(cursor.clientId);
-      const label = element.querySelector("span") as HTMLSpanElement;
-      if (label.textContent !== cursor.name) label.textContent = cursor.name;
-      element.style.setProperty("--cursor-colour", cursor.colour);
-      element.dataset["voice"] = cursor.voice;
-      element.style.transform = `translate(${cursor.screen.x}px, ${cursor.screen.y}px)`;
-    }
-    for (const [clientId, element] of this.elements) {
-      if (live.has(clientId)) continue;
-      element.remove();
-      this.elements.delete(clientId);
+  /** Draws the people that `ids` names, or everyone after the board moved. */
+  render(peers: ReadonlyMap<number, Peer>, camera: Camera, voiceOf: (userId: string) => VoiceMark = () => "off", ids: Iterable<number> = peers.keys()): void {
+    for (const id of ids) {
+      const peer = peers.get(id);
+      this.drawArea(id, peer, camera);
+      this.drawPointer(id, peer, camera, voiceOf);
+      if (!peer) this.reactions.delete(id);
     }
   }
 
   destroy(): void {
-    for (const element of this.elements.values()) element.remove();
-    this.elements.clear();
+    for (const element of [...this.pointers.values(), ...this.areas.values()]) element.remove();
+    this.pointers.clear();
+    this.areas.clear();
   }
 
-  private create(clientId: number): HTMLDivElement {
+  private drawPointer(id: number, peer: Peer | undefined, camera: Camera, voiceOf: (userId: string) => VoiceMark): void {
+    if (!peer?.cursor) {
+      this.pointers.get(id)?.remove();
+      this.pointers.delete(id);
+      return;
+    }
+    const element = this.pointers.get(id) ?? this.createPointer(id);
+    setWords(element.querySelector("span") as HTMLElement, peer.name);
+    setWords(element.querySelector("p") as HTMLElement, peer.words ?? "");
+    element.style.setProperty("--cursor-colour", peer.colour);
+    element.dataset["voice"] = voiceOf(peer.id);
+    const at = worldToScreen(camera, peer.cursor);
+    element.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    if (!peer.reaction || peer.reaction.at === this.reactions.get(id)) return;
+    this.reactions.set(id, peer.reaction.at);
+    riseFrom(element, peer.reaction.stamp);
+  }
+
+  private drawArea(id: number, peer: Peer | undefined, camera: Camera): void {
+    if (!peer?.area) {
+      this.areas.get(id)?.remove();
+      this.areas.delete(id);
+      return;
+    }
+    const element = this.areas.get(id) ?? this.createArea(id);
+    const { area, name, colour } = peer;
+    const at = worldToScreen(camera, area);
+    setWords(element.firstElementChild as HTMLElement, name);
+    element.style.setProperty("--cursor-colour", colour);
+    element.style.transform = `translate(${at.x - AREA_GAP}px, ${at.y - AREA_GAP}px)`;
+    element.style.width = `${area.w * camera.zoom + 2 * AREA_GAP}px`;
+    element.style.height = `${area.h * camera.zoom + 2 * AREA_GAP}px`;
+  }
+
+  private createArea(id: number): HTMLElement {
+    const element = document.createElement("div");
+    element.className = "remote-area";
+    element.dataset["testid"] = "remote-area";
+    element.append(document.createElement("span"));
+    // The frames lie below the pointers.
+    this.overlay.prepend(element);
+    this.areas.set(id, element);
+    return element;
+  }
+
+  private createPointer(id: number): HTMLElement {
     const element = document.createElement("div");
     element.className = "remote-cursor";
     element.dataset["testid"] = "remote-cursor";
@@ -112,10 +212,16 @@ export class CursorLayer {
     const path = document.createElementNS(svgNs, "path");
     path.setAttribute("d", ARROW_PATH);
     svg.append(path);
-    const label = document.createElement("span");
-    element.append(svg, label);
+    const words = document.createElement("p");
+    // A screen reader says the words when they come.
+    words.setAttribute("role", "status");
+    element.append(svg, document.createElement("span"), words);
     this.overlay.append(element);
-    this.elements.set(clientId, element);
+    this.pointers.set(id, element);
     return element;
   }
+}
+
+function setWords(element: HTMLElement, words: string): void {
+  if (element.textContent !== words) element.textContent = words;
 }

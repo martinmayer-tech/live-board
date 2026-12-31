@@ -121,3 +121,5 @@ For 0000141, `src/test-req-001-board-sight.test.ts` holds 5 tests, `src/test-req
 For 0000142, `src/test-req-001-gestures.test.ts` holds 6 tests, and `e2e/test-req-001-gestures.spec.ts` holds 1.
 
 For 0000143, `src/test-req-001-home-page.test.ts` and `src/test-req-001-home-and-session-controls.test.ts` cover each way to remove a board. `e2e/test-req-001-home-page.spec.ts` copies a board with a picture. One test in `e2e-auth/test-req-004-board-members.spec.ts` leaves and deletes a board.
+
+For 0000148, `src/test-req-001-find-words.test.ts`, `src/test-req-002-small-map.test.ts`, `src/test-req-003-live-cursors.test.ts`, and `src/test-req-004-say-and-react.test.ts` cover the parts. `e2e/test-req-001-see-and-find.spec.ts` holds 3 tests.

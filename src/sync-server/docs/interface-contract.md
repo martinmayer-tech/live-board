@@ -192,7 +192,7 @@ Clients send cursors as Yjs awareness states on the board connection. The `befor
 - A client id belongs to the first connection on the board that holds it, until that connection leaves (ADR-0031). The hook drops states and removals for an id that another connection holds, with reason `other-client`.
 - A state that isn't a plain object drops as `malformed`, and the connection stays open.
 - The hook replaces `user` with the connection user: `id`, `name`, and a colour from `colourForUser`.
-- It keeps only `user` and `cursor`. It drops any state with a malformed cursor, and any state over 1024 bytes of JSON.
+- It keeps only `user`, `cursor`, `view`, `area`, `words`, and `reaction` (ADR-0132). It drops any state with a malformed cursor, and any state over 1024 bytes of JSON.
 - Each connection may send 30 awareness updates per second (`AWARENESS_RATE_LIMIT`). Over the cap, the hook drops the update but keeps removals, so a leaving peer still disappears.
 - With `AUTH_DISABLED=true`, the user id becomes `anonymous-{clientId}` and the name `Anonymous`.
 - Nothing stores presence. Hocuspocus removes a state when its connection closes.

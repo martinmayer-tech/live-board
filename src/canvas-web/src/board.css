@@ -1163,3 +1163,72 @@ textarea:focus-visible {
   background: var(--accent-tint);
   color: var(--accent-hover);
 }
+
+/* The bars that open over the board: search at the top, words and reactions at the bottom. */
+.float-bar {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  box-shadow: var(--lift-2);
+}
+
+.float-bar input {
+  flex: 1;
+  min-width: 80px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: inherit;
+  font: inherit;
+}
+
+.find-bar {
+  top: 64px;
+}
+
+.find-count {
+  min-width: 86px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.talk-bar {
+  bottom: 72px;
+  flex-wrap: wrap;
+}
+
+.talk-bar > p {
+  width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--text-muted);
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 20px;
+}
+
+.small-map {
+  position: absolute;
+  z-index: 1;
+  right: 84px;
+  bottom: 72px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--lift-1);
+  cursor: pointer;
+  touch-action: none;
+}
+
+@media (max-width: 720px) {
+  .wide-only {
+    display: none;
+  }
+}

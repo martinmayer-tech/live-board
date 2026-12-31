@@ -55,3 +55,4 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-facts.test.ts`: batches of objects for agents (0000140).
 - `test/test-req-002-diagram.test.ts` and `test/test-req-002-diagram-routes.test.ts`: flowcharts from text (0000140).
 - `test/test-req-001-item-reader.test.ts`: the reader against `listItems` after 400 random changes (0000141).
+- `test/test-req-003-presence-extras.test.ts`: the selection, the words, and the reaction in presence (0000148).

@@ -144,6 +144,8 @@ Presence holds the short-lived state of one person on a board. It travels as Yjs
 - `Cursor`: `x` and `y` in world units.
 - `PresenceUser`: `id`, `name`, `colour`.
 - `Presence`: `user` and `cursor`. `cursor` holds a `Cursor` or `null`.
+- A presence may also hold `area`, `words`, and `reaction` (ADR-0132). `area` is the frame around the selection. `words` hold up to `MAX_WORDS_LENGTH` (120) visible characters. `reaction` is a stamp with a number that counts up.
+- `visibleWords(text)` returns the words as others see them.
 - `PRESENCE_MAX_BYTES` is 1024. sync-server drops a state whose JSON text takes more than 1024 bytes in UTF-8.
 - `POSITION_LIMIT` is 1e9, the largest absolute world coordinate of a cursor or note. `CURSOR_LIMIT` names the same value.
 - `MAX_NAME_LENGTH` is 64. `stampPresence` and `readPresence` cut a longer name, and drop a trailing surrogate half (ADR-0084). First they remove control, format, surrogate, and line and paragraph separator characters (ADR-0091).

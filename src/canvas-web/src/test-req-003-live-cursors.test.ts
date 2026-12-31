@@ -1,6 +1,6 @@
 import { colourForUser } from "board-model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCursorThrottle, remoteCursors, SEND_INTERVAL_MS } from "./cursors.ts";
+import { createCursorThrottle, Peers, SEND_INTERVAL_MS, type PeerSource } from "./cursors.ts";
 
 describe("REQ-003 live cursors", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -29,23 +29,75 @@ describe("REQ-003 live cursors", () => {
     expect(sent).toEqual([{ x: 1, y: 1 }, null]);
   });
 
-  it("lists remote cursors in screen space and skips its own state and bad states", () => {
-    const ada = { user: { id: "u-a", name: "Ada", colour: colourForUser("u-a") }, cursor: { x: 100, y: 50 } };
-    const states = new Map<number, unknown>([
-      [1, { user: { id: "me", name: "Me", colour: "#000000" }, cursor: { x: 0, y: 0 } }],
-      [2, ada],
-      [3, { user: { id: "u-b", name: "Bob", colour: "#111111" }, cursor: null }],
-      [4, { cursor: { x: 1, y: 1 } }],
+  type Listener = Parameters<PeerSource["on"]>[1];
+  /** A stand-in for the awareness of a board, which this page joins as client 1. */
+  function setup() {
+    const states = new Map<number, unknown>([[1, person("me")]]);
+    const listeners = new Set<Listener>();
+    const frames: (() => void)[] = [];
+    const getStates = vi.fn(() => states);
+    const source: PeerSource = { clientID: 1, getStates, on: (_, run) => listeners.add(run), off: (_, run) => listeners.delete(run) };
+    const peers = new Peers(source, (run) => frames.push(run));
+    const drawn = vi.fn();
+    peers.subscribe((changed) => void drawn([...changed]));
+    return {
+      peers,
+      drawn,
+      frames,
+      listeners,
+      set: (id: number, state: unknown): void => {
+        const known = states.has(id);
+        if (state === null) states.delete(id);
+        else states.set(id, state);
+        const change = { added: known ? [] : [id], updated: known && state !== null ? [id] : [], removed: state === null ? [id] : [] };
+        for (const run of listeners) run(change);
+      },
+      frame: () => frames.splice(0).forEach((run) => run()),
+    };
+  }
+  const person = (id: string, more: object = {}) => ({ user: { id, name: id.toUpperCase(), colour: colourForUser(id) }, cursor: { x: 1, y: 2 }, ...more });
+
+  it("reads each person, and skips itself and bad states", () => {
+    const { peers, set, frame } = setup();
+    set(2, person("ada", { words: "hello", area: { x: 0, y: 0, w: 5, h: 5 } }));
+    set(3, { cursor: { x: 1, y: 1 } });
+    set(1, person("me"));
+    expect(peers.all.size).toBe(0);
+    frame();
+    expect([...peers.all.values()]).toEqual([
+      { clientId: 2, id: "ada", name: "ADA", colour: colourForUser("ada"), cursor: { x: 1, y: 2 }, words: "hello", area: { x: 0, y: 0, w: 5, h: 5 } },
     ]);
-    const list = remoteCursors(states, 1, { x: 50, y: 0, zoom: 2 });
-    expect(list).toEqual([{ clientId: 2, name: "Ada", colour: ada.user.colour, x: 100, y: 50, screen: { x: 100, y: 100 }, voice: "off" }]);
   });
 
-  it("marks the voice of each cursor by the person's id", () => {
-    const state = (id: string) => ({ user: { id, name: id, colour: colourForUser(id) }, cursor: { x: 0, y: 0 } });
-    const states = new Map<number, unknown>([[2, state("u-a")], [3, state("u-b")], [4, state("u-c")]]);
-    const voices: Record<string, "on" | "muted"> = { "u-a": "on", "u-b": "muted" };
-    const list = remoteCursors(states, 1, { x: 0, y: 0, zoom: 1 }, (userId) => voices[userId] ?? "off");
-    expect(list.map(({ name, voice }) => [name, voice])).toEqual([["u-a", "on"], ["u-b", "muted"], ["u-c", "off"]]);
+  it("draws only the people that changed, and once for each frame", () => {
+    const { peers, drawn, frames, set, frame } = setup();
+    for (const id of [2, 3, 4]) set(id, person(`p${id}`));
+    frame();
+    drawn.mockClear();
+    for (let x = 0; x < 50; x++) set(3, person("p3", { cursor: { x, y: 0 } }));
+    expect(frames).toHaveLength(1);
+    frame();
+    expect(drawn.mock.calls).toEqual([[[3]]]);
+    expect(peers.all.get(3)?.cursor).toEqual({ x: 49, y: 0 });
+    set(4, null);
+    frame();
+    expect(drawn).toHaveBeenLastCalledWith([4]);
+    expect([...peers.all.keys()]).toEqual([2, 3]);
+  });
+
+  it("knows the people who were there before, and stops with the board", () => {
+    const { listeners } = setup();
+    const states = new Map<number, unknown>([[7, person("bo")]]);
+    const frames: (() => void)[] = [];
+    const early = new Peers({ clientID: 1, getStates: () => states, on: (_, run) => listeners.add(run), off: (_, run) => listeners.delete(run) }, (run) => frames.push(run));
+    const run = vi.fn();
+    const stop = early.subscribe(run);
+    frames.splice(0).forEach((each) => each());
+    expect(early.all.get(7)?.name).toBe("BO");
+    expect(run).toHaveBeenCalledTimes(1);
+    stop();
+    early.destroy();
+    expect(listeners.size).toBe(1);
+    expect(new Peers(null).all.size).toBe(0);
   });
 });

@@ -41,7 +41,7 @@ test.describe("req-003-axe: the page meets WCAG 2.2 AA as far as a machine can t
       expect(await faults(page), name).toEqual([]);
       await page.keyboard.press("Escape");
     }
-    for (const id of ["tool-shapes", "tool-pen", "tool-stamps", "tool-parts", "session-toggle", "share", "comments-toggle"]) {
+    for (const id of ["tool-shapes", "tool-pen", "tool-stamps", "tool-parts", "session-toggle", "share", "comments-toggle", "find", "talk", "map"]) {
       const button = page.getByTestId(id);
       if (!(await button.count())) throw new Error(`no button ${id}`);
       await button.click();

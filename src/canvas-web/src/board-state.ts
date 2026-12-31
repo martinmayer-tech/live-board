@@ -26,6 +26,10 @@ export interface BoardState {
   canRedo: boolean;
   /** True while the list of keys shows. */
   help: boolean;
+  /** The bar that is open at the top or the bottom. */
+  panel: "find" | "talk" | null;
+  /** True while the small map shows. */
+  map: boolean;
 }
 
 export const START_STATE: BoardState = {
@@ -38,6 +42,8 @@ export const START_STATE: BoardState = {
   canUndo: false,
   canRedo: false,
   help: false,
+  panel: null,
+  map: false,
 };
 
 /** Holds one value, and tells listeners when a field of it changes. */
