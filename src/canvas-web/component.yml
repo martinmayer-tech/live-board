@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000132-connected-diagrams"
-version: "0.93.0"
+feature: "0000133-frames-and-templates"
+version: "0.94.0"
 status: "active"
 type: "microfrontend"
 domain: "board"
@@ -12,6 +12,7 @@ systemContext: "The browser app that people use. It replicates each board from s
 responsibilities:
   - "Render the board with pan and zoom"
   - "Add, edit, move, and delete notes, shapes, and text"
+  - "Divide a board into frames, and fill it from templates"
   - "Join objects with connectors that follow them"
   - "Select, resize, style, align, group, lock, order, copy, and undo items"
   - "Show the connection state and the cause of a refusal"
@@ -117,7 +118,7 @@ quality:
   testCoverage:
     unit: 76
     integration: 0
-    e2e: 78
+    e2e: 80
   techDebt:
     - "The sign-in chunk loads even when sign-in is off (ADR-0021)"
     - "Board view has no unit tests and relies on the Playwright suite"

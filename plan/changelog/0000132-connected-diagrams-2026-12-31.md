@@ -2,7 +2,7 @@
 
 **Feature:** Connected diagrams
 **Version:** 0.93.0
-**PR:** pending
+**PR:** [#12](https://github.com/martinmayer-tech/live-board/pull/12)
 
 ## What changed
 

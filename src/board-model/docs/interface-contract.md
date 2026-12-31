@@ -66,6 +66,7 @@ Returns valid notes sorted by `id`. Skips entries with a missing or invalid fiel
 |------|------|
 | `shape` | `shape`, `text`, `fill`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold`, `align` |
 | `text` | `text`, `textColour`, `fontSize`, `bold`, `align` |
+| `frame` | `x`, `y`, `w`, `h`, `text`, `fill`. It lies behind the other kinds, and stores no contents (ADR-0115) |
 | `connector` | `from`, `to`, `fromSide`, `toSide`, `fromX`, `fromY`, `toX`, `toY`, `route`, `startHead`, `endHead`, `text`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold` |
 
 A connector stores no box. `from` and `to` hold an object id, or `""` for a loose end.

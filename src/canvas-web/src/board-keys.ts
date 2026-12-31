@@ -4,7 +4,7 @@ import type { Tool } from "./board-state.ts";
 
 /** What a key press on the board asks for (ADR-0113). */
 export type KeyCommand =
-  | { do: "undo" | "redo" | "selectAll" | "duplicate" | "group" | "ungroup" | "delete" | "clear" | "edit" | "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" }
+  | { do: "undo" | "redo" | "selectAll" | "duplicate" | "group" | "ungroup" | "delete" | "clear" | "edit" | "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" | "zoomSelection" }
   | { do: "tool"; tool: Tool }
   | { do: "order"; move: DepthMove }
   | { do: "nudge"; dx: number; dy: number }
@@ -26,6 +26,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   n: { name: "note" },
   t: { name: "text" },
   l: { name: "connector" },
+  f: { name: "frame" },
   r: { name: "shape", shape: "rect" },
   o: { name: "shape", shape: "ellipse" },
   d: { name: "shape", shape: "diamond" },
@@ -62,6 +63,7 @@ function onSelection(key: string, press: KeyPress): KeyCommand | null {
   const step = press.shiftKey ? FAST_NUDGE : 1;
   if (arrow) return { do: "nudge", dx: arrow[0] * step, dy: arrow[1] * step };
   if (key === "Tab") return { do: "cycle", by: press.shiftKey ? -1 : 1 };
+  if (key === "2") return { do: "zoomSelection" };
   if (key === "]") return { do: "order", move: "front" };
   if (key === "[") return { do: "order", move: "back" };
   return null;

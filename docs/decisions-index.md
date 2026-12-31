@@ -120,6 +120,7 @@
 | [ADR-0112](adr/0112-elements-beside-notes.md) | Elements beside notes | accepted |
 | [ADR-0113](adr/0113-board-editor-apart-from-drawing.md) | Board editor apart from drawing | accepted |
 | [ADR-0114](adr/0114-connectors-by-reference.md) | Connectors by reference | accepted |
+| [ADR-0115](adr/0115-frames-hold-by-place.md) | Frames hold by place | accepted |
 
 ## Status key
 

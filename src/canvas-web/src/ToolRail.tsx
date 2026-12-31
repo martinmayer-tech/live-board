@@ -4,6 +4,7 @@ import type { BoardEditor } from "./board-editor.ts";
 import type { Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { shapeDetails, shapeOutline } from "./shape-path.ts";
+import { TemplateGallery } from "./TemplateGallery.tsx";
 
 const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "select" }, label: "Select", keys: "V", icon: "select" },
@@ -11,6 +12,7 @@ const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "note" }, label: "Sticky note", keys: "N", icon: "note" },
   { tool: { name: "text" }, label: "Text", keys: "T", icon: "text" },
   { tool: { name: "connector" }, label: "Connector", keys: "L", icon: "connector" },
+  { tool: { name: "frame" }, label: "Frame", keys: "F", icon: "frame" },
 ];
 
 export const SHAPE_LABELS: Record<ShapeName, string> = {
@@ -47,6 +49,7 @@ export function ShapeIcon({ shape }: { shape: ShapeName }) {
 export function ToolRail({ editor }: { editor: BoardEditor }) {
   const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [shapesOpen, setShapesOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const choose = (next: Tool) => {
     setShapesOpen(false);
     editor.setTool(next);
@@ -62,6 +65,11 @@ export function ToolRail({ editor }: { editor: BoardEditor }) {
       <button type="button" className="icon-button" data-testid="tool-shapes" aria-label="Shapes" aria-expanded={shapesOpen} aria-pressed={tool.name === "shape"} title="Shapes (R, O, D)" onClick={() => setShapesOpen(!shapesOpen)}>
         <Icon name="shapes" />
       </button>
+      <span className="bar-line across" />
+      <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setGalleryOpen(true)}>
+        <Icon name="templates" />
+      </button>
+      {galleryOpen && <TemplateGallery editor={editor} onClose={() => setGalleryOpen(false)} />}
       {shapesOpen && (
         <div className="rail-panel bar" role="group" aria-label="Shapes">
           {SHAPES.map((shape) => (

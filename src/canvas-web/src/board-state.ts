@@ -2,7 +2,7 @@ import type { BoardItem, ShapeName } from "board-model";
 import type { EditorBox } from "./board-input.ts";
 
 /** What a press on the board does next. */
-export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "shape"; shape: ShapeName };
+export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName };
 export type ToolName = Tool["name"];
 
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */

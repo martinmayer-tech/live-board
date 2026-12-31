@@ -13,6 +13,7 @@ canvas-web does these things:
 - Renders the board with pan and zoom on one full-window canvas.
 - Adds, edits, and moves notes, shapes, and text blocks.
 - Selects many items at once, and resizes, styles, lines up, groups, locks, orders, and copies them.
+- Fills a board from a template, and divides it into frames.
 - Joins objects with connectors that follow them.
 - Undoes and redoes the person's own changes.
 - Shows a banner while the sync connection is down.

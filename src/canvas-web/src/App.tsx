@@ -152,6 +152,7 @@ function Board({ sync, voice, reset }: { sync: Sync; voice: BoardVoice; reset: b
           {boardError}
         </div>
       )}
+      {itemCount === 0 && !boardError && <div className="empty-hint empty-more">or pick a template from the tools at the left</div>}
       {itemCount === 0 && !boardError && (
         <div className="empty-hint" data-testid="empty-hint">
           Double-click to add a note
