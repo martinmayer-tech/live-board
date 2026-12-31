@@ -120,7 +120,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 106 | 0000139-board-home-and-roles | Board home and roles | People find their boards on a home page, name them, and give view-only access. | shipped | [#20](https://github.com/martinmayer-tech/live-board/pull/20) |
 | 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | shipped | [#21](https://github.com/martinmayer-tech/live-board/pull/21) |
 | 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | shipped | [#22](https://github.com/martinmayer-tech/live-board/pull/22) |
-| 109 | 0000142-touch-and-trackpad | Touch and trackpad | Two fingers move and zoom the board on a touch screen and on a trackpad. A press that the system ends takes back what it did. | active | pending |
+| 109 | 0000142-touch-and-trackpad | Touch and trackpad | Two fingers move and zoom the board on a touch screen and on a trackpad. A press that the system ends takes back what it did. | shipped | [#23](https://github.com/martinmayer-tech/live-board/pull/23) |
+| 110 | 0000143-board-care | Board care | The owner deletes a board for everyone, a member leaves one, and anyone copies a board that they see. | shipped | [#24](https://github.com/martinmayer-tech/live-board/pull/24) |
 
 ## Change log
 
@@ -358,3 +359,7 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T15:37:00Z: 0000141-scale-and-access set to active (first planned row).
 - 2026-12-31T16:07:56Z: 0000141-scale-and-access set to shipped (PR 22).
 - 2026-12-31T16:13:23Z: 0000142-touch-and-trackpad set to active (first planned row).
+- 2026-12-31T10:35:25Z: row 110 added. The list of boards only grew, and nobody could delete, leave, or copy a board.
+- 2026-12-31T16:30:11Z: 0000142-touch-and-trackpad set to shipped (PR 23).
+- 2026-12-31T16:30:32Z: 0000143-board-care set to active (first planned row).
+- 2026-12-31T16:30:32Z: 0000143-board-care set to shipped (PR 24). It closes the eleventh goal, so its own pull request carries the record.

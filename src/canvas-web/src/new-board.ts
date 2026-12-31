@@ -1,13 +1,35 @@
 import { boardNameFromHash, newBoardHash } from "./board-name.ts";
 import { allTemplates, type Template } from "./templates.ts";
 
+/** What a new board takes over from another one. */
+export interface BoardCopy {
+  title: string;
+  /** A board file, with its pictures. */
+  file: string;
+}
+
 let waiting: { board: string; template: string } | null = null;
+let copy: ({ board: string } & BoardCopy) | null = null;
 
 /** Opens a new board. The board takes its template once it can draw. */
 export function startNewBoard(template?: Template): void {
   const hash = newBoardHash();
   waiting = template ? { board: boardNameFromHash(hash), template: template.id } : null;
   location.hash = hash;
+}
+
+/** Opens a new board, which takes the contents of a board file once the server lets the person in. */
+export function startCopy(title: string, file: string): void {
+  startNewBoard();
+  copy = { board: boardNameFromHash(location.hash), title: `Copy of ${title || "a board"}`, file };
+}
+
+/** The contents that a new board waits for. Each call after the first finds none. */
+export function takeCopy(board: string): BoardCopy | undefined {
+  if (copy?.board !== board) return undefined;
+  const { title, file } = copy;
+  copy = null;
+  return { title, file };
 }
 
 /** The template that a new board waits for. Each call after the first finds none. */

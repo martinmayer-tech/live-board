@@ -2,7 +2,7 @@
 
 **Feature:** Touch and trackpad
 **Version:** 0.103.0
-**PR:** pending
+**PR:** [#23](https://github.com/martinmayer-tech/live-board/pull/23)
 
 ## What changed
 

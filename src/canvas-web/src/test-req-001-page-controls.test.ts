@@ -1,4 +1,4 @@
-import { addItem, type BoardItem, type NewItem } from "board-model";
+import { addItem, itemsFromJson, type BoardItem, type NewItem } from "board-model";
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardPictures } from "./board-pictures.ts";
@@ -27,7 +27,7 @@ const add = (item: Partial<NewItem> & { kind: BoardItem["kind"] }) => addItem(h.
 function fakePictures() {
   const state = new Store({ loaded: 0, busy: 0, notice: "" });
   const add = vi.fn(() => Promise.resolve({ id: "p".repeat(43), w: 10, h: 10 }));
-  const pictures = { state, add, blobOf: () => undefined, addressOf: () => undefined, bitmapOf: () => undefined, dismiss: vi.fn(() => state.set({ notice: "" })) };
+  const pictures = { state, add, blobOf: () => Promise.resolve(undefined), addressOf: () => undefined, bitmapOf: () => undefined, dismiss: vi.fn(() => state.set({ notice: "" })) };
   return { state, add, pictures: pictures as unknown as BoardPictures };
 }
 
@@ -161,9 +161,11 @@ describe("req-001-page-controls: the bar of the selected items", () => {
   });
 });
 
+const onCopy = vi.fn<(file: string) => void>();
+
 describe("req-001-page-controls: files and views", () => {
   const share = (snapshot: () => Promise<Blob | null> = () => Promise.resolve(new Blob(["png"]))) =>
-    mount(createElement(ShareMenu, { editor: h.editor, pictures: fakePictures().pictures, snapshot, name: "board-x" }));
+    mount(createElement(ShareMenu, { editor: h.editor, pictures: fakePictures().pictures, snapshot, name: "board-x", onCopy }));
 
   it("saves the board or the selection in each format", async () => {
     const id = add({ kind: "note", text: "kept" });
@@ -185,6 +187,19 @@ describe("req-001-page-controls: files and views", () => {
     await vi.waitFor(() => expect(saved).toHaveLength(4));
     const file = await saved[3]?.blob.text();
     expect([file?.includes("kept"), file?.includes("left out")]).toEqual([true, false]);
+  });
+
+  it("0000143 REQ-002 AC-1: copies the whole board, whatever the selection, and a viewer may too", async () => {
+    const id = add({ kind: "note", text: "first" });
+    add({ kind: "note", text: "second" });
+    h.editor.select([id]);
+    h.editor.setReadOnly(true);
+    const page = share();
+    page.click("share");
+    page.click("copy-board");
+    await vi.waitFor(() => expect(onCopy).toHaveBeenCalledTimes(1));
+    expect(itemsFromJson(onCopy.mock.calls[0]?.[0] ?? "")?.map((item) => "text" in item && item.text)).toEqual(["first", "second"]);
+    h.editor.setReadOnly(false);
   });
 
   it("offers no file of an empty board, and says when the browser draws none", async () => {
@@ -214,7 +229,7 @@ describe("req-001-page-controls: files and views", () => {
   it("undoes, zooms, and plays the frames", () => {
     const [first, second] = [add({ kind: "frame", x: 0, text: "Start" } as never), add({ kind: "frame", x: 400, text: "End" } as never)];
     const button = add({ kind: "shape", x: 10, y: 10, w: 20, h: 20, link: second } as never);
-    const page = mount(createElement(ViewBar, { editor: h.editor, pictures: fakePictures().pictures, snapshot: () => Promise.resolve(null), name: "x" }));
+    const page = mount(createElement(ViewBar, { editor: h.editor, pictures: fakePictures().pictures, snapshot: () => Promise.resolve(null), name: "x", onCopy }));
     h.editor.select([button]);
     h.editor.nudge(5, 0);
     page.click("undo");

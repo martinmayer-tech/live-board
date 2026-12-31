@@ -54,6 +54,8 @@ Each board has one owner and up to 99 other members (ADR-0093). The routes take 
 - `GET /members` gives the caller's role and the member list, owner first. Any member may read it.
 - `POST /members` takes `{ invite }` and joins the board. A used, expired, cancelled, or unknown code gets 403 `invite-invalid`, and a full board 409 `board-full`. A person who already is a member keeps their role, and the code stays open.
 - `DELETE /members/{userId}` removes a member and voids every open invite of the board. The owner can't leave and gets 409 `owner-stays`.
+- A member or viewer may send `DELETE /members/{userId}` for their own account, to leave the board (ADR-0125).
+- `DELETE /api/v1/boards/{id}` deletes the board for everyone. Only the owner may, and others get 403 `not-owner`. Each open connection closes with `not-a-member`.
 - `POST /members/{userId}` takes `{ role }`, `member` or `viewer`, and changes the role of a member (ADR-0121). It closes their connections to the board with code 4410 and reason `role-changed`. A page then joins again.
 - A viewer connects read-only. They can't add pictures, and their agent tokens only read.
 - `POST /invites` gives a code once. It lasts 7 days and admits one person. A board holds at most 20 open invites, and the next gets 409 `too-many-invites`.

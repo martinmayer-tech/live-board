@@ -37,6 +37,30 @@ test("0000139 REQ-001 AC-1 and REQ-002 AC-2: a member turns into a viewer, and f
   await expect(member.getByTestId("tool-note")).toBeVisible({ timeout: 10_000 });
 });
 
+test("0000143 REQ-001 AC-1 and AC-2: a member leaves a board, and the owner deletes it for everyone", async ({ browser }) => {
+  const board = boardId("care");
+  const owner = await signedInPage(await browser.newContext(), board, user(10));
+  await owner.getByTestId("board-title").fill(board);
+  await owner.getByTestId("board-title").press("Enter");
+  const link = await inviteFrom(owner);
+  const member = await signedInPage(await browser.newContext(), link, user(12));
+  await expect(member.getByTestId("tool-note")).toBeVisible();
+  await member.getByTestId("home-link").click();
+  const row = (page: Page) => page.getByRole("listitem").filter({ hasText: board });
+  await row(member).getByTitle("Leave").click();
+  await member.getByTestId("board-remove-yes").click();
+  await expect(row(member)).toHaveCount(0);
+  await member.goto(`/#${board}`);
+  await expect(member.getByText("You are not a member of this board.")).toBeVisible({ timeout: 10_000 });
+
+  await owner.getByTestId("home-link").click();
+  await row(owner).getByTitle("Delete").click();
+  await owner.getByTestId("board-remove-yes").click();
+  await expect(row(owner)).toHaveCount(0);
+  await owner.goto(`/#${board}`);
+  await expect(owner.getByText("You are not a member of this board.")).toBeVisible({ timeout: 10_000 });
+});
+
 test("req-004-member-page AC-1 to AC-3: an invite lets one person in, and a removal puts them out of the board and its voice", async ({ browser }) => {
   const board = boardId("members");
   const owner = await signedInPage(await browser.newContext(), board, user(10));

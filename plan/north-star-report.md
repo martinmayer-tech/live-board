@@ -4,7 +4,7 @@ summary: "What the agent built towards the north star, and what remains open."
 ---
 # North Star Report
 
-**Achieved:** 2026-12-28T12:18:20Z (tenth goal. Earlier: 2026-12-28T03:55:29Z for the eighth and ninth goals, 2026-12-21T00:16:47Z, 2026-12-20T15:02:47Z, 2026-12-19T06:47:01Z, 2026-12-18T03:35:54Z, 2026-12-16T22:58:36Z, 2026-12-15T22:55:51Z, first goal 2026-12-11T05:15:51Z, next goal 2026-12-12T03:49:21Z)
+**Achieved:** 2026-12-31T16:30:32Z (eleventh goal. Earlier: 2026-12-28T12:18:20Z, 2026-12-28T03:55:29Z for the eighth and ninth goals, 2026-12-21T00:16:47Z, 2026-12-20T15:02:47Z, 2026-12-19T06:47:01Z, 2026-12-18T03:35:54Z, 2026-12-16T22:58:36Z, 2026-12-15T22:55:51Z, first goal 2026-12-11T05:15:51Z, next goal 2026-12-12T03:49:21Z)
 **North star:** `plan/north-star.md`
 
 ## Summary
@@ -79,6 +79,19 @@ The tenth goal turned proximity chat into a service for other apps (ADR-0100). R
 - Row 93 packs the SDK into one file that another repository can install (ADR-0106).
 
 The report PR also fixed two CI faults. A program of the runner held port 443 on one address, which stopped the shared server rehearsal. The load check had no wider limit for the return of a dropped person on a full machine.
+
+The eleventh goal turned the board into a collaboration platform, in the way of FigJam and Miro (ADR-0111). Rows 98 to 110 shipped, and rows 109 and 110 joined late:
+
+- **Diagrams:** 12 shapes, text, and connectors that follow their objects. A diagram also comes from text (ADR-0112, ADR-0114, ADR-0122).
+- **Workshops:** templates, a timer, private writing, votes, and a view that others follow (ADR-0115, ADR-0117).
+- **Prototyping:** wireframe parts that link to frames, and a player for the result (ADR-0118).
+- **Alignment:** guides line up objects. Votes and an agreement scale line up opinions.
+- **Sharing:** comments, pictures, exports, a home page, and view-only access (ADR-0119 to ADR-0121).
+- **Agents:** they read and change every object through the API and the MCP server (ADR-0122).
+- **Feel:** a test holds 2,000 objects within a frame budget. The board works from the keyboard, on a touch screen, and on a trackpad (ADR-0123, ADR-0124).
+- **Care:** owners delete boards, members leave them, and anyone copies a board that they see (ADR-0125).
+
+Before this goal, the board moved to a repository of its own (ADR-0110). Rows 94 to 96 belong to the proximity service, which has its own repository. During the goal, the North Star pack moved from 0.18.0 to 0.58.0.
 
 ## Shipped features
 
@@ -171,6 +184,20 @@ The report PR also fixed two CI faults. A program of the runner held port 443 on
 | 91 | 0000122-shared-server-deployment | Shared server deployment | [#112](https://github.com/martinmayer-tech/proximity-chat-whiteboard/pull/112) | 0.86.0 |
 | 92 | 0000123-service-load-check | Service load check | [#114](https://github.com/martinmayer-tech/proximity-chat-whiteboard/pull/114) | 0.87.0 |
 | 93 | 0000126-sdk-package | SDK package | [#115](https://github.com/martinmayer-tech/proximity-chat-whiteboard/pull/115) | 0.88.0 |
+| 97 | 0000130-own-repository | Own repository | none, the first commit | 0.91.0 |
+| 98 | 0000131-drawing-toolkit | Drawing toolkit | [#11](https://github.com/martinmayer-tech/live-board/pull/11) | 0.92.0 |
+| 99 | 0000132-connected-diagrams | Connected diagrams | [#12](https://github.com/martinmayer-tech/live-board/pull/12) | 0.93.0 |
+| 100 | 0000133-frames-and-templates | Frames and templates | [#13](https://github.com/martinmayer-tech/live-board/pull/13) | 0.94.0 |
+| 101 | 0000134-ink-and-stamps | Ink and stamps | [#14](https://github.com/martinmayer-tech/live-board/pull/14) | 0.95.0 |
+| 102 | 0000135-workshop-tools | Workshop tools | [#15](https://github.com/martinmayer-tech/live-board/pull/15) | 0.96.0 |
+| 103 | 0000136-prototypes | Prototypes | [#16](https://github.com/martinmayer-tech/live-board/pull/16) | 0.97.0 |
+| 104 | 0000137-comments | Comments | [#17](https://github.com/martinmayer-tech/live-board/pull/17) | 0.98.0 |
+| 105 | 0000138-pictures-and-export | Pictures and export | [#18](https://github.com/martinmayer-tech/live-board/pull/18) | 0.99.0 |
+| 106 | 0000139-board-home-and-roles | Board home and roles | [#20](https://github.com/martinmayer-tech/live-board/pull/20) | 0.100.0 |
+| 107 | 0000140-agent-parity | Agent parity | [#21](https://github.com/martinmayer-tech/live-board/pull/21) | 0.101.0 |
+| 108 | 0000141-scale-and-access | Scale and access | [#22](https://github.com/martinmayer-tech/live-board/pull/22) | 0.102.0 |
+| 109 | 0000142-touch-and-trackpad | Touch and trackpad | [#23](https://github.com/martinmayer-tech/live-board/pull/23) | 0.103.0 |
+| 110 | 0000143-board-care | Board care | [#24](https://github.com/martinmayer-tech/live-board/pull/24) | 0.104.0 |
 
 ## Decisions
 
@@ -282,6 +309,26 @@ The report PR also fixed two CI faults. A program of the runner held port 443 on
 | ADR-0104 | Shared server deployment | agent |
 | ADR-0105 | Service load check | agent |
 | ADR-0106 | SDK package | agent |
+| ADR-0107 | App-owned setup | human |
+| ADR-0108 | Versioned contract | agent |
+| ADR-0109 | Facing and who is talking | human and agent |
+| ADR-0110 | Own repository | human and agent |
+| ADR-0111 | Eleventh goal rows | agent, on a goal that the human set |
+| ADR-0112 | Elements beside notes | agent |
+| ADR-0113 | Board editor apart from drawing | agent |
+| ADR-0114 | Connectors by reference | agent |
+| ADR-0115 | Frames hold by place | agent |
+| ADR-0116 | Ink as shares of a box | agent |
+| ADR-0117 | A session in the board | agent |
+| ADR-0118 | Frames that play | agent |
+| ADR-0119 | Comments in the document | agent |
+| ADR-0120 | Pictures beside the document | agent |
+| ADR-0121 | A home page and viewers | agent |
+| ADR-0122 | Agents work with every object | agent |
+| ADR-0123 | Draw only what shows | agent |
+| ADR-0124 | Two fingers move the board | agent |
+| ADR-0125 | A deleted board keeps its name | agent |
+| ADR-0126 | The mutation run of the page in parts | agent |
 
 ## Stops
 
@@ -302,20 +349,17 @@ The report PR also fixed two CI faults. A program of the runner held port 443 on
 | 0000109 | medium | Ownership transfer |
 | 0000111 | medium | Event stream limits |
 | 0000112 | medium | Mutation run time |
-| 0000125 | medium | A relay of its own |
 | 0000101 | low | Cursor redraw cost |
 | 0000103 | low | Shared limit imports |
 | 0000104 | low | Web header hardening |
 | 0000106 | low | Token table growth |
-| 0000110 | low | Board list |
 | 0000113 | low | Scan value cleanup |
-| 0000124 | low | Chromium audio address |
 
 Four items need the human:
 
 - The first install on the real server. `deploy/shared-server/README.md` holds the steps, and only the owner can do the DNS and firewall steps.
 - The Event Storming changes. They belong to the roadmap of that repository.
-- The settings of the GitHub repository. `main` has no protection, and GitHub's secret scanning is off. The steps are in `.github/rulesets/README.md`.
-- 14 open Dependabot pull requests, #79 to #87 and #95 to #99. The check `squash-before-main` refuses their branches.
+- The settings of the GitHub repository. `main` has no protection. The steps are in `.github/rulesets/README.md`.
+- Nine open Dependabot pull requests, #1 to #9.
 
 Row 81 (0000080, accept Yjs history growth) closed with no change, because the history reset of row 62 holds the heap flat.

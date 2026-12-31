@@ -225,8 +225,8 @@ describe("req-001-home-and-session-controls: the home page", () => {
     { id: "a-1", title: "Launch plan", role: "owner", at: Date.now() },
     { id: "b-2", title: "", role: "viewer", at: 0 },
   ];
-  const open = async (load: () => Promise<BoardEntry[]>) => {
-    const home = mount(createElement(HomePage, { load }));
+  const open = async (load: () => Promise<BoardEntry[]>, remove: (board: BoardEntry) => Promise<void> = () => Promise.resolve()) => {
+    const home = mount(createElement(HomePage, { load, remove }));
     home.text();
     await new Promise((resolve) => setTimeout(resolve, 0));
     return home;
@@ -242,6 +242,24 @@ describe("req-001-home-and-session-controls: the home page", () => {
     expect(cards()).toEqual(["#a-1"]);
     search("nowhere");
     expect(home.text()).toContain("No board matches.");
+  });
+
+  it("0000143 REQ-001 AC-1 to AC-3: asks before a board goes, and keeps it after a failure", async () => {
+    const local = { id: "c-3", title: "Local", at: 5 };
+    const remove = vi.fn<(board: BoardEntry) => Promise<void>>().mockRejectedValueOnce(new Error("down")).mockResolvedValue();
+    const home = await open(() => Promise.resolve([...boards, local]), remove);
+    const buttons = () => home.all((props) => props["data-testid"] === "board-remove");
+    expect(buttons().map((props) => props["title"])).toEqual(["Delete", "Leave", "Forget"]);
+    call(buttons()[0], "onClick");
+    expect(home.text()).toContain("Delete this board for everyone?");
+    home.click("board-remove-no");
+    expect([remove.mock.calls.length, buttons().length]).toEqual([0, 3]);
+    call(buttons()[0], "onClick");
+    home.click("board-remove-yes");
+    await vi.waitFor(() => expect(home.text()).toContain("That didn't work."));
+    home.click("board-remove-yes");
+    await vi.waitFor(() => expect(home.all((props) => props["data-testid"] === "board-card")).toHaveLength(2));
+    expect(remove).toHaveBeenLastCalledWith(boards[0]);
   });
 
   it("says when there are no boards, and loads again after a failure", async () => {

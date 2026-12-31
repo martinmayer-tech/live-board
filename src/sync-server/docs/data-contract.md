@@ -136,6 +136,23 @@ One row per picture of a board (ADR-0120).
 **Indexes:**
 - Primary key on `(board, id)`.
 
+### Table `board_deletions`
+
+One row per board that its owner deleted (ADR-0125).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | a board name `board:{id}`, primary key |
+| deleted_by | text | no | none | the account of the owner |
+| deleted_at | timestamptz | no | `now()` | none |
+| purged_at | timestamptz | yes | none | the time when a server erased the contents |
+
+**Indexes:**
+- Primary key on `board`.
+- `board_deletions_due` on `deleted_at`, for rows without `purged_at`.
+
+To bring a board back while `purged_at` is empty, an operator deletes its row. The operator then adds the owner to `board_members` in the same transaction.
+
 ## Invariants
 
 - Only `board-model` functions write the `notes` root.
@@ -148,7 +165,9 @@ One row per picture of a board (ADR-0120).
 - A board has one owner at most. The first signed-in person to open a board with no member becomes its owner.
 - An account owns at most 200 boards. A board holds at most 100 members and 20 open invites.
 - An invite admits one person, then the server deletes it. A removal deletes every open invite of the board.
-- The pictures of one board weigh at most 200 MiB. Nothing deletes a picture.
+- The pictures of one board weigh at most 200 MiB.
+- Nobody opens or joins a board with a row in `board_deletions`. The row stays for good.
+- A server erases the state, the archive, and the pictures of a board 30 days after its deletion.
 
 ## Migration History
 
@@ -161,3 +180,4 @@ One row per picture of a board (ADR-0120).
 | M-005 | 0.5.0 | Create `board_members` and `board_invites` (migration `0004`) | applied | no |
 | M-006 | 0.6.0 | Create `board_pictures` (migration `0005`) | applied | no |
 | M-007 | 0.7.0 | Add the role `viewer`, a role on invites, and `board_documents.title` (migration `0006`) | applied | no |
+| M-008 | 0.8.0 | Create `board_deletions` (migration `0007`) | applied | no |

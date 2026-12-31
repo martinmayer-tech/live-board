@@ -51,6 +51,8 @@ export interface MembershipStore {
   setRole(board: string, userId: string, role: GivenRole): Promise<boolean>;
   /** Removes a member and voids the board's open invites. False for the owner or a person who isn't a member. */
   remove(board: string, userId: string): Promise<boolean>;
+  /** Removes everyone, voids the invites, and keeps the board name closed for good. The former members, or null unless the person owns the board. */
+  deleteBoard(board: string, ownerId: string): Promise<string[] | null>;
   /** Records an invite by its hash. False when the board already holds `MAX_OPEN_INVITES`. */
   createInvite(board: string, codeHash: Buffer, expiresAt: Date, role?: GivenRole): Promise<boolean>;
   cancelInvites(board: string): Promise<void>;
@@ -79,6 +81,7 @@ export function memberName(name: string): string {
 export function createMemoryMembership(): MembershipStore {
   const boards = new Map<string, Map<string, BoardMember>>();
   const invites = new Map<string, Map<string, { expiresAt: Date; role: GivenRole }>>();
+  const deleted = new Set<string>();
   const membersOf = (board: string) => boards.get(board) ?? new Map<string, BoardMember>();
   const roleOf = (board: string, userId: string) => membersOf(board).get(userId)?.role ?? null;
   const add = (board: string, person: Person, role: BoardRole) => {
@@ -96,7 +99,7 @@ export function createMemoryMembership(): MembershipStore {
     open(board, person) {
       const role = roleOf(board, person.userId);
       if (role) return Promise.resolve(role);
-      if (membersOf(board).size > 0) return Promise.resolve("not-a-member");
+      if (deleted.has(board) || membersOf(board).size > 0) return Promise.resolve("not-a-member");
       const owned = [...boards.values()].filter((members) => members.get(person.userId)?.role === "owner").length;
       if (owned >= MAX_OWNED_BOARDS) return Promise.resolve("too-many-boards");
       add(board, person, "owner");
@@ -126,6 +129,14 @@ export function createMemoryMembership(): MembershipStore {
       invites.delete(board);
       return Promise.resolve(true);
     },
+    deleteBoard(board, ownerId) {
+      if (roleOf(board, ownerId) !== "owner") return Promise.resolve(null);
+      const former = [...membersOf(board).keys()];
+      boards.delete(board);
+      invites.delete(board);
+      deleted.add(board);
+      return Promise.resolve(former);
+    },
     createInvite(board, codeHash, expiresAt, role = "member") {
       const open = openInvites(board);
       if (open.size >= MAX_OPEN_INVITES) return Promise.resolve(false);
@@ -142,7 +153,8 @@ export function createMemoryMembership(): MembershipStore {
       const open = openInvites(board);
       const key = codeHash.toString("hex");
       const invite = open.get(key);
-      if (!invite) return Promise.resolve("invite-invalid");
+      // The owner may have deleted the board while they also made an invite.
+      if (!invite || deleted.has(board)) return Promise.resolve("invite-invalid");
       if (membersOf(board).size >= MAX_MEMBERS) return Promise.resolve("board-full");
       open.delete(key);
       add(board, person, invite.role);

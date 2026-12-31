@@ -201,6 +201,8 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `share`, `share-menu`, `board-file` | Files out and in | The board draws. The menu shows when open |
 | `home`, `new-board`, `start-{template}`, `board-card` | The home page, its starts, and one card per board | The address names no board |
 | `home-link`, `board-title` | The way home, and the board name | The board draws |
+| `board-remove`, `board-remove-yes`, `board-remove-no` | Delete, leave, or forget a board, and the question before it | The home page lists a board |
+| `copy-board` | Copies the board to a new one | The menu for files is open |
 | `view-only` | The words "View only" | The person is a viewer |
 | `diagram-open`, `diagram-dialog`, `diagram-text`, `diagram-add` | A flowchart from text | The gallery of a board is open |
 | `keys`, `key-list` | The list of keys | A board is open |

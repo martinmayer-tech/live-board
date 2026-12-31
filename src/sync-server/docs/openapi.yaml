@@ -405,6 +405,27 @@ paths:
         "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the delete route
+      operationId: preflightBoard
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete the board for everyone, and close its connections (ADR-0125)
+      description: Only the owner deletes a board. Nobody opens its name again, and the server erases the contents after 30 days.
+      operationId: deleteBoard
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/members:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -507,7 +528,7 @@ paths:
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
     delete:
-      summary: Remove a member, void the open invites, and close the person's connections to the board
+      summary: Remove a member or leave the board, void the open invites, and close the person's connections to the board
       operationId: removeMember
       security: [{ personToken: [] }]
       responses:
