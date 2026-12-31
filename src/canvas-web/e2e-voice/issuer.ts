@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
-export const ISSUER = "http://issuer.test/realms/live-board";
+export const ISSUER = "https://issuer.test/realms/live-board";
 export const AUDIENCE = "proximity-chat";
 
 export interface TokenOptions {

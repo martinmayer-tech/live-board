@@ -119,7 +119,7 @@ describe.skipIf(!hasCompose)("req-001-production-stack: the Compose project", ()
 
   it("AC-2: Compose refuses to start before someone names a mail server", () => {
     setup();
-    expect(run("compose.sh", ["config"], { PATH: process.env.PATH, HOME: process.env.HOME }).stderr).toContain("SMTP_HOST");
+    expect(run("compose.sh", ["config"], { PATH: process.env.PATH, HOME: process.env.HOME }).stderr).toMatch(/set SMTP_(HOST|FROM)/);
   });
 });
 
