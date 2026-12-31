@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Logger } from "pino";
+import { BOARD_ID } from "board-model";
 import { isAgentToken } from "./agent-tokens.ts";
 import { AuthUnavailable, type TokenCheck } from "./auth.ts";
 import { tooManyRequests } from "./board-routes.ts";
@@ -7,7 +8,7 @@ import { allowPage, bearer, pathOf, readBody, refuseCheck, RouteError, send, sen
 import type { MembershipStore } from "./membership.ts";
 import { MAX_PICTURE_BYTES, pictureId, pictureType, type PictureStore } from "./pictures.ts";
 
-const PATH = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})\/pictures(?:\/([A-Za-z0-9_-]{43}))?$/;
+const PATH = new RegExp(`^/api/v1/boards/(${BOARD_ID})/pictures(?:/([A-Za-z0-9_-]{43}))?$`);
 
 export interface PictureRouteOptions {
   pictures: PictureStore;

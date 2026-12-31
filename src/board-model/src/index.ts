@@ -1,7 +1,7 @@
+export { BOARD_ID, BOARD_ID_PATTERN, ID_PATTERN, ITEM_ID, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL } from "./address.ts";
 export {
   BoardModelError,
   COLOUR_PATTERN,
-  ID_PATTERN,
   MAX_SIZE,
   MAX_TEXT_LENGTH,
   MIN_SIZE,

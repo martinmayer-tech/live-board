@@ -50,3 +50,5 @@ The human asked for mutation testing, to show that unit tests catch faults. Cove
 On 2026-12-20, the first CI run failed a speed check under Stryker instrumentation. Six pure speed checks now skip when Stryker sets `STRYKER_MUTATOR_WORKER`. The normal test run still runs them.
 
 On 2026-12-31, ADR-0126 split the job of `canvas-web` into three parts with one score.
+
+On 2026-12-31, ADR-0128 split the nightly run of `sync-server` into six parts with one score.

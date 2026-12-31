@@ -1,6 +1,7 @@
 name: Mutation nightly
 
-# sync-server mutation takes one to two hours, so it runs nightly and after each merge (ADR-0082).
+# sync-server mutation takes hours of machine time, so it runs nightly and after each merge (ADR-0082).
+# Six jobs share its files, and one job gives the score of them all (ADR-0128).
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -8,13 +9,22 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# The score of an older commit is of no use once a newer one is on main.
+concurrency:
+  group: mutation-nightly
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
-  mutation:
+  mutation-part:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ 1, 2, 3, 4, 5, 6 ]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -28,5 +38,36 @@ jobs:
       # The pinned commit of the service, which its own repository builds and tests (ADR-0110).
       - name: Get the proximity service
         run: echo "PROXIMITY_CONTEXT=$(pnpm --silent run proximity)" >> "$GITHUB_ENV"
-      - name: sync-server mutation tests
-        run: pnpm --filter sync-server run mutation
+      - name: Mutation tests of one part of sync-server
+        env:
+          PART: ${{ matrix.part }}
+        run: pnpm --filter sync-server run mutation:part "$PART" 6
+      - name: Keep the report of the part
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation-part-${{ matrix.part }}
+          path: src/sync-server/reports/mutation/part-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # One score over all parts, against the floor in stryker.config.json. It runs and fails when a part is missing.
+  mutation-score:
+    if: ${{ !cancelled() }}
+    needs: mutation-part
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: mutation-part-*
+          path: src/sync-server/reports/mutation
+          merge-multiple: true
+      - name: Score of all parts of sync-server
+        working-directory: src/sync-server
+        run: node ../../.github/scripts/mutation-parts.ts score 6

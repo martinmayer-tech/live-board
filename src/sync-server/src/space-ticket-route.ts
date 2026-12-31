@@ -1,12 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Logger } from "pino";
+import { BOARD_ID } from "board-model";
 import { isAgentToken } from "./agent-tokens.ts";
 import { AuthUnavailable, type TokenCheck } from "./auth.ts";
 import { allowPage, bearer, pathOf, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
 import type { MembershipStore } from "./membership.ts";
 import { SpaceFault, type ProximityClient } from "./proximity.ts";
 
-const PATH = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})\/space-ticket$/;
+const PATH = new RegExp(`^/api/v1/boards/(${BOARD_ID})/space-ticket$`);
 
 export interface SpaceTicketRouteOptions {
   /** Undefined without the settings of the service. The route then answers 503. */

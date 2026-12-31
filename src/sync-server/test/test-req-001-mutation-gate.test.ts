@@ -29,16 +29,17 @@ describe("req-001-mutation-gate: each package runs Stryker with a floor", () => 
     const ci = read("../../../.github/workflows/app-ci.yml");
     expect(ci).toMatch(/\n {2}mutation:\n/);
     expect(ci).toMatch(/package: \[ agent-mcp, board-model \]/);
-    const parts = /\n {2}mutation-part:\n[\s\S]*?timeout-minutes: 30[\s\S]*?part: \[ (.+) \]/.exec(ci)?.[1]?.split(", ") ?? [];
-    expect(parts).toEqual(["1", "2", "3"]);
-    expect(ci).toContain(`run mutation:part "$PART" ${parts.length}\n`);
-    expect(ci).toMatch(/\n {2}mutation-score:\n {4}if: \$\{\{ !cancelled\(\) \}\}\n {4}needs: mutation-part\n/);
-    expect(ci).toContain(`mutation-parts.ts score ${parts.length}\n`);
     expect(ci).toMatch(/mutation:[\s\S]*?timeout-minutes: 30/);
     expect(ci).toContain("run mutation");
     const nightly = read("../../../.github/workflows/mutation-nightly.yml");
     expect(nightly).toContain("schedule:");
-    expect(nightly).toContain("timeout-minutes: 180");
-    expect(nightly).toContain("pnpm --filter sync-server run mutation");
+    expect(nightly).toMatch(/\nconcurrency:\n {2}group: mutation-nightly\n {2}cancel-in-progress: true\n/);
+    for (const [workflow, count] of [[ci, 3], [nightly, 6]] as const) {
+      const listed = /\n {2}mutation-part:\n[\s\S]*?timeout-minutes: \d+[\s\S]*?part: \[ (.+) \]/.exec(workflow)?.[1]?.split(", ") ?? [];
+      expect(listed).toEqual(Array.from({ length: count }, (_, i) => String(i + 1)));
+      expect(workflow).toContain(`run mutation:part "$PART" ${count}\n`);
+      expect(workflow).toMatch(/\n {2}mutation-score:\n {4}if: \$\{\{ !cancelled\(\) \}\}\n {4}needs: mutation-part\n/);
+      expect(workflow).toContain(`mutation-parts.ts score ${count}\n`);
+    }
   });
 });

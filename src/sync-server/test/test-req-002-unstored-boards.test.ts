@@ -42,7 +42,7 @@ function countedStore() {
 
 /** A person stays on the board while one store of their edit fails, and the store then recovers. */
 async function editThroughOutage(counted: ReturnType<typeof countedStore>, storeRetryMs: number) {
-  harness = await startAgentHarness({ store: counted.store, storeRetryMs });
+  harness = await startAgentHarness({ store: counted.store, storeRetryMs, storeDebounceMs: 300 });
   const visit = await visitBoard(harness, "alpha", await harness.issuer.token("ada"));
   counted.flaky.setFailing(true);
   createNote(visit.doc, { x: 1, y: 2, text: "kept" });
@@ -80,7 +80,8 @@ describe("req-002-reset-safety: an unstored board gets stored", () => {
     harness = await startAgentHarness({
       store: counted.store,
       storeRetryMs: NEVER_RETRY,
-      history: { ratio: 0.1, forceRatio: 1e9, minBytes: 0, quietMs: 2500 },
+      storeDebounceMs: 300,
+      history: { ratio: 0.1, forceRatio: 1e9, minBytes: 0, quietMs: 700 },
     });
     const token = await harness.issuer.token("ada");
     const visit = await visitBoard(harness, "alpha", token);
@@ -118,15 +119,16 @@ describe("req-002-reset-safety: an unstored board gets stored", () => {
     harness = await startAgentHarness({
       store: counted.store,
       storeRetryMs: 200,
-      history: { ratio: 0.1, forceRatio: 1e9, minBytes: 0, quietMs: 2500 },
+      storeDebounceMs: 300,
+      history: { ratio: 0.1, forceRatio: 1e9, minBytes: 0, quietMs: 700 },
     });
     const token = await harness.issuer.token("ada");
     const visit = await visitBoard(harness, "alpha", token);
     createNote(visit.doc, { x: 1, y: 2, text: "one" });
     await vi.waitFor(() => expect(counted.texts()).toEqual(["one"]), { timeout: 5000 });
     createNote(visit.doc, { x: 1, y: 2, text: "two" });
-    // The second store starts after 2 s and hangs. The quiet check starts the reset meanwhile.
-    await new Promise((resolve) => setTimeout(resolve, 6000));
+    // The second store starts after 300 ms and hangs. The quiet check starts the reset meanwhile.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     release();
     await vi.waitFor(() => expect(order).toEqual(["store", "reset"]), { timeout: 3000 });
     visit.leave();

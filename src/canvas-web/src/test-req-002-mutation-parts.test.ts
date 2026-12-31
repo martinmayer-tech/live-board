@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { mutatedFiles, scoreOf, splitFiles, type Report } from "../mutation-parts.ts";
+import { mutatedFiles, scoreOf, splitFiles, type Report } from "../../../.github/scripts/mutation-parts.ts";
 
 const config = JSON.parse(readFileSync(new URL("../stryker.config.json", import.meta.url), "utf8")) as { mutate: string[] };
 const report = (file: string, ...states: string[]): Report => ({ files: { [file]: { mutants: states.map((status) => ({ status })) } } });

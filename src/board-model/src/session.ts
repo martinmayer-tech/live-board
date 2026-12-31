@@ -1,5 +1,6 @@
 import * as Y from "yjs";
-import { ID_PATTERN, generateId } from "./notes.ts";
+import { ID_PATTERN } from "./address.ts";
+import { generateId } from "./notes.ts";
 
 /** What a group does together right now: a timer, private writing, a vote, and a view to follow (ADR-0117). */
 export const SESSION_ROOT = "session";

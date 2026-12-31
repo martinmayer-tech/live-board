@@ -1,6 +1,7 @@
+import { ID_PATTERN } from "./address.ts";
 import * as Y from "yjs";
 import {
-  BoardModelError, COLOUR_PATTERN, ID_PATTERN, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
+  BoardModelError, COLOUR_PATTERN, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
 } from "./notes.ts";
 import { POSITION_LIMIT } from "./presence.ts";
 

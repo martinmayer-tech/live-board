@@ -1,0 +1,5 @@
+{
+  "extends": "../../src/sync-server/tsconfig.json",
+  "compilerOptions": { "typeRoots": ["../../src/sync-server/node_modules/@types"] },
+  "include": ["*.ts"]
+}

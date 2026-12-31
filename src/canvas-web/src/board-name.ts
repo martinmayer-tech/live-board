@@ -1,6 +1,7 @@
+import { BOARD_ID_PATTERN } from "board-model";
+
 export const DEFAULT_BOARD_NAME = "board:lobby";
 
-const BOARD_ID_PATTERN = /^[a-z0-9-]{1,64}$/;
 /** An invite link is `#{board}?invite={code}`. Servers never see a fragment, so no log holds the code (ADR-0093). */
 const INVITE_HASH = /^#([^?]+)\?invite=([A-Za-z0-9_-]{43})$/;
 

@@ -21,6 +21,7 @@ async function startServer(): Promise<SyncServer> {
     logger: pino({ level: "silent" }),
     auth: { disabled: true },
     history: HISTORY,
+    storeDebounceMs: 300,
   });
   servers.push(server);
   await server.listen();

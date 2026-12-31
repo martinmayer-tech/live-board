@@ -1,13 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Logger } from "pino";
 import { z } from "zod";
+import { BOARD_ID } from "board-model";
 import { isAgentToken } from "./agent-tokens.ts";
 import { AuthUnavailable, type TokenCheck } from "./auth.ts";
 import { tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, readJson, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
 import { hashInvite, INVITE_MS, newInviteCode, type BoardRole, type MembershipStore } from "./membership.ts";
 
-const PATH = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})(?:\/(?:(members)(?:\/([^/]+))?|(invites)))?$/;
+const PATH = new RegExp(`^/api/v1/boards/(${BOARD_ID})(?:/(?:(members)(?:/([^/]+))?|(invites)))?$`);
 const MAX_BODY_BYTES = 4096;
 
 const givenRole = z.enum(["member", "viewer"]);

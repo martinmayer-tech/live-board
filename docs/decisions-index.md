@@ -132,6 +132,8 @@
 | [ADR-0124](adr/0124-two-fingers-move-the-board.md) | Two fingers move the board | accepted |
 | [ADR-0125](adr/0125-a-deleted-board-keeps-its-name.md) | A deleted board keeps its name | accepted |
 | [ADR-0126](adr/0126-mutation-run-in-parts.md) | The mutation run of the page in parts | accepted |
+| [ADR-0127](adr/0127-backlog-in-four-bundles.md) | The backlog in four bundles | accepted |
+| [ADR-0128](adr/0128-server-mutation-run-in-parts.md) | The mutation run of the server in parts | accepted |
 
 ## Status key
 

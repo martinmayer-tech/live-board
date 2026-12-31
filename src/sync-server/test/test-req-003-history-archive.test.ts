@@ -45,7 +45,7 @@ async function freshDatabase(): Promise<string> {
 async function startServer(url: string): Promise<SyncServer> {
   const store = await openBoardStore(url, silent);
   stores.push(store);
-  const server = createSyncServer({ port: 0, logger: silent, store, auth: { disabled: true }, history: HISTORY });
+  const server = createSyncServer({ port: 0, logger: silent, store, auth: { disabled: true }, history: HISTORY, storeDebounceMs: 300 });
   servers.push(server);
   await server.listen();
   return server;

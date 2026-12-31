@@ -61,7 +61,7 @@ function holdNextStore(held: ReturnType<typeof heldResets>) {
 /** Starts a reset while the live board holds an edit that no store has written. */
 async function resetWithFreshEdit(held: ReturnType<typeof heldResets>) {
   const gate = holdNextStore(held);
-  harness = await startAgentHarness({ store: held.store, history: ALWAYS, storeRetryMs: 100 });
+  harness = await startAgentHarness({ store: held.store, history: ALWAYS, storeRetryMs: 100, storeDebounceMs: 300 });
   const visit = await visitBoard(harness, "alpha", await harness.issuer.token("ada"));
   createNote(visit.doc, { x: 1, y: 1, text: "stored" });
   await vi.waitFor(() => expect(gate.waiting()).toBe(true), { timeout: 4000 });
@@ -88,7 +88,7 @@ describe("req-002-reset-failure: a failed reset keeps every edit", () => {
     const held = heldResets();
     const visit = await resetWithFreshEdit(held);
     // The debounced store of the fresh edit runs during the reset, and writes nothing.
-    await new Promise((resolve) => setTimeout(resolve, 2300));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(held.texts()).toEqual(["stored"]);
     held.calls[0]!.fail();
     await vi.waitFor(() => expect(held.texts()).toEqual(["fresh", "stored"]), { timeout: 1500 });

@@ -2,7 +2,8 @@ import type * as Y from "yjs";
 import { KINDS, isElementKind, rulesOf } from "./elements.ts";
 import type { Rule } from "./elements.ts";
 import { NOTE_FIELDS, addItem, listItems, topZ, updateItems, type BoardItem, type ItemPatch, type NewItem } from "./items.ts";
-import { BoardModelError, ID_PATTERN, generateId, listNotes, type Note } from "./notes.ts";
+import { ID_PATTERN } from "./address.ts";
+import { BoardModelError, generateId, listNotes, type Note } from "./notes.ts";
 import { isPrivate, readSession } from "./session.ts";
 
 /** One object with its id and kind. A field at its default is left out, so a list stays short (ADR-0122). */

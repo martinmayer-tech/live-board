@@ -1,7 +1,8 @@
-// Runs the mutation tests of this package in parts beside each other, and gives one score for all of them (ADR-0126).
+// Runs the mutation tests of a package in parts beside each other, and gives one score for all of them (ADR-0126, ADR-0128).
+// Start it in the folder of the package.
 //
-//   node mutation-parts.ts run <part> <parts>   mutates the files of one part, and writes its report
-//   node mutation-parts.ts score <parts>        reads every report, and fails below the floor of stryker.config.json
+//   node ../../.github/scripts/mutation-parts.ts run <part> <parts>   mutates the files of one part, and writes its report
+//   node ../../.github/scripts/mutation-parts.ts score <parts>        reads every report, and fails below the floor of stryker.config.json
 import { spawnSync } from "node:child_process";
 import { globSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -80,7 +81,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, ...numbers] = process.argv.slice(2);
   const parts = Number(numbers.at(-1));
   if ((command !== "run" && command !== "score") || !Number.isInteger(parts) || parts < 1) throw new Error("Use: run <part> <parts>, or score <parts>.");
-  process.chdir(fileURLToPath(new URL(".", import.meta.url)));
   const config = JSON.parse(readFileSync("stryker.config.json", "utf8")) as Config;
   const split = splitFiles(mutatedFiles(config.mutate), parts);
   process.exitCode = command === "run" ? run(config, Number(numbers[0]), split) : score(config, split);

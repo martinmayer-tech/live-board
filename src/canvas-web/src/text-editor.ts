@@ -1,11 +1,10 @@
-import type { TextItem, TextEdit } from "board-model";
+import { MAX_TEXT_LENGTH, type TextItem, type TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
 import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
 import { FRAME_TITLE, frameTitleBox } from "./item-shape.ts";
 
-const MAX_TEXT = 2000;
 const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
 
 /** Where the textarea of an item goes, in world units. */
@@ -25,7 +24,7 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
   element.className = item.kind === "note" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";
   element.ariaLabel = "Text";
-  element.maxLength = MAX_TEXT;
+  element.maxLength = MAX_TEXT_LENGTH;
   element.value = edit.text;
   let camera: Camera;
   let current = item;
