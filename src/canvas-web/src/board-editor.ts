@@ -87,6 +87,11 @@ const point = (end: "from" | "to", { x, y }: Point): ItemPatch => ({ [`${end}X`]
 
 /** Turns presses, keys, and buttons into board-model writes. It owns the tool, the selection, and undo (ADR-0113). */
 export class BoardEditor {
+  /** The mark on each new item during private writing, and `""` outside it (ADR-0117). */
+  author = "";
+  /** Takes a press on an item in place of the selection, such as a vote. Returns false to leave it. */
+  onPick: ((item: BoardItem) => boolean) | null = null;
+  private picked = false;
   readonly state = new Store<BoardState>(START_STATE);
   private selected: ReadonlySet<string> = new Set();
   private gesture: { pointerId: number; run: Gesture } | null = null;
@@ -124,6 +129,11 @@ export class BoardEditor {
   readonly focusAfterPointer = (e: { detail: number }): void => {
     if (e.detail > 0 && !this.text) this.focus();
   };
+
+  /** The items as this page shows them. */
+  get itemsShown(): readonly BoardItem[] {
+    return this.surface.items;
+  }
 
   get isWriting(): boolean {
     return this.text !== null;
@@ -270,17 +280,22 @@ export class BoardEditor {
     this.paste(withContents(this.surface.items, this.selectedItems()), PASTE_STEP, PASTE_STEP);
   }
 
-  private paste(items: readonly BoardItem[], dx: number, dy: number): void {
+  /** A template says what a group will do, so `author` leaves it in sight during private writing. */
+  private paste(items: readonly BoardItem[], dx: number, dy: number, author = this.author): void {
     if (items.length === 0) return;
-    this.step(() => this.select(pasteItems(this.doc, items, dx, dy)));
+    this.step(() => {
+      const ids = pasteItems(this.doc, items, dx, dy);
+      if (this.author) updateItems(this.doc, new Map(ids.map((id) => [id, { by: author }])));
+      this.select(ids);
+    });
   }
 
   /** Adds items around the middle of the view, selects them, and brings them into sight. */
-  insert(items: readonly BoardItem[]): void {
+  insert(items: readonly BoardItem[], author = this.author): void {
     const box = unionOf(items);
     if (!box) return;
     const middle = this.viewMiddle();
-    this.paste(items, middle.x - box.x - box.w / 2, middle.y - box.y - box.h / 2);
+    this.paste(items, middle.x - box.x - box.w / 2, middle.y - box.y - box.h / 2, author);
   }
 
   /** Adds a ready board beside what is there, and shows it whole. */
@@ -288,8 +303,8 @@ export class BoardEditor {
     const box = unionOf(items);
     if (!box) return;
     const board = unionOf(this.surface.items);
-    if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y);
-    else this.insert(items);
+    if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y, "");
+    else this.insert(items, "");
     this.setTool({ name: "select" });
     this.zoomFit(this.selectedItems());
     this.select([]);
@@ -333,7 +348,7 @@ export class BoardEditor {
     let id = "";
     this.step(() =>
       this.doc.transact(() => {
-        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false });
+        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author });
         this.addConnector({ ...endAt("from", item.id, side), ...endAt("to", id, "auto") });
       }),
     );
@@ -532,6 +547,8 @@ export class BoardEditor {
   }
 
   doubleClick(world: Point): void {
+    // Two quick presses on a note are two votes.
+    if (this.picked) return;
     if (this.state.get().tool.name !== "select") return;
     const item = itemAt(this.surface.items, world, PRESS_REACH / this.surface.camera.zoom);
     if (item) this.openText(item.id);
@@ -542,13 +559,14 @@ export class BoardEditor {
   private create(item: NewItem): void {
     let id = "";
     this.undoer.stopCapturing();
-    tryWrite(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item })));
+    tryWrite(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item, by: this.author })));
     this.setTool({ name: "select" });
     this.select([id]);
     this.openText(id);
   }
 
   private gestureFor(e: PointerEvent, world: Point): Gesture | null {
+    this.picked = false;
     const { tool } = this.state.get();
     // The middle and right buttons pan with any tool, even over an item.
     if (e.button === 1 || e.button === 2 || tool.name === "hand" || this.spaceDown) return this.pan(e);
@@ -618,6 +636,8 @@ export class BoardEditor {
       this.select([]);
       return this.pan(e);
     }
+    this.picked = this.onPick?.(item) ?? false;
+    if (this.picked) return null;
     const members = withGroups(this.surface.items, [item.id]);
     if (e.shiftKey) {
       const rest = [...this.selected].filter((id) => !members.has(id));

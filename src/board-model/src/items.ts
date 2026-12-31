@@ -19,7 +19,7 @@ const NOTE_FIELDS: ReadonlyMap<string, Rule<unknown>> = new Map<string, Rule<unk
 ]);
 
 export function noteItem(note: Note): NoteItem {
-  return { kind: "note", z: 0, group: "", locked: false, fontSize: 14, ...note };
+  return { kind: "note", z: 0, group: "", locked: false, by: "", fontSize: 14, ...note };
 }
 
 /** Back to front. Frames lie behind everything else. Items at the same height keep the order of their ids, so every page draws alike. */

@@ -122,6 +122,7 @@
 | [ADR-0114](adr/0114-connectors-by-reference.md) | Connectors by reference | accepted |
 | [ADR-0115](adr/0115-frames-hold-by-place.md) | Frames hold by place | accepted |
 | [ADR-0116](adr/0116-ink-as-shares-of-a-box.md) | Ink as shares of a box | accepted |
+| [ADR-0117](adr/0117-a-session-in-the-board.md) | A session in the board | accepted |
 
 ## Status key
 

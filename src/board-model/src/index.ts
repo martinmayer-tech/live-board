@@ -27,13 +27,19 @@ export {
   USER_COLOURS,
   colourForUser,
   parseCursor,
+  parseView,
   readPresence,
   stampPresence,
   visibleName,
 } from "./presence.ts";
-export type { Cursor, Presence, PresenceUser } from "./presence.ts";
+export type { Cursor, Presence, PresenceUser, View } from "./presence.ts";
 export { META_ROOT, RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, reapplyNotes, retiredClocks } from "./history.ts";
 export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson } from "./exchange.ts";
 export { anchorOf, connectorPoints, middleOf, sideToward } from "./connect.ts";
+export {
+  BALLOTS_ROOT, MAX_DOTS, SESSION_ROOT, authorMark, castVote, clearTimer, clearVote, closeVote, isPrivate, pauseTimer, readBallots, readSession, runTimer, setLeader,
+  setPrivate, startVote, timeLeft, totalVotes, votesOf,
+} from "./session.ts";
+export type { Session, Timer, Vote } from "./session.ts";
 export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";
