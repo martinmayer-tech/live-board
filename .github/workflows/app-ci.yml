@@ -38,14 +38,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # A breaking change of the contract needs a new major version (ADR-0108).
-      - name: Contract check
-        if: github.event_name == 'pull_request'
-        run: |
-          git fetch --no-tags --depth=1 origin "refs/heads/$BASE_REF"
-          pnpm run contract-check --base FETCH_HEAD
-        env:
-          BASE_REF: ${{ github.base_ref }}
+      # The pinned commit of the service, which its own repository builds and tests (ADR-0110).
+      - name: Get the proximity service
+        run: echo "PROXIMITY_CONTEXT=$(pnpm --silent run proximity)" >> "$GITHUB_ENV"
       - name: Lint
         run: pnpm run lint
       - name: Type checks
@@ -94,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [ agent-mcp, board-model, canvas-web, proximity-client, proximity-model, proximity-server ]
+        package: [ agent-mcp, board-model, canvas-web ]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -158,6 +153,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The pinned commit of the service, which its own repository builds and tests (ADR-0110).
+      - name: Get the proximity service
+        run: echo "PROXIMITY_CONTEXT=$(pnpm --silent run proximity)" >> "$GITHUB_ENV"
       - name: Install Chromium
         run: pnpm --filter canvas-web exec playwright install --with-deps chromium
       - name: End-to-end tests
@@ -165,7 +163,7 @@ jobs:
       # The voice and sign-in suites run the real service and LiveKit beside the page (ADR-0103).
       - name: Fetch LiveKit
         run: |
-          bash src/proximity-server/scripts/fetch-livekit.sh "$RUNNER_TEMP/livekit"
+          bash "$PROXIMITY_CONTEXT/src/proximity-server/scripts/fetch-livekit.sh" "$RUNNER_TEMP/livekit"
           echo "LIVEKIT_BIN=$RUNNER_TEMP/livekit/livekit-server" >> "$GITHUB_ENV"
       - name: Voice end-to-end tests
         run: pnpm --filter canvas-web run e2e:voice
@@ -176,16 +174,16 @@ jobs:
           echo "KEYCLOAK_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
           secret="$(openssl rand -hex 24)"
           echo "::add-mask::$secret"
-          echo "WHITEBOARD_BACKEND_SECRET=$secret" >> "$GITHUB_ENV"
+          echo "LIVE_BOARD_BACKEND_SECRET=$secret" >> "$GITHUB_ENV"
       - name: Start Keycloak
         run: |
           docker run --detach --name keycloak -p 127.0.0.1:8080:8080 \
-            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD -e WHITEBOARD_BACKEND_SECRET \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD -e LIVE_BOARD_BACKEND_SECRET \
             --add-host host.docker.internal:host-gateway -e SMTP_HOST=host.docker.internal \
-            -v "$PWD/deploy/keycloak/whiteboard-realm.json:/opt/keycloak/data/import/whiteboard-realm.json:ro" \
+            -v "$PWD/deploy/keycloak/live-board-realm.json:/opt/keycloak/data/import/live-board-realm.json:ro" \
             quay.io/keycloak/keycloak:26.4 start-dev --import-realm --http-port 8080 --hostname http://localhost:8080
           for attempt in $(seq 1 60); do
-            curl --fail --silent http://localhost:8080/realms/whiteboard/.well-known/openid-configuration > /dev/null && exit 0
+            curl --fail --silent http://localhost:8080/realms/live-board/.well-known/openid-configuration > /dev/null && exit 0
             sleep 3
           done
           docker logs keycloak
@@ -222,6 +220,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The pinned commit of the service, which its own repository builds and tests (ADR-0110).
+      - name: Get the proximity service
+        run: echo "PROXIMITY_CONTEXT=$(pnpm --silent run proximity)" >> "$GITHUB_ENV"
       - name: Install Firefox and WebKit
         run: pnpm --filter canvas-web exec playwright install --with-deps firefox webkit
       - name: Start a null audio sink for Firefox
@@ -237,7 +238,7 @@ jobs:
       - name: Fetch LiveKit
         if: ${{ !cancelled() }}
         run: |
-          bash src/proximity-server/scripts/fetch-livekit.sh "$RUNNER_TEMP/livekit"
+          bash "$PROXIMITY_CONTEXT/src/proximity-server/scripts/fetch-livekit.sh" "$RUNNER_TEMP/livekit"
           echo "LIVEKIT_BIN=$RUNNER_TEMP/livekit/livekit-server" >> "$GITHUB_ENV"
       - name: Voice tests
         if: ${{ !cancelled() }}
@@ -252,16 +253,16 @@ jobs:
           echo "KEYCLOAK_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
           secret="$(openssl rand -hex 24)"
           echo "::add-mask::$secret"
-          echo "WHITEBOARD_BACKEND_SECRET=$secret" >> "$GITHUB_ENV"
+          echo "LIVE_BOARD_BACKEND_SECRET=$secret" >> "$GITHUB_ENV"
       - name: Start Keycloak
         if: ${{ !cancelled() }}
         run: |
           docker run --detach --name keycloak -p 127.0.0.1:8080:8080 \
-            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD -e WHITEBOARD_BACKEND_SECRET \
-            -v "$PWD/deploy/keycloak/whiteboard-realm.json:/opt/keycloak/data/import/whiteboard-realm.json:ro" \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD -e LIVE_BOARD_BACKEND_SECRET \
+            -v "$PWD/deploy/keycloak/live-board-realm.json:/opt/keycloak/data/import/live-board-realm.json:ro" \
             quay.io/keycloak/keycloak:26.4 start-dev --import-realm --http-port 8080 --hostname http://localhost:8080
           for attempt in $(seq 1 60); do
-            curl --fail --silent http://localhost:8080/realms/whiteboard/.well-known/openid-configuration > /dev/null && exit 0
+            curl --fail --silent http://localhost:8080/realms/live-board/.well-known/openid-configuration > /dev/null && exit 0
             sleep 3
           done
           docker logs keycloak
@@ -287,69 +288,6 @@ jobs:
             src/canvas-web/playwright-report-voice
           retention-days: 7
 
-  # The proximity service and its SDK against a real LiveKit server, in three browsers (ADR-0102).
-  proximity:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Install the browsers
-        run: pnpm --filter proximity-client exec playwright install --with-deps chromium firefox webkit
-      - name: Start a null audio sink for Firefox
-        run: |
-          sudo apt-get install -y pulseaudio
-          pulseaudio -D --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=ci_null
-          pactl set-default-sink ci_null
-      - name: Fetch LiveKit
-        run: |
-          bash src/proximity-server/scripts/fetch-livekit.sh "$RUNNER_TEMP/livekit"
-          echo "LIVEKIT_BIN=$RUNNER_TEMP/livekit/livekit-server" >> "$GITHUB_ENV"
-      - name: Audio rules
-        run: pnpm --filter proximity-server run livekit-check
-      # npm installs the SDK's package file in an app outside the workspace (ADR-0106).
-      - name: Package check
-        run: pnpm --filter proximity-client run package-check
-      - name: Build the package file
-        run: pnpm --filter proximity-client run package
-      - name: Keep the package file
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: proximity-client-package
-          path: src/proximity-client/dist/proximity-client-*.tgz
-          if-no-files-found: error
-          retention-days: 30
-      - name: Sample page tests
-        run: pnpm --filter proximity-client run e2e
-        env:
-          PW_CROSS: "1"
-      # 20 people talk and move for 60 seconds, and one leaves and one drops out. It takes about 80 seconds.
-      - name: Load check
-        run: pnpm run load-check
-      - name: Keep the numbers of the load check
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: load-check
-          path: src/proximity-client/reports/load-check.*
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: Keep the Playwright report
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: playwright-report-proximity
-          path: src/proximity-client/playwright-report
-          retention-days: 7
-
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -363,6 +301,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The pinned commit of the service, which its own repository builds and tests (ADR-0110).
+      - name: Get the proximity service
+        run: echo "PROXIMITY_CONTEXT=$(pnpm --silent run proximity)" >> "$GITHUB_ENV"
       - name: Random Keycloak admin password
         run: |
           password="$(openssl rand -hex 24)"
@@ -370,7 +311,7 @@ jobs:
           echo "KEYCLOAK_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
           secret="$(openssl rand -hex 24)"
           echo "::add-mask::$secret"
-          echo "WHITEBOARD_BACKEND_SECRET=$secret" >> "$GITHUB_ENV"
+          echo "LIVE_BOARD_BACKEND_SECRET=$secret" >> "$GITHUB_ENV"
           audio="$(openssl rand -hex 24)"
           echo "::add-mask::$audio"
           echo "LIVEKIT_API_SECRET=$audio" >> "$GITHUB_ENV"
@@ -379,7 +320,7 @@ jobs:
         run: |
           for pause in 60 120 0; do
             if docker compose pull --ignore-buildable \
-              && node --experimental-strip-types src/proximity-server/scripts/build-images.ts docker compose -f docker-compose.yml; then exit 0; fi
+              && node --experimental-strip-types src/sync-server/scripts/build-images.ts docker compose -f docker-compose.yml; then exit 0; fi
             sleep "$pause"
           done
           exit 1
@@ -396,10 +337,10 @@ jobs:
           curl --fail --silent --head http://127.0.0.1:5173/ | grep -qi "^content-security-policy: frame-ancestors 'none'"
           # The web container runs unprivileged (ADR-0086).
           test "$(docker compose exec -T canvas-web id -u)" != "0"
-          curl --fail --silent http://localhost:8080/realms/whiteboard/.well-known/openid-configuration \
-            | grep -q '"issuer":"http://localhost:8080/realms/whiteboard"'
+          curl --fail --silent http://localhost:8080/realms/live-board/.well-known/openid-configuration \
+            | grep -q '"issuer":"http://localhost:8080/realms/live-board"'
       - name: A real Keycloak token opens the proximity service, and a foreign one does not
-        run: node --experimental-strip-types src/proximity-server/scripts/stack-smoke.ts
+        run: node --experimental-strip-types src/sync-server/scripts/stack-smoke.ts
       # The image holds no scripts, so this one goes in on stdin and loads the server's own client (ADR-0103).
       - name: sync-server gets a ticket for a board, and ends a person's voice
         run: docker compose exec -T sync-server node --experimental-strip-types --input-type=module - < .github/scripts/ticket-smoke.mjs
@@ -436,69 +377,3 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down
-
-  # The production files for a shared server, beside a stand-in for the stack that already runs there (ADR-0104).
-  shared-server:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      REHEARSAL_DIR: ${{ github.workspace }}/../rehearsal
-      ENV_FILE: ${{ github.workspace }}/../rehearsal/own.env
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Check the types of the rehearsal
-        run: pnpm --filter proximity-client exec tsc --noEmit -p ../../deploy/shared-server/rehearsal/tsconfig.json
-      - name: Install Chromium
-        run: pnpm --filter proximity-client exec playwright install --with-deps chromium
-      - name: Make the settings and the page
-        run: deploy/shared-server/rehearsal/prepare.sh "$REHEARSAL_DIR"
-      # The public registries limit downloads by address, and runners share addresses.
-      - name: Get the images, with two more tries
-        run: |
-          for pause in 60 120 0; do
-            if deploy/shared-server/rehearsal/stub.sh pull --quiet && deploy/shared-server/compose.sh pull --quiet --ignore-buildable \
-              && node --experimental-strip-types src/proximity-server/scripts/build-images.ts deploy/shared-server/compose.sh; then exit 0; fi
-            sleep "$pause"
-          done
-          exit 1
-      - name: Start the other stack, without the relay rule
-        run: deploy/shared-server/rehearsal/start-stub.sh
-        env:
-          # The address of the relay itself, which it allows anyway.
-          LIVEKIT_PEER: "$(hostname -i)"
-      - name: Set up Keycloak twice
-        run: deploy/shared-server/rehearsal/keycloak-twice.sh
-      - name: Start the proximity service
-        run: deploy/shared-server/compose.sh up --detach --wait
-      # People reach LiveKit through its published ports only. Without these rules, the runner could use its private address.
-      - name: Hide the private address of LiveKit from the browser
-        run: |
-          sudo iptables -I OUTPUT -d 172.30.90.250 -m conntrack ! --ctstate DNAT -j REJECT
-          sudo iptables -I INPUT -s 172.30.90.250 -m conntrack ! --ctstate DNAT -j DROP
-      - name: Without the relay rule, a relayed call fails
-        run: pnpm --filter proximity-client exec playwright test -c ../../deploy/shared-server/rehearsal/playwright.config.ts no-allow-rule
-      - name: Add the relay rule
-        run: deploy/shared-server/rehearsal/stub.sh up --detach --wait
-      - name: Text, voice, sign-in, and the relay
-        run: pnpm --filter proximity-client exec playwright test -c ../../deploy/shared-server/rehearsal/playwright.config.ts relay through-caddy
-      - name: The relay served the call over TLS
-        run: deploy/shared-server/rehearsal/relay-served.sh
-      - name: The other stack survives a restart and a stop
-        run: deploy/shared-server/rehearsal/stays-up.sh
-      - name: Print the log of every container
-        if: failure()
-        run: |
-          docker ps --all
-          for name in $(docker ps --all --format '{{.Names}}'); do
-            echo "::group::$name"
-            docker logs --tail 300 "$name" 2>&1
-            echo "::endgroup::"
-          done

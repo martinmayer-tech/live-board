@@ -12,9 +12,9 @@ afterEach(async () => {
 
 describe("req-002-issuer-settings: the issuer setting", () => {
   it("AC-1: an issuer without a scheme stops startup", () => {
-    expect(() => readSettings({ OIDC_ISSUER: "localhost:8080/realms/whiteboard" })).toThrow(/OIDC_ISSUER/);
+    expect(() => readSettings({ OIDC_ISSUER: "localhost:8080/realms/live-board" })).toThrow(/OIDC_ISSUER/);
     expect(() => readSettings({ OIDC_JWKS_URL: "ftp://keys.example/certs" })).toThrow(/OIDC_JWKS_URL/);
-    expect(readSettings({ OIDC_ISSUER: "http://issuer.test/realms/whiteboard/" }).OIDC_ISSUER).toBe("http://issuer.test/realms/whiteboard");
+    expect(readSettings({ OIDC_ISSUER: "http://issuer.test/realms/live-board/" }).OIDC_ISSUER).toBe("http://issuer.test/realms/live-board");
   });
 
   it("AC-2: a trailing slash still lets tokens through", async () => {

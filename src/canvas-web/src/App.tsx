@@ -276,7 +276,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   if (auth.status === "signed-out") {
     return (
       <div className="signed-out">
-        <h1>Proximity Chat Whiteboard</h1>
+        <h1>Live Board</h1>
         {auth.startedElsewhere && (
           <p data-testid="started-elsewhere" role="status">
             You started to sign in from another tab. Go back to that tab to open your board, or sign in here.

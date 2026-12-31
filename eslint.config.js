@@ -9,6 +9,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/',
+      '.proximity/',
       '**/dist/',
       '**/test-results/',
       '**/.stryker-tmp*/',

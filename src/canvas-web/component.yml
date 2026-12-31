@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000097-repo-safeguards"
-version: "0.83.0"
+feature: "0000130-own-repository"
+version: "0.91.0"
 status: "active"
 type: "microfrontend"
 domain: "board"
@@ -73,7 +73,7 @@ contract:
       type: "websocket"
       description: "The SDK's connection to proximity-server. It carries the own position in voice only"
   consumedBy: []
-  consumes: ["board-model", "proximity-client", "proximity-model", "sync-server"]
+  consumes: ["board-model", "proximity-client", "sync-server"]
   breakingChangePolicy: "requires-adr"
 
 data:

@@ -1,8 +1,8 @@
 {
   "apps": {
-    "whiteboard": {
+    "live-board": {
       "clientId": "canvas-web",
-      "backendClientId": "whiteboard-backend",
+      "backendClientId": "live-board-backend",
       "origins": ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174"],
       "entry": "ticket",
       "maxPeople": 200,

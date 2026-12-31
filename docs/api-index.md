@@ -14,10 +14,6 @@
 | WebSocket | `/api/v1/boards/{id}/events` | `sync-server` | Sends notes (ADR-0029, ADR-0053) | Agent bearer token |
 | MCP over stdio | `list_notes`, `add_note`, `update_note`, `delete_note` | `agent-mcp` | Note tools (ADR-0024, ADR-0034, ADR-0084) | Agent token |
 | OPTIONS, GET, POST, DELETE | `/api/v1/boards/{id}/members[/{userId}]`, `/invites` | `sync-server` | Board members and invites (ADR-0093, ADR-0099) | Keycloak bearer token |
-| GET | `/api/v1/me` | `proximity-server` | Names the app (ADR-0102) | Keycloak token |
-| WebSocket | `/api/v1/spaces/{space}/live` | `proximity-server` | Live space (ADR-0102) | Token and ticket |
-| GET, POST, DELETE | `/api/v1/spaces/{space}/tickets`, `/people[/{userId}]`, `/messages` | `proximity-server` | For app backends (ADR-0102) | Backend token |
-| POST | `/api/v1/livekit/webhook` | `proximity-server` | Events from LiveKit | LiveKit signature |
 | SQL | `board_documents` table | `sync-server` | Boards (ADR-0038) | private network only |
 | SQL | `board_history_archive`, `board_members`, `board_invites` | `sync-server` | ADR-0093, ADR-0095 | private network only |
 

@@ -27,7 +27,7 @@ async function adminHeaders(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 }
 
-const users = `${KEYCLOAK}/admin/realms/whiteboard/users`;
+const users = `${KEYCLOAK}/admin/realms/live-board/users`;
 
 async function write(): Promise<void> {
   const headers = await adminHeaders();

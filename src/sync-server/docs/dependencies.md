@@ -26,7 +26,7 @@ summary: "Lists the runtime packages, the workspace package, the test-only packa
 - `@hocuspocus/provider` 4.10.0 acts as the client in the tests.
 - `board-model` supplies `createNote` and `listNotes` to the tests.
 - `ws` 8.23.4 also provides the WebSocket client in the tests.
-- `src/proximity-server` runs as a process in `test/test-req-001-real-space.test.ts`, with the shipped list of apps.
+- The pinned proximity service runs as a process in `test/test-req-001-real-space.test.ts`, with the shipped list of apps.
 - `vitest` 5.1.2 runs the tests.
 - `@types/pg` 8.23.1 types the `pg` client.
 

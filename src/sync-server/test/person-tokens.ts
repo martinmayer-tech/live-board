@@ -3,7 +3,7 @@ import { createServer, type Server as HttpServer } from "node:http";
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
 import type { OidcSettings } from "../src/auth.ts";
 
-const ISSUER = "http://issuer.test/realms/whiteboard";
+const ISSUER = "http://issuer.test/realms/live-board";
 const AUDIENCE = "sync-server";
 
 /** A local key set server that stands in for Keycloak, and signs person tokens for tests. */

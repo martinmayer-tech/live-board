@@ -129,12 +129,12 @@ People issue agent tokens through the routes above, with their Keycloak access t
 - `AGENT_TOKEN_SECRET` signs agent tokens. It needs 32 to 512 characters, or startup stops. Empty or unset turns agent tokens off.
 - Without `DATABASE_URL`, agent token records live in memory, so a restart voids every agent token.
 - `PROXIMITY_URL` is the internal `http` or `https` URL of the proximity service, and `PROXIMITY_CLIENT_SECRET` the secret of its backend client. One without the other stops startup. Both unset leave boards without voice (ADR-0103).
-- `PROXIMITY_CLIENT_ID` is that client, `whiteboard-backend` by default.
+- `PROXIMITY_CLIENT_ID` is that client, `live-board-backend` by default.
 - `AUTH_DISABLED=true` ignores these three settings.
 
 ## Token checks
 
-- The client sends an access token from realm `whiteboard` as the Hocuspocus `token`.
+- The client sends an access token from realm `live-board` as the Hocuspocus `token`.
 - jose checks the RS256 signature against the realm JWKS, and the issuer, audience, and expiry. A token with no `exp` claim fails (ADR-0042).
 - The connection context keeps `user` as `{ userId, name }`. `userId` comes from `sub`.
 - `OIDC_ISSUER` sets the issuer. It must be an `http` or `https` URL. The server drops trailing slashes.

@@ -25,5 +25,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The pinned commit of the service, which its own repository builds and tests (ADR-0110).
+      - name: Get the proximity service
+        run: echo "PROXIMITY_CONTEXT=$(pnpm --silent run proximity)" >> "$GITHUB_ENV"
       - name: sync-server mutation tests
         run: pnpm --filter sync-server run mutation

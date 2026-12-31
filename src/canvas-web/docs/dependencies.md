@@ -14,8 +14,8 @@ summary: "Runtime packages, the sync-server connection, and build and test tools
 | `y-indexeddb` | 9.0.12 | Keeps the offline copy of each board |
 | `react`, `react-dom` | 19.3.1 | Renders the page shell and the connection banner |
 | `board-model` | workspace | Reads and writes notes, reads presence, and cleans names |
-| `proximity-client` | workspace | Joins the voice space of a board, and loads LiveKit on a voice join (ADR-0103) |
-| `proximity-model` | workspace | Checks the distances of the board in the tests (ADR-0101) |
+| `proximity-client` | 0.90.0, from `vendor/` | Joins the voice space of a board, and loads LiveKit on a voice join (ADR-0103) |
+| `jose` | 6.3.1 | Signs the tokens of the voice suite |
 | `oidc-client-ts` | 3.5.0 | Signs people in through Keycloak |
 
 ## Services
@@ -26,7 +26,7 @@ canvas-web joins the voice space of each board at `proximity-server` over WebSoc
 
 The token panel calls the sync-server token routes over HTTP on the same host and port (ADR-0061).
 
-canvas-web signs people in at the Keycloak realm `whiteboard`. Compose runs Keycloak 26.4 on 127.0.0.1:8080.
+canvas-web signs people in at the Keycloak realm `live-board`. Compose runs Keycloak 26.4 on 127.0.0.1:8080.
 
 ## Build and test tools
 

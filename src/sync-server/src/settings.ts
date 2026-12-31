@@ -29,7 +29,7 @@ const schema = z.object({
   OIDC_TOKEN_URL: blank(webUrl.optional()),
   // The voice service (ADR-0103). Both unset leave boards without voice.
   PROXIMITY_URL: blank(webUrl.transform((value) => value.replace(/\/+$/, "")).optional()),
-  PROXIMITY_CLIENT_ID: blank(z.string().max(256).default("whiteboard-backend")),
+  PROXIMITY_CLIENT_ID: blank(z.string().max(256).default("live-board-backend")),
   PROXIMITY_CLIENT_SECRET: blank(z.string().max(512).optional()),
   // Board history reset (ADR-0078). Unset keeps the defaults in history.ts.
   HISTORY_RATIO: blank(z.coerce.number().min(1).max(1000).optional()),

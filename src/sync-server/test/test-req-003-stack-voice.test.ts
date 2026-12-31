@@ -20,7 +20,7 @@ const BACKEND = "placeholder-of-the-backend";
 
 /** The rendered stack with every profile on, so an optional service can't hide. */
 function services(): Record<string, ComposeService> {
-  const env = { ...process.env, KEYCLOAK_ADMIN_PASSWORD: "placeholder", WHITEBOARD_BACKEND_SECRET: BACKEND, LIVEKIT_API_SECRET: "placeholder" };
+  const env = { ...process.env, KEYCLOAK_ADMIN_PASSWORD: "placeholder", LIVE_BOARD_BACKEND_SECRET: BACKEND, LIVEKIT_API_SECRET: "placeholder" };
   const json = execFileSync("docker", ["compose", "--profile", "*", "config", "--format", "json"], { cwd: ROOT, encoding: "utf8", env });
   return (JSON.parse(json) as { services: Record<string, ComposeService> }).services;
 }
@@ -55,9 +55,9 @@ function expectOrder(text: string, parts: string[]): void {
 }
 
 describe("req-003-stack-voice: the app list", () => {
-  it("REQ-002 AC-1: the whiteboard takes 200 tabs a board, by ticket only, from the origin of the page", () => {
-    const app = (JSON.parse(read("deploy/proximity/apps.json")) as Apps).apps.whiteboard;
-    expect(app).toMatchObject({ clientId: "canvas-web", backendClientId: "whiteboard-backend", entry: "ticket", maxPeople: 200 });
+  it("REQ-002 AC-1: the app takes 200 tabs a board, by ticket only, from the origin of the page", () => {
+    const app = (JSON.parse(read("deploy/proximity/apps.json")) as Apps).apps["live-board"];
+    expect(app).toMatchObject({ clientId: "canvas-web", backendClientId: "live-board-backend", entry: "ticket", maxPeople: 200 });
     expect(app?.origins).toContain("http://localhost:5173");
   });
 });
@@ -68,12 +68,12 @@ describe.skipIf(!dockerPresent())("req-003-stack-voice: Compose", () => {
     const environment = all["sync-server"]?.environment;
     expect(environment).toMatchObject({
       PROXIMITY_URL: `http://proximity-server:${all["proximity-server"]?.environment?.PORT}`,
-      PROXIMITY_CLIENT_ID: "whiteboard-backend",
+      PROXIMITY_CLIENT_ID: "live-board-backend",
       PROXIMITY_CLIENT_SECRET: BACKEND,
-      OIDC_TOKEN_URL: "http://keycloak:8080/realms/whiteboard/protocol/openid-connect/token",
+      OIDC_TOKEN_URL: "http://keycloak:8080/realms/live-board/protocol/openid-connect/token",
     });
     // Keycloak imports the same secret. A second name for it could drift.
-    expect(all.keycloak?.environment?.WHITEBOARD_BACKEND_SECRET).toBe(BACKEND);
+    expect(all.keycloak?.environment?.LIVE_BOARD_BACKEND_SECRET).toBe(BACKEND);
   });
 
   it("REQ-002 AC-1: the page's build gets the published address of the service, and the LiveKit address that the service gives out", () => {
@@ -106,14 +106,14 @@ describe("req-003-stack-voice: files and CI", () => {
   it("REQ-003 AC-2: the e2e job runs the voice and sign-in suites after it fetches LiveKit and makes the backend's secret", () => {
     const text = job("e2e");
     expectOrder(text, ["scripts/fetch-livekit.sh", "LIVEKIT_BIN=", "run: pnpm --filter canvas-web run e2e:voice\n"]);
-    expectOrder(text, ["LIVEKIT_BIN=", "WHITEBOARD_BACKEND_SECRET=$secret", "Start Keycloak", "run: pnpm run e2e:auth\n"]);
+    expectOrder(text, ["LIVEKIT_BIN=", "LIVE_BOARD_BACKEND_SECRET=$secret", "Start Keycloak", "run: pnpm run e2e:auth\n"]);
     expect(text).not.toContain("continue-on-error");
   });
 
   it("REQ-003 AC-2: the cross-browser job runs the voice suite in Firefox and WebKit, with sound", () => {
     const text = job("cross-browser");
     expectOrder(text, ["module-null-sink", "scripts/fetch-livekit.sh", "LIVEKIT_BIN=", "playwright test -c playwright.voice.config.ts --project=firefox --project=webkit\n        env:\n          PW_CROSS: \"1\"\n"]);
-    expectOrder(text, ["LIVEKIT_BIN=", "WHITEBOARD_BACKEND_SECRET=$secret", "playwright.auth.config.ts --project=firefox --project=webkit"]);
+    expectOrder(text, ["LIVEKIT_BIN=", "LIVE_BOARD_BACKEND_SECRET=$secret", "playwright.auth.config.ts --project=firefox --project=webkit"]);
     expect(text).not.toContain("continue-on-error");
   });
 

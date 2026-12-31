@@ -62,18 +62,6 @@
             "integration_id": 15368
           },
           {
-            "context": "mutation (proximity-client)",
-            "integration_id": 15368
-          },
-          {
-            "context": "mutation (proximity-model)",
-            "integration_id": 15368
-          },
-          {
-            "context": "mutation (proximity-server)",
-            "integration_id": 15368
-          },
-          {
             "context": "long-soak",
             "integration_id": 15368
           },
@@ -86,15 +74,7 @@
             "integration_id": 15368
           },
           {
-            "context": "proximity",
-            "integration_id": 15368
-          },
-          {
             "context": "compose",
-            "integration_id": 15368
-          },
-          {
-            "context": "shared-server",
             "integration_id": 15368
           },
           {

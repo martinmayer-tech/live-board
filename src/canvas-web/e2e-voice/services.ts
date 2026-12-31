@@ -4,9 +4,8 @@ import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { proximityFolder, serviceFolder } from "../../sync-server/scripts/proximity-pin.ts";
 
-const SERVICE = fileURLToPath(new URL("../../proximity-server", import.meta.url));
 /** The shipped list of apps, so the tests run with the shipped distances. */
 const APPS_FILE = new URL("../../../deploy/proximity/apps.json", import.meta.url);
 const KEPT_CHUNKS = 200;
@@ -93,7 +92,7 @@ export interface VoiceServices {
 /** Runs LiveKit and proximity-server on this machine, with new secrets in each run (ADR-0103). */
 export async function startVoiceServices(options: VoiceServicesOptions): Promise<VoiceServices> {
   const binary = process.env.LIVEKIT_BIN;
-  if (!binary) throw new Error("set LIVEKIT_BIN to livekit-server 1.14.1, which src/proximity-server/scripts/fetch-livekit.sh fetches");
+  if (!binary) throw new Error(`set LIVEKIT_BIN to livekit-server 1.14.1, which ${join(proximityFolder(), "src/proximity-server/scripts/fetch-livekit.sh")} fetches`);
   const { ports, origins, issuer, jwksUrl } = options;
   const service = `http://127.0.0.1:${ports.service}`;
   const media = `ws://127.0.0.1:${ports.media}`;
@@ -102,7 +101,7 @@ export async function startVoiceServices(options: VoiceServicesOptions): Promise
 
   const folder = await mkdtemp(join(tmpdir(), "canvas-web-voice-"));
   const list = JSON.parse(await readFile(APPS_FILE, "utf8")) as { apps: Record<string, { origins: string[] }> };
-  list.apps.whiteboard!.origins = origins;
+  list.apps["live-board"]!.origins = origins;
   const appsFile = join(folder, "apps.json");
   await writeFile(appsFile, JSON.stringify(list));
 
@@ -136,7 +135,7 @@ webhook: { api_key: ${apiKey}, urls: ["${service}/api/v1/livekit/webhook"] }
       LIVEKIT_API_KEY: apiKey,
       LIVEKIT_API_SECRET: apiSecret,
     };
-    const program = start(process.execPath, ["--experimental-strip-types", "src/main.ts"], SERVICE, env, serviceOutput);
+    const program = start(process.execPath, ["--experimental-strip-types", "src/main.ts"], serviceFolder(), env, serviceOutput);
     await answers(`${service}/healthz`, program);
     return program;
   };

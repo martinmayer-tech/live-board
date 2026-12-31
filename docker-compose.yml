@@ -45,14 +45,14 @@ services:
       # The realm file reads these at its first import. A realm that exists keeps its own mail settings (ADR-0094).
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_FROM: ${SMTP_FROM:-whiteboard@example.test}
+      SMTP_FROM: ${SMTP_FROM:-live-board@example.test}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       # No default: with no value here, Keycloak would import a client whose secret anyone can guess (ADR-0102).
-      WHITEBOARD_BACKEND_SECRET: ${WHITEBOARD_BACKEND_SECRET:?set WHITEBOARD_BACKEND_SECRET}
+      LIVE_BOARD_BACKEND_SECRET: ${LIVE_BOARD_BACKEND_SECRET:?set LIVE_BOARD_BACKEND_SECRET}
     volumes:
       # A new account id loses its boards, so accounts outlive the container (ADR-0093, ADR-0094).
       - keycloakdata:/opt/keycloak/data
-      - ./deploy/keycloak/whiteboard-realm.json:/opt/keycloak/data/import/whiteboard-realm.json:ro
+      - ./deploy/keycloak/live-board-realm.json:/opt/keycloak/data/import/live-board-realm.json:ro
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -76,18 +76,18 @@ services:
       PORT: "1234"
       HOST: "0.0.0.0"
       DATABASE_URL: postgres://postgres@postgres:5432/boards
-      OIDC_ISSUER: http://localhost:8080/realms/whiteboard
-      OIDC_JWKS_URL: http://keycloak:8080/realms/whiteboard/protocol/openid-connect/certs
+      OIDC_ISSUER: http://localhost:8080/realms/live-board
+      OIDC_JWKS_URL: http://keycloak:8080/realms/live-board/protocol/openid-connect/certs
       # Only an explicit true admits anonymous clients. CI sets it for the storage smoke check.
       AUTH_DISABLED: ${AUTH_DISABLED:-false}
       # Signs agent tokens (ADR-0022). Empty turns them off. Set it in the host environment, never in this file.
       AGENT_TOKEN_SECRET: ${AGENT_TOKEN_SECRET:-}
       # Gets a space ticket for a member of a board, and ends the voice of a removed one (ADR-0103).
       PROXIMITY_URL: http://proximity-server:1300
-      PROXIMITY_CLIENT_ID: whiteboard-backend
-      PROXIMITY_CLIENT_SECRET: ${WHITEBOARD_BACKEND_SECRET:?set WHITEBOARD_BACKEND_SECRET}
+      PROXIMITY_CLIENT_ID: live-board-backend
+      PROXIMITY_CLIENT_SECRET: ${LIVE_BOARD_BACKEND_SECRET:?set LIVE_BOARD_BACKEND_SECRET}
       # The issuer above is the address of the browser. This container reaches Keycloak at its service name.
-      OIDC_TOKEN_URL: http://keycloak:8080/realms/whiteboard/protocol/openid-connect/token
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/live-board/protocol/openid-connect/token
     ports:
       - "127.0.0.1:1234:1234"
     healthcheck:
@@ -128,8 +128,10 @@ services:
 
   # Voice, positions, and text for any app in the list (ADR-0100).
   proximity-server:
+    # Built from a pinned commit, because that repository publishes no image. Change the commit and vendor/ together (ADR-0110).
+    # PROXIMITY_CONTEXT names a local checkout instead.
     build:
-      context: .
+      context: ${PROXIMITY_CONTEXT:-https://github.com/martinmayer-tech/proximity-voice-service.git#e39c650735ff2ff756c3c5abe7b032d354a6dc36}
       dockerfile: src/proximity-server/Dockerfile
     read_only: true
     cap_drop: [ALL]
@@ -138,8 +140,8 @@ services:
     environment:
       PORT: "1300"
       HOST: "0.0.0.0"
-      OIDC_ISSUER: http://localhost:8080/realms/whiteboard
-      OIDC_JWKS_URL: http://keycloak:8080/realms/whiteboard/protocol/openid-connect/certs
+      OIDC_ISSUER: http://localhost:8080/realms/live-board
+      OIDC_JWKS_URL: http://keycloak:8080/realms/live-board/protocol/openid-connect/certs
       APPS_FILE: /etc/proximity/apps.json
       LIVEKIT_API_URL: http://livekit:7880
       LIVEKIT_PUBLIC_URL: ws://localhost:7880
@@ -166,7 +168,7 @@ services:
       context: .
       dockerfile: src/canvas-web/Dockerfile
       args:
-        VITE_OIDC_AUTHORITY: http://localhost:8080/realms/whiteboard
+        VITE_OIDC_AUTHORITY: http://localhost:8080/realms/live-board
         VITE_OIDC_CLIENT_ID: canvas-web
         # The page's security policy names both addresses, so a change needs a new build (ADR-0103).
         VITE_PROXIMITY_URL: http://localhost:1300

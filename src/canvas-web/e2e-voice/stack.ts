@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { AUDIENCE, ISSUER, startIssuer } from "../../proximity-server/test/issuer.ts";
+import { AUDIENCE, ISSUER, startIssuer } from "./issuer.ts";
 import { answers, end, start, startVoiceServices, type Program } from "./services.ts";
 
 const PAGE_PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -15,7 +15,7 @@ const SYNC_PACKAGE = fileURLToPath(new URL("../../sync-server", import.meta.url)
 const VITE = fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url));
 
 export const CLIENT = "canvas-web";
-const BACKEND = "whiteboard-backend";
+const BACKEND = "live-board-backend";
 
 export interface Stack {
   /** The dev server page, with its test hooks. */
@@ -68,7 +68,7 @@ async function credentials(request: IncomingMessage): Promise<{ id: string; secr
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /**
- * Runs the whole whiteboard with sign-in on: a key server in place of Keycloak, LiveKit, proximity-server,
+ * Runs the whole product with sign-in on: a key server in place of Keycloak, LiveKit, proximity-server,
  * sync-server, and the page. The e2e-auth suite covers the real Keycloak (ADR-0103).
  */
 export async function startStack(browser: string): Promise<Stack> {
@@ -93,7 +93,7 @@ export async function startStack(browser: string): Promise<Stack> {
       void credentials(request).then(async ({ id, secret }) => {
         const good = id === BACKEND && same(secret, backendSecret);
         response.writeHead(good ? 200 : 401, { "Content-Type": "application/json" });
-        const answer = good ? { access_token: await issuer.token(BACKEND, "service-account-whiteboard", { audience: AUDIENCE }), expires_in: 300, token_type: "Bearer" } : { error: "invalid_client" };
+        const answer = good ? { access_token: await issuer.token(BACKEND, "service-account-live-board", { audience: AUDIENCE }), expires_in: 300, token_type: "Bearer" } : { error: "invalid_client" };
         response.end(JSON.stringify(answer));
       });
     }).listen(0, "127.0.0.1");

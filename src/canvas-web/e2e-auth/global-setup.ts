@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
  */
 export const TOKEN_LIFESPAN_SECONDS = 75;
 
-// Creates thirteen test users in realm `whiteboard` with a random password. The realm file holds no users,
+// Creates thirteen test users in realm `live-board` with a random password. The realm file holds no users,
 // so no password lives in the repo (ADR-0007). Workers read the values from the environment.
 export default async function globalSetup(): Promise<void> {
   const keycloak = process.env.KEYCLOAK_URL ?? "http://localhost:8080";
@@ -21,7 +21,7 @@ export default async function globalSetup(): Promise<void> {
   if (!tokenResponse.ok) throw new Error(`admin sign-in failed with status ${tokenResponse.status}`);
   const { access_token: adminToken } = (await tokenResponse.json()) as { access_token: string };
 
-  const shortened = await fetch(`${keycloak}/admin/realms/whiteboard`, {
+  const shortened = await fetch(`${keycloak}/admin/realms/live-board`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
     body: JSON.stringify({ accessTokenLifespan: TOKEN_LIFESPAN_SECONDS }),
@@ -31,7 +31,7 @@ export default async function globalSetup(): Promise<void> {
   const createUser = async (firstName: string): Promise<{ username: string; password: string }> => {
     const username = `e2e-${randomUUID().slice(0, 8)}`;
     const password = randomBytes(18).toString("base64url");
-    const created = await fetch(`${keycloak}/admin/realms/whiteboard/users`, {
+    const created = await fetch(`${keycloak}/admin/realms/live-board/users`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
       body: JSON.stringify({

@@ -66,7 +66,7 @@ describe("req-002-startup-tests: startup steps are pure functions of the setting
     expect(proximitySettings(readSettings(pair))).toEqual({
       url: "http://proximity:1300",
       tokenUrl: `${ISSUER}/realms/x/protocol/openid-connect/token`,
-      clientId: "whiteboard-backend",
+      clientId: "live-board-backend",
       clientSecret: secret,
     });
     const named = { ...pair, PROXIMITY_CLIENT_ID: "other", OIDC_TOKEN_URL: "http://keycloak:8080/token" };

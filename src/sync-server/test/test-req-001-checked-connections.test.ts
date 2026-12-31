@@ -10,7 +10,7 @@ import * as Y from "yjs";
 import { createSyncServer, type SyncServer } from "../src/server.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
-const ISSUER = "http://issuer.test/realms/whiteboard";
+const ISSUER = "http://issuer.test/realms/live-board";
 const AUDIENCE = "sync-server";
 
 let jwksServer: HttpServer;

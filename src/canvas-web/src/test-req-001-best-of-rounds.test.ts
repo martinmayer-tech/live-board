@@ -23,8 +23,6 @@ describe("req-001-best-of-rounds: timing checks keep the best round", () => {
 
   it("AC-2: the tests keep their limits", () => {
     const limits: [string, string][] = [
-      ["test-req-001-board-distances.test.ts", "toBeLessThan(0.001)"],
-      ["test-req-001-board-distances.test.ts", "toBeLessThan(1)"],
       ["test-req-002-voice-position.test.ts", "toBeLessThan(0.001)"],
     ];
     for (const [file, limit] of limits) {

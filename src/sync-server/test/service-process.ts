@@ -1,23 +1,15 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { OidcSettings } from "../src/auth.ts";
+import { repositoryRoot, serviceFolder } from "../scripts/proximity-pin.ts";
 import type { ProximitySettings } from "../src/proximity.ts";
 import { json, startStub } from "./proximity-stub.ts";
 
-const ISSUER = "http://issuer.test/realms/whiteboard";
-
-/** Mutation runs copy this package to another folder, so the root is looked up instead of counted. */
-function repositoryRoot(): string {
-  let folder = dirname(fileURLToPath(import.meta.url));
-  while (!existsSync(join(folder, "pnpm-workspace.yaml"))) folder = dirname(folder);
-  return folder;
-}
+const ISSUER = "http://issuer.test/realms/live-board";
 
 /** The real proximity service with the shipped list of apps, and a stand-in for Keycloak. */
 export interface ServiceProcess {
@@ -52,7 +44,7 @@ export async function startService(): Promise<ServiceProcess> {
     );
   });
   const folder = await mkdtemp(join(tmpdir(), "service-"));
-  const child = spawn(process.execPath, ["--experimental-strip-types", join(root, "src/proximity-server/src/main.ts")], {
+  const child = spawn(process.execPath, ["--experimental-strip-types", join(serviceFolder(), "src/main.ts")], {
     cwd: folder,
     env: {
       PATH: String(process.env.PATH),
@@ -75,7 +67,7 @@ export async function startService(): Promise<ServiceProcess> {
   return {
     port,
     auth: { issuer: ISSUER, audience: "sync-server", jwksUrl: `${keycloak.url}/certs` },
-    proximity: { url: `http://127.0.0.1:${port}`, tokenUrl: `${keycloak.url}/token`, clientId: "whiteboard-backend", clientSecret },
+    proximity: { url: `http://127.0.0.1:${port}`, tokenUrl: `${keycloak.url}/token`, clientId: "live-board-backend", clientSecret },
     person: (userId) => sign("canvas-web", userId, ["sync-server", "proximity-chat"]),
     close: async () => {
       child.kill("SIGTERM");

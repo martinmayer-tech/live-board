@@ -10,7 +10,7 @@ import { createMemoryMembership } from "../src/membership.ts";
 import { createSyncServer, type SyncServer } from "../src/server.ts";
 import { admit } from "./admit.ts";
 
-const ISSUER = "http://issuer.test/realms/whiteboard";
+const ISSUER = "http://issuer.test/realms/live-board";
 const AUDIENCE = "sync-server";
 
 let jwksServer: HttpServer;

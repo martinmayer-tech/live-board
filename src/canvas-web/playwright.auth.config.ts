@@ -3,11 +3,11 @@ import { defineConfig } from "@playwright/test";
 import { CONTROL_PORT, PAGE_ORIGIN, SERVICE_PORTS, SYNC_PORT } from "./e2e-auth/ports.ts";
 import { chromiumProject, crossProjects } from "./e2e/cross-browser.ts";
 
-// Sign-in suite (0000003 REQ-002). It needs Keycloak with realm `whiteboard` at KEYCLOAK_URL,
-// and KEYCLOAK_ADMIN_PASSWORD so global setup can create a test user. Voice needs LIVEKIT_BIN, and WHITEBOARD_BACKEND_SECRET
-// with the value that Keycloak imported for the client `whiteboard-backend` (ADR-0103).
+// Sign-in suite (0000003 REQ-002). It needs Keycloak with realm `live-board` at KEYCLOAK_URL,
+// and KEYCLOAK_ADMIN_PASSWORD so global setup can create a test user. Voice needs LIVEKIT_BIN, and LIVE_BOARD_BACKEND_SECRET
+// with the value that Keycloak imported for the client `live-board-backend` (ADR-0103).
 const keycloak = process.env.KEYCLOAK_URL ?? "http://localhost:8080";
-const issuer = `${keycloak}/realms/whiteboard`;
+const issuer = `${keycloak}/realms/live-board`;
 // A random secret per run turns agent tokens on for the token panel test, with no secret in the repo (ADR-0063).
 const agentTokenSecret = randomBytes(32).toString("hex");
 
@@ -42,7 +42,7 @@ export default defineConfig({
         ALLOWED_ORIGINS: PAGE_ORIGIN,
         AGENT_TOKEN_SECRET: agentTokenSecret,
         PROXIMITY_URL: `http://127.0.0.1:${SERVICE_PORTS.service}`,
-        PROXIMITY_CLIENT_SECRET: process.env.WHITEBOARD_BACKEND_SECRET ?? "",
+        PROXIMITY_CLIENT_SECRET: process.env.LIVE_BOARD_BACKEND_SECRET ?? "",
       },
       reuseExistingServer: false,
     },

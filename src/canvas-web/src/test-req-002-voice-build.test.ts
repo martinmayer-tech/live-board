@@ -44,8 +44,8 @@ describe("req-002-voice-build: the build names the voice addresses", () => {
     const status = (proximity: string, media: string) =>
       spawnSync("sh", ["-c", script ?? "exit 9"], { env: { ...process.env, VITE_PROXIMITY_URL: proximity, VITE_LIVEKIT_URL: media } }).status;
     expect([status("", ""), status("http://a", "ws://b"), status("http://a", ""), status("", "ws://b")]).toEqual([0, 0, 1, 1]);
-    expect(dockerfile).toContain("COPY src/proximity-client/package.json src/proximity-client/");
-    expect(dockerfile).toContain("COPY src/proximity-client src/proximity-client");
+    expect(dockerfile.indexOf("COPY vendor vendor\n")).toBeGreaterThan(0);
+    expect(dockerfile.indexOf("COPY vendor vendor\n")).toBeLessThan(dockerfile.indexOf("RUN pnpm install"));
     expect(dockerfile).not.toContain("VITE_ICE");
   });
 });

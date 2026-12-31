@@ -1,6 +1,6 @@
 {
-  "realm": "whiteboard",
-  "displayName": "Proximity Chat Whiteboard",
+  "realm": "live-board",
+  "displayName": "Live Board",
   "enabled": true,
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
@@ -22,14 +22,14 @@
   "smtpServer": {
     "host": "${SMTP_HOST:localhost}",
     "port": "${SMTP_PORT:1025}",
-    "from": "${SMTP_FROM:whiteboard@example.test}",
-    "fromDisplayName": "Proximity Chat Whiteboard",
+    "from": "${SMTP_FROM:live-board@example.test}",
+    "fromDisplayName": "Live Board",
     "starttls": "${SMTP_STARTTLS:false}"
   },
   "clients": [
     {
       "clientId": "canvas-web",
-      "name": "Proximity Chat Whiteboard",
+      "name": "Live Board",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -78,13 +78,13 @@
       ]
     },
     {
-      "clientId": "whiteboard-backend",
-      "name": "Whiteboard backend",
+      "clientId": "live-board-backend",
+      "name": "Live Board backend",
       "enabled": true,
       "publicClient": false,
       "protocol": "openid-connect",
       "clientAuthenticatorType": "client-secret",
-      "secret": "${WHITEBOARD_BACKEND_SECRET}",
+      "secret": "${LIVE_BOARD_BACKEND_SECRET}",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,

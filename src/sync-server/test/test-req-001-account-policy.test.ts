@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-const realm = JSON.parse(read("deploy/keycloak/whiteboard-realm.json")) as Record<string, unknown> & { smtpServer?: Record<string, string> };
+const realm = JSON.parse(read("deploy/keycloak/live-board-realm.json")) as Record<string, unknown> & { smtpServer?: Record<string, string> };
 const compose = read("docker-compose.yml");
 
 /** The block of one Compose service, up to the next service or top-level key. */
@@ -34,8 +34,8 @@ describe("req-002-local-accounts: mail and kept accounts in Compose", () => {
     expect(realm.smtpServer).toEqual({
       host: "${SMTP_HOST:localhost}",
       port: "${SMTP_PORT:1025}",
-      from: "${SMTP_FROM:whiteboard@example.test}",
-      fromDisplayName: "Proximity Chat Whiteboard",
+      from: "${SMTP_FROM:live-board@example.test}",
+      fromDisplayName: "Live Board",
       starttls: "${SMTP_STARTTLS:false}",
     });
     expect(service("keycloak")).toContain("SMTP_HOST: ${SMTP_HOST:-mailpit}");
