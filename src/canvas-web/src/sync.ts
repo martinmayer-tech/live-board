@@ -38,6 +38,8 @@ export interface SyncAuth {
   onRenewed?: (listener: () => void) => () => void;
   /** The signed-in account's subject, which names its offline copy (ADR-0049). */
   subject: string;
+  /** The name that others read on a comment. */
+  name?: string;
 }
 
 /** An item as it was before a reset, which the page writes back. */

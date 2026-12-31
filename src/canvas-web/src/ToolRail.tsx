@@ -19,6 +19,7 @@ const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "text" }, label: "Text", keys: "T", icon: "text" },
   { tool: { name: "connector" }, label: "Connector", keys: "L", icon: "connector" },
   { tool: { name: "frame" }, label: "Frame", keys: "F", icon: "frame" },
+  { tool: { name: "comment" }, label: "Comment", keys: "C", icon: "comment" },
 ];
 
 export const SHAPE_LABELS: Record<ShapeName, string> = {

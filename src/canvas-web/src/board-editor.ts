@@ -95,7 +95,9 @@ export class BoardEditor {
   onPick: ((item: BoardItem) => boolean) | null = null;
   private picked = false;
   /** The items as this page shows them. */
-  readonly shown = new Store<{ items: readonly BoardItem[] }>({ items: [] });
+  readonly shown = new Store<{ items: readonly BoardItem[]; camera: Camera }>({ items: [], camera: { x: 0, y: 0, zoom: 1 } });
+  /** Takes the place of a new comment, and the object there. */
+  onComment: ((at: Point, item: BoardItem | undefined) => void) | null = null;
   readonly state = new Store<BoardState>(START_STATE);
   private selected: ReadonlySet<string> = new Set();
   private gesture: { pointerId: number; run: Gesture } | null = null;
@@ -155,7 +157,7 @@ export class BoardEditor {
 
   /** Brings the bars, the outline, and the textarea up to date after the board or the camera changed. */
   refresh(): void {
-    this.shown.set({ items: this.surface.items });
+    this.shown.set({ items: this.surface.items, camera: this.surface.camera });
     const items = this.selectedItems();
     if (items.length !== this.selected.size) this.selected = new Set(items.map((item) => item.id));
     const before = this.state.get().selected;
@@ -309,6 +311,13 @@ export class BoardEditor {
     this.zoomFit(this.selectedItems());
     this.select([]);
     this.focus();
+  }
+
+  /** Moves the board so that a place is in the middle. */
+  lookAt(at: Point): void {
+    const { w, h } = this.surface.viewSize();
+    const { zoom } = this.surface.camera;
+    this.surface.camera = { x: at.x - w / 2 / zoom, y: at.y - h / 2 / zoom, zoom };
   }
 
   /** Makes the selected items open a frame while the board plays, or takes that away with `""`. */
@@ -591,6 +600,11 @@ export class BoardEditor {
       const at = { x: world.x - STAMP_SIZE / 2, y: world.y - STAMP_SIZE / 2, w: STAMP_SIZE, h: STAMP_SIZE };
       this.step(() => addItem(this.doc, { kind: "stamp", stamp: tool.stamp, ...at }));
       return null;
+    }
+    if (tool.name === "comment") {
+      this.setTool({ name: "select" });
+      // The board takes the keyboard on a press, so the text field opens once the pointer lifts.
+      return { move: () => {}, end: () => this.onComment?.(world, itemAt(this.surface.items, world, PRESS_REACH / this.surface.camera.zoom)) };
     }
     if (tool.name === "part") {
       this.placePart(tool.part, world);

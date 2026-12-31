@@ -1,5 +1,5 @@
 import { generateId, listItems, listNotes, setNoteText } from "board-model";
-import type { BoardItem, Note } from "board-model";
+import type { Author, BoardItem, Note } from "board-model";
 import { joinSpace, type Chat, type ChatDebug } from "proximity-client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiBaseFrom } from "./agent-tokens.ts";
@@ -9,6 +9,8 @@ import { boardNameFromHash, inviteFromHash, newBoardHash } from "./board-name.ts
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
+import { BoardComments } from "./board-comments.ts";
+import { Comments } from "./Comments.tsx";
 import { SessionBar } from "./SessionBar.tsx";
 import { VoteLayer } from "./vote-layer.ts";
 import { StyleBar } from "./StyleBar.tsx";
@@ -53,11 +55,11 @@ declare global {
   }
 }
 
-function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; reset: boolean; me: string }) {
+function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; reset: boolean; me: Author }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
-  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession } | null>(null);
+  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments } | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
   const notice = connectionNotice(status, refusal, location.origin);
@@ -108,7 +110,8 @@ function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; rese
       editor.author = session.author;
       round = session.state.get().round;
       created.setMask(session.mask);
-      setTools({ editor, session });
+      setTools({ editor, session, comments });
+      editor.onComment = comments.begin;
       viewThrottle.push({ x: 0, y: 0 });
       stopClipboard = watchClipboard(document, created.editor);
       created.onSurfaceLost = (lost) => setBoardError(lost ? BOARD_STOPPED : null);
@@ -154,7 +157,8 @@ function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; rese
       setBoardError(BOARD_START_FAILED);
     });
     const layer = new CursorLayer(overlay);
-    const session = new BoardSession(sync.doc, sync.provider.awareness, me);
+    const session = new BoardSession(sync.doc, sync.provider.awareness, me.id);
+    const comments = new BoardComments(sync.doc, me);
     const votes = new VoteLayer(overlay, (item) => session.vote(item, -1));
     const drawVotes = () => view && votes.render(view.editor.shown.get().items, view.currentCamera, session.state.get());
     let pointer: Point | null = null;
@@ -177,6 +181,7 @@ function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; rese
       stopSession();
       votes.destroy();
       session.destroy();
+      comments.destroy();
       stopCursors();
       stopFlush();
       stopClipboard();
@@ -195,6 +200,7 @@ function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; rese
           <ToolRail editor={tools.editor} />
           <StyleBar editor={tools.editor} />
           <ViewBar editor={tools.editor} />
+          <Comments comments={tools.comments} editor={tools.editor} />
           <SessionBar session={tools.session} editor={tools.editor} />
         </>
       )}
@@ -274,7 +280,8 @@ function BoardPage({ boardName, auth, onOpened }: BoardPageProps) {
   useEffect(() => () => voice.close(), [voice]);
   useVoiceHook(voice);
   const [guest] = useState(() => guestId(() => sessionStorage, generateId));
-  const me = auth?.subject ?? guest;
+  const [id, name] = [auth?.subject ?? guest, auth?.name ?? "Guest"];
+  const me = useMemo(() => ({ id, name }), [id, name]);
   useEffect(() => {
     const created = createSync(boardName, auth, {
       pending: reset?.pending,
@@ -309,7 +316,7 @@ function startNewBoard(): void {
 }
 
 /** The board, or the page for a person whom the server keeps off it (ADR-0093). */
-function OpenBoard({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; reset: boolean; me: string }) {
+function OpenBoard({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; reset: boolean; me: Author }) {
   const refusal = useRefusal(sync.refusal);
   if (keepsOff(refusal)) return <RefusedPage reason={refusal} onNewBoard={startNewBoard} />;
   return <Board sync={sync} voice={voice} reset={reset} me={me} />;
@@ -338,7 +345,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   const syncAuth = useMemo<SyncAuth | undefined>(
     () =>
       signedIn
-        ? { token: signedIn.accessToken, onRefused: signedIn.expire, onRenewed: signedIn.onRenewed, subject: signedIn.user.profile.sub }
+        ? { token: signedIn.accessToken, onRefused: signedIn.expire, onRenewed: signedIn.onRenewed, subject: signedIn.user.profile.sub, name: displayName(signedIn.user) }
         : undefined,
     // A new user object after silent renewal keeps the same socket, which sends the new token (ADR-0092).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the user id on purpose

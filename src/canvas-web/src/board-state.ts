@@ -8,7 +8,7 @@ export interface InkLook {
 }
 
 /** What a press on the board does next. */
-export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string };
+export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" };
 export type ToolName = Tool["name"];
 
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */

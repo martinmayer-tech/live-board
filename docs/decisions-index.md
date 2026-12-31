@@ -124,6 +124,7 @@
 | [ADR-0116](adr/0116-ink-as-shares-of-a-box.md) | Ink as shares of a box | accepted |
 | [ADR-0117](adr/0117-a-session-in-the-board.md) | A session in the board | accepted |
 | [ADR-0118](adr/0118-frames-that-play.md) | Frames that play | accepted |
+| [ADR-0119](adr/0119-comments-in-the-document.md) | Comments in the document | accepted |
 
 ## Status key
 

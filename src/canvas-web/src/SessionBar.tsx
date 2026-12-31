@@ -1,7 +1,7 @@
 import { timeLeft, type Timer } from "board-model";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
-import { clockText, type BoardSession, type Person } from "./board-session.ts";
+import { clockText, initials, type BoardSession, type Person } from "./board-session.ts";
 import { Icon } from "./Icon.tsx";
 
 const MINUTE = 60_000;
@@ -39,9 +39,6 @@ function TimerPill({ timer, session }: { timer: Timer; session: BoardSession }) 
     </div>
   );
 }
-
-/** The letters of a name for its circle. */
-const initials = (name: string): string => name.split(/\s+/).slice(0, 2).map((word) => [...word][0] ?? "").join("").toUpperCase() || "?";
 
 function People({ people, following, session }: { people: readonly Person[]; following: number; session: BoardSession }) {
   return (

@@ -114,8 +114,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 100 | 0000133-frames-and-templates | Frames and templates | A frame holds and moves its contents. A gallery fills a board for retrospectives, strategy, design, and planning. | shipped | [#13](https://github.com/martinmayer-tech/live-board/pull/13) |
 | 101 | 0000134-ink-and-stamps | Ink and stamps | People draw by hand with a pen and a highlighter, rub out strokes, and add emoji stamps. | shipped | [#14](https://github.com/martinmayer-tech/live-board/pull/14) |
 | 102 | 0000135-workshop-tools | Workshop tools | A facilitator runs a timer, private writing, and votes, and people follow one view. | shipped | [#15](https://github.com/martinmayer-tech/live-board/pull/15) |
-| 103 | 0000136-prototypes | Prototypes | People build screens from a wireframe kit, link objects to frames, and play the result. | active | pending |
-| 104 | 0000137-comments | Comments | People pin a comment thread to a place on the board, reply, and resolve it. | planned | pending |
+| 103 | 0000136-prototypes | Prototypes | People build screens from a wireframe kit, link objects to frames, and play the result. | shipped | [#16](https://github.com/martinmayer-tech/live-board/pull/16) |
+| 104 | 0000137-comments | Comments | People pin a comment thread to a place on the board, reply, and resolve it. | active | pending |
 | 105 | 0000138-pictures-and-export | Pictures and export | People add pictures, and take a board out as PNG, SVG, or JSON and back in from JSON. | planned | pending |
 | 106 | 0000139-board-home-and-roles | Board home and roles | People find their boards on a home page, name them, and give view-only access. | planned | pending |
 | 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | planned | pending |
@@ -344,3 +344,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T09:16:19Z: 0000135-workshop-tools set to active (first planned row).
 - 2026-12-31T09:54:24Z: 0000135-workshop-tools set to shipped (PR 15).
 - 2026-12-31T09:54:37Z: 0000136-prototypes set to active (first planned row).
+- 2026-12-31T10:15:20Z: 0000136-prototypes set to shipped (PR 16).
+- 2026-12-31T10:15:54Z: 0000137-comments set to active (first planned row).

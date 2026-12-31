@@ -13,6 +13,9 @@ import { SelectionOutline } from "./selection-outline.ts";
 
 const HELPER_COLOUR = 0x2f5bd3;
 
+/** True over a list, a dialog, or a text field, where the wheel scrolls and doesn't zoom the board. */
+const scrolls = (target: Element): boolean => target.closest("textarea, dialog, .thread, .thread-list, .parts-panel, .link-list") !== null;
+
 /** PixiJS board view. Draws the items of the Y.Doc, and hands presses and keys to the editor. */
 export class BoardView {
   private camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -178,7 +181,7 @@ export class BoardView {
     host.addEventListener("pointerleave", () => this.onPointerWorld?.(null), { signal });
     canvas.addEventListener("dblclick", (e) => this.editor.doubleClick(this.worldPoint(e)));
     // A handle or a bar under the pointer must not stop the zoom. The textarea scrolls its own text.
-    host.addEventListener("wheel", (e) => (e.target as Element).tagName !== "TEXTAREA" && this.onWheel(e), { passive: false, signal });
+    host.addEventListener("wheel", (e) => (e.target === canvas || !scrolls(e.target as Element)) && this.onWheel(e), { passive: false, signal });
     canvas.addEventListener("keydown", (e) => {
       if (this.editor.keyDown(e)) e.preventDefault();
     });
