@@ -1,4 +1,5 @@
-import { plainText, type BoardItem } from "board-model";
+import { cellsOf, plainText, type BoardItem } from "board-model";
+import { STATUS_LOOK } from "./card-layout.ts";
 import { HIDDEN_TEXT } from "./board-session.ts";
 
 /** Text without case and accents, so "cafe" finds "Café". */
@@ -8,8 +9,9 @@ const plain = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu,
 function wordsOf(item: BoardItem): string {
   if (item.kind === "image") return item.alt;
   if (item.kind === "ink" || item.kind === "stamp") return "";
+  if (item.kind === "table") return cellsOf(item.cells).flatMap((row) => row.map(plainText)).join("\n");
   // The words of a covered note stay secret, and so does the cover.
-  return item.locked && item.text === HIDDEN_TEXT ? "" : [plainText(item.text), item.text, ...(item.kind === "note" ? [item.tags, item.author] : [])].join("\n");
+  return item.locked && item.text === HIDDEN_TEXT ? "" : [plainText(item.text), item.text, ...(item.kind === "note" ? [item.tags, item.author] : []), ...(item.kind === "card" ? [item.person, STATUS_LOOK[item.status].label] : [])].join("\n");
 }
 
 /** The objects that hold the words, in reading order. */

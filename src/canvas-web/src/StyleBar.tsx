@@ -8,6 +8,8 @@ import { isBox } from "./item-shape.ts";
 import { frameName, framesInOrder } from "./prototype.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
 import { NotePanel, WebLinks, linksOf } from "./NotePanel.tsx";
+import { TablePanel } from "./TablePanel.tsx";
+import { TaskPanel } from "./TaskPanel.tsx";
 import { Swatches } from "./Swatches.tsx";
 import { SHAPE_LABELS } from "./shape-labels.ts";
 import { ShapeIcon } from "./ToolRail.tsx";
@@ -45,7 +47,7 @@ function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
   );
 }
 
-type Panel = "alt" | "note" | "web" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
+type Panel = "task" | "table" | "alt" | "note" | "web" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -91,6 +93,8 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
       </div>
     );
   }
+  if (panel === "task") return <TaskPanel editor={editor} items={items} />;
+  if (panel === "table") return <TablePanel editor={editor} item={items[0]} />;
   if (panel === "note") return <NotePanel editor={editor} items={items} />;
   if (panel === "web") return <WebLinks item={items[0]} />;
   if (panel === "alt") {
@@ -178,6 +182,7 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
 const BAR_GAP = 34;
 const BAR_HEIGHT = 48;
 const TOP_BAR = 64;
+const TABLE_PANEL_HEIGHT = 200;
 
 /** Above the selection, or below it where the top bar would cover it. */
 function barPlace(box: NonNullable<BoardState["selectionBox"]>): { left: number; top: number } {
@@ -203,6 +208,8 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
   const [open, setOpen] = useState<Panel | null>(null);
   const locked = selected.every((item) => item.locked);
   const panels: [Panel, string, ReactNode, boolean][] = [
+    ["task", "Status, person, and day", <Icon key="i" name="card" size={18} />, selected.every((item) => item.kind === "card")],
+    ["table", "Rows and columns", <Icon key="i" name="table" size={18} />, selected.length === 1 && selected[0]?.kind === "table"],
     ["shape", "Shape", <Icon key="i" name="shapes" size={18} />, allHave(selected, "shape")],
     ["ends", "Route and ends", <Icon key="i" name="connector" size={18} />, allHave(selected, "route")],
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
@@ -217,8 +224,8 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
   const shown = panels.filter(([name, , , fits]) => fits && (!locked || name === "web"));
   const panel = shown.find(([name]) => name === open)?.[0];
   const place = barPlace(selectionBox);
-  // In the lower half of the window, a panel opens upwards.
-  const up = place.top > window.innerHeight / 2;
+  // In the lower half of the window, a panel opens upwards. The rows and columns stay in sight where there is room.
+  const up = place.top > window.innerHeight / 2 || (panel === "table" && place.top > TABLE_PANEL_HEIGHT && place.top < selectionBox.top);
   return (
     <div className={up ? "style-bar bar up" : "style-bar bar"} role="toolbar" aria-label="Selected items" data-testid="style-bar" style={place} onClick={editor.focusAfterPointer}>
       {shown.map(([name, label, icon]) => (
@@ -237,7 +244,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
       <span className="bar-line" />
       <Action icon={locked ? "unlock" : "lock"} label={locked ? "Unlock" : "Lock"} testId="lock" onClick={() => editor.lock(!locked)} />
       <Action icon="copy" label="Duplicate (Ctrl+D)" testId="duplicate" onClick={() => editor.duplicate()} />
-      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
+      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind === "card" ? "task" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
       {panel && (
         <div className="style-panel bar" data-testid={`panel-${panel}`}>
           <PanelBody panel={panel} items={selected} editor={editor} />

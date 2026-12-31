@@ -13,6 +13,8 @@ function PreviewItem({ item }: { item: BoardItem }) {
     case "connector": return <polyline points={pointList(connectorPoints(item))} fill="none" stroke={item.stroke} strokeWidth={5} />;
     case "shape": return <polygon transform={`translate(${item.x} ${item.y})`} points={pointList(shapeOutline(item.shape, item.w, item.h))} fill={paint(item.fill)} stroke={paint(item.stroke)} strokeWidth={4} />;
     case "note": return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={8} fill={item.colour} stroke="#1a1a1a" strokeOpacity={0.15} strokeWidth={2} />;
+    case "card":
+    case "table": return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={4} fill={paint(item.fill)} stroke="#1a1a1a" strokeOpacity={0.3} strokeWidth={3} />;
     case "ink":
     case "image":
     case "stamp": return null;

@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, MAX_TAGS, POSITION_LIMIT, AGENT_KINDS, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, diagramFromText, fieldsOfKind } from "board-model";
+import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, MAX_TAGS, POSITION_LIMIT, AGENT_KINDS, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, STATUSES, diagramFromText, fieldsOfKind } from "board-model";
 import * as z from "zod";
 import type { BoardClient, Item, ItemFields } from "./board-client.ts";
 import { boardId, refused, type ToolResult } from "./results.ts";
@@ -16,7 +16,9 @@ const HELP = `Sizes and places are in pixels, and y grows downwards. Colours are
 Fields of each kind:
 ${FIELDS}
 shape is one of ${SHAPES.join(", ")}. route is one of ${ROUTES.join(", ")}. startHead and endHead are one of ${LINE_HEADS.join(", ")}. stamp is one of ${STAMPS.join(" ")}.
-text may hold **bold**, *italic*, lists whose lines start with "- " or "1. ", and links such as [the plan](https://example.com). tags of a note holds up to ${MAX_TAGS} tags with commas between them.`;
+text may hold **bold**, *italic*, lists whose lines start with "- " or "1. ", and links such as [the plan](https://example.com). tags of a note holds up to ${MAX_TAGS} tags with commas between them.
+cells of a table holds its words, with a tab between cells and a new line between rows. The first row is a head unless header is false. columns holds the shares of the width, such as 1,2,1.
+A card is a task: status is one of ${STATUSES.join(", ")}, person is a name, and due is a day such as 2026-12-31. A frame named after a status is a column for its cards.`;
 
 /** Registers the tools for every object of a board, its comments, and diagrams (ADR-0122). */
 export function registerItemTools(server: McpServer, client: BoardClient, run: (call: () => Promise<unknown>) => Promise<ToolResult>): void {
@@ -37,7 +39,7 @@ export function registerItemTools(server: McpServer, client: BoardClient, run: (
       run(async () => {
         const [{ title, items }, comments] = await Promise.all([client.listItems(boardId), client.listThreads(boardId)]);
         const wanted = search?.toLowerCase();
-        const shown = items.filter((item) => (!kinds || (kinds as readonly string[]).includes(item.kind)) && (wanted === undefined || (typeof item.text === "string" && item.text.toLowerCase().includes(wanted))));
+        const shown = items.filter((item) => (!kinds || (kinds as readonly string[]).includes(item.kind)) && (wanted === undefined || [item.text, item.cells].some((words) => typeof words === "string" && words.toLowerCase().includes(wanted))));
         return { title, items: shown, comments };
       }),
   );

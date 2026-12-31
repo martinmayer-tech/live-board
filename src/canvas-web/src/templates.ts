@@ -176,6 +176,17 @@ function website(): NewItem[] {
   ]);
 }
 
+/** Columns that give a task its status (ADR-0136). */
+function kanban(): NewItem[] {
+  const [w, h] = [288, 560];
+  const tasks: [string, string[]][] = [["To do", ["Write what to do", "Name the person and the day"]], ["Doing", ["Drag a task to the next column"]], ["Review", []], ["Done", []]];
+  return frame("Kanban board", 2 * PAD + tasks.length * w + (tasks.length - 1) * GAP, HEAD + 28 + h + PAD, tasks.flatMap(([title, cards], i): NewItem[] => {
+    const x = PAD + i * (w + GAP);
+    const status = (["todo", "doing", "review", "done"] as const)[i] ?? "todo";
+    return [{ kind: "frame", x, y: HEAD + 28, w, h, text: title, fill: "#f1f1ee" }, ...cards.map((value, n): NewItem => ({ kind: "card", x: x + GAP, y: HEAD + 28 + GAP + n * 140, w: 240, h: 116, text: value, status }))];
+  }));
+}
+
 /** Every template, in the order of the gallery. */
 export const allTemplates = (): readonly Template[] => [
   { id: "start-stop-continue", name: "Start, stop, continue", group: "Retrospectives", use: "Agree on changes after a sprint or a project.", build: () => regions("Start, stop, continue", [now("Start", "What should we begin?", GREEN), now("Stop", "What should we end?", PINK), now("Continue", "What works, and stays?", BLUE), now("Actions", "Who does what, and by when?", YELLOW)]) },
@@ -190,7 +201,7 @@ export const allTemplates = (): readonly Template[] => [
   { id: "empathy-map", name: "Empathy map", group: "Design", use: "Share what you know about a user.", build: () => regions("Empathy map", [now("Says", "What did you hear?", YELLOW), now("Thinks", "What matters to them?", BLUE), now("Does", "What did you see them do?", GREEN), now("Feels", "What worries or excites them?", PINK)], 2, HALF) },
   { id: "how-might-we", name: "How might we", group: "Design", use: "Turn a problem into questions and ideas.", build: () => regions("How might we", [now("Problem", "What did we learn?", PINK), now("How might we...", "Write each problem as a question.", YELLOW, ["How might we ", "How might we "]), now("Ideas", "One idea on each note.", GREEN, ["", "", ""]), now("Try first", "Which one can we test this week?", BLUE)]) },
   { id: "crazy-eights", name: "Crazy eights", group: "Design", use: "Sketch eight ideas in eight minutes.", build: () => regions("Crazy eights", Array.from({ length: 8 }, (_, i) => ({ title: `Idea ${i + 1}`, prompt: "One minute", colour: [YELLOW, BLUE, GREEN, PINK][i % 4] as string })), 4, { w: 300, h: 260 }) },
-  { id: "kanban", name: "Kanban board", group: "Planning", use: "See what waits, moves, and is done.", build: () => regions("Kanban board", [now("To do", "Next up", YELLOW, ["", ""]), now("Doing", "Three at most", BLUE), now("Review", "Waits for someone", PURPLE), now("Done", "Finished", GREEN)]) },
+  { id: "kanban", name: "Kanban board", group: "Planning", use: "See what waits, moves, and is done.", build: kanban },
   { id: "roadmap", name: "Now, next, later", group: "Planning", use: "Share direction without promising dates.", build: () => table("Now, next, later", ["Now", "Next", "Later"], [["Theme 1", BLUE], ["Theme 2", GREEN], ["Theme 3", ORANGE]], { w: 260, h: 130 }) },
   { id: "kickoff", name: "Project kickoff", group: "Planning", use: "Start a project with one shared picture.", build: () => regions("Project kickoff", [now("Why", "Which problem do we solve?", YELLOW), now("Done means", "How will we know it worked?", GREEN), now("People", "Who does what?", BLUE), now("In and out", "What do we leave out?", PURPLE), now("Risks", "What could go wrong?", PINK), now("Next steps", "What happens this week?", TEAL)], 3, HALF) },
   { id: "decision", name: "Decision", group: "Alignment", use: "Compare options and record why you chose one.", build: () => table("Decision", ["Option A", "Option B", "Option C"], [["For", GREEN], ["Against", PINK], ["Unknown", YELLOW], ["Agreement", BLUE]], { w: 260, h: 130 }) },

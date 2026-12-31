@@ -16,8 +16,8 @@ describe("templates (ADR-0115)", () => {
       const items = templateItems(template);
       expect(items, template.id).toHaveLength(template.build().length);
       const frames = items.filter((item) => item.kind === "frame");
-      // A prototype has one frame for each screen.
-      expect(frames.length > 1, template.id).toBe(template.group === "Prototypes");
+      // A prototype has one frame for each screen, and a kanban board one for each column.
+      expect(frames.length > 1, template.id).toBe(template.group === "Prototypes" || template.id === "kanban");
       expect(withContents(items, frames), template.id).toHaveLength(items.length);
       expect(templateItems(template)).toBe(items);
     }

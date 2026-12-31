@@ -11,9 +11,9 @@ export {
 export type { TextEdit } from "./notes.ts";
 export type { NewNote, Note } from "./notes.ts";
 export {
-  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH,
+  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH, STATUSES,
 } from "./elements.ts";
-export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteName, ShapeName, Stamp } from "./elements.ts";
+export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteName, ShapeName, Stamp, Status } from "./elements.ts";
 export {
   addItem, byDepth, deleteItems, groupItems, hasText, listItems, movePatch, noteItem, pasteItems, reorderItems, topZ, ungroupItems, updateItems, withGroups,
 } from "./items.ts";
@@ -53,6 +53,8 @@ export type { FactsChange, ItemFacts } from "./facts.ts";
 export { isStyled, linksIn, parseText, plainText } from "./rich-text.ts";
 export type { TextLine, TextRun } from "./rich-text.ts";
 export { MAX_TAGS, MAX_TAG_LENGTH, joinTags, tagsOf } from "./tags.ts";
+export { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_TABLE_TEXT, cellsOf, columnShares, joinCells, joinShares } from "./table-text.ts";
+export { beginCellEdit, cellAt, deleteColumn, deleteRow, insertColumn, insertRow } from "./table.ts";
 export { MAX_DIAGRAM_TEXT, diagramFromText, isDiagramText } from "./diagram.ts";
 export type { Diagram } from "./diagram.ts";
 export { MAX_NAME_LENGTH, visibleName } from "./visible-text.ts";

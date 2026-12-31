@@ -1,5 +1,5 @@
 import {
-  BoardModelError, addItem, anchorOf, beginTextEdit, deleteItems, encodeInk, groupItems, hasText, itemsFromJson, itemsToJson, joinTags, movePatch, pasteItems, reorderItems, restoreItems, ungroupItems,
+  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, ungroupItems,
   tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
@@ -13,8 +13,11 @@ import {
 } from "./geometry.ts";
 import { hitItem, isBox, itemAt, itemsIn, withContents, withStamps } from "./item-shape.ts";
 import { simplifyLine, smoothLine } from "./ink-line.ts";
+import { columnStatus } from "./card-layout.ts";
+import { measureText } from "./item-text.ts";
+import { cellBox, cellUnder, edgeNear, tableLayout, type Cell, type TableItem } from "./table-layout.ts";
 import { itemsFromText } from "./paste-text.ts";
-import { openTextEditor, type TextEditor } from "./text-editor.ts";
+import { openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
 
 /** What the editor needs from the drawing surface. */
 export interface Surface {
@@ -29,7 +32,7 @@ export interface Surface {
   drawStroke(line: readonly Point[], look: InkLook & { highlight: boolean }): void;
   /** Hides the drawn text of the item that a textarea covers. */
   coverText(id: string | null): void;
-  /** The height that the text of a text block needs at its width. */
+  /** The height that the text of a text block or a table needs at its width. */
   textHeight(item: BoardItem): number;
 }
 
@@ -57,7 +60,11 @@ const ERASER_REACH = 8;
 const INK_SIDES: [number, number] = [1, 20_000];
 const NOTE_SIDES: [number, number] = [40, 2000];
 const ELEMENT_SIDES: [number, number] = [8, 20_000];
-const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 } } as const;
+const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 }, card: { w: 240, h: 120 }, table: { w: 480, h: 99 } } as const;
+/** The size of a cell in a table that a person draws. */
+const CELL_SIZE = { w: 160, h: 33 };
+const LEAST_COLUMN = 24;
+const COLUMN_STEP = 20;
 
 const sidesOf = (item: Pick<BoardItem, "kind">) => (item.kind === "note" ? NOTE_SIDES : item.kind === "ink" ? INK_SIDES : ELEMENT_SIDES);
 const clamp = (value: number, [min, max]: [number, number]) => Math.min(max, Math.max(min, value));
@@ -86,6 +93,9 @@ function copiedItems(html: string): BoardItem[] | undefined {
 /** The patch that joins one end of a connector to an object. */
 const endAt = (end: "from" | "to", id: string, side: Side | "auto"): ItemPatch => ({ [end]: id, [`${end}Side`]: side });
 const point = (end: "from" | "to", { x, y }: Point): ItemPatch => ({ [`${end}X`]: x, [`${end}Y`]: y });
+
+/** What a button does to the row or the column of the chosen cell. */
+export type TableChange = "rowAbove" | "rowBelow" | "columnLeft" | "columnRight" | "deleteRow" | "deleteColumn";
 
 /** Turns presses, keys, and buttons into board-model writes. It owns the tool, the selection, and undo (ADR-0113). */
 export class BoardEditor {
@@ -146,7 +156,10 @@ export class BoardEditor {
   // Selection
 
   select(ids: Iterable<string>): void {
-    this.selected = new Set(ids);
+    const next = new Set(ids);
+    // The chosen cell belongs to one table.
+    if (next.size !== 1 || ![...next].every((id) => this.selected.has(id))) this.state.set({ cell: null });
+    this.selected = next;
     this.refresh();
   }
 
@@ -167,15 +180,14 @@ export class BoardEditor {
     const same = items.length === before.length && items.every((item, i) => item === before[i]);
     const { camera } = this.surface;
     const box = this.text ? null : unionOf(items);
+    const onScreen = (box: Box) => ({ left: (box.x - camera.x) * camera.zoom, top: (box.y - camera.y) * camera.zoom, width: box.w * camera.zoom, height: box.h * camera.zoom });
+    const [table, more] = items;
+    const { cell } = this.state.get();
     this.state.set({
       zoom: camera.zoom,
       ...(same ? {} : { selected: items }),
-      selectionBox: box && {
-        left: (box.x - camera.x) * camera.zoom,
-        top: (box.y - camera.y) * camera.zoom,
-        width: box.w * camera.zoom,
-        height: box.h * camera.zoom,
-      },
+      selectionBox: box && onScreen(box),
+      cellBox: box && cell && !more && table?.kind === "table" ? onScreen(cellBox(table, cell, measureText)) : null,
     });
     this.placeText();
   }
@@ -301,6 +313,88 @@ export class BoardEditor {
     this.step(() => updateItems(this.doc, new Map(notes.map((note) => [note.id, { author: "" }]))));
   }
 
+  /** Changes the selected tasks. The next new task starts afresh, so this isn't a look. */
+  setTask(patch: ItemPatch): void {
+    const cards = this.movable().filter((item) => item.kind === "card");
+    this.step(() => updateItems(this.doc, new Map(cards.map((card) => [card.id, patch]))));
+  }
+
+  /** Gives each card the status of the column that it lies in now. */
+  private settleCards(ids: Iterable<string>): void {
+    const moved = new Set(ids);
+    const { items } = this.surface;
+    const patches = items.filter((item) => item.kind === "card" && moved.has(item.id)).flatMap((card): [string, ItemPatch][] => {
+      const status = columnStatus(items, card);
+      return status ? [[card.id, { status }]] : [];
+    });
+    if (patches.length) this.write(() => updateItems(this.doc, new Map(patches)));
+  }
+
+  /** The one selected table that a person may change. */
+  private get table(): TableItem | undefined {
+    const [item, more] = this.movable();
+    return !more && item?.kind === "table" ? item : undefined;
+  }
+
+  /** The chosen cell, or the last one, as far as the table still has it. */
+  private cellOf(table: TableItem): Cell {
+    const { rows } = tableLayout(table, measureText);
+    const [row, column] = [rows.length - 1, (rows[0] as string[]).length - 1];
+    const { cell } = this.state.get();
+    return cell ? { row: Math.min(cell.row, row), column: Math.min(cell.column, column) } : { row, column };
+  }
+
+  /** Adds or removes the row or the column at the chosen cell, and keeps the choice on what is there next. */
+  changeTable(change: TableChange): void {
+    const { table } = this;
+    if (!table) return;
+    const { row, column } = this.cellOf(table);
+    const run: Record<TableChange, () => boolean> = {
+      rowAbove: () => insertRow(this.doc, table.id, row),
+      rowBelow: () => insertRow(this.doc, table.id, row + 1),
+      columnLeft: () => insertColumn(this.doc, table.id, column),
+      columnRight: () => insertColumn(this.doc, table.id, column + 1),
+      deleteRow: () => deleteRow(this.doc, table.id, row),
+      deleteColumn: () => deleteColumn(this.doc, table.id, column),
+    };
+    let done = false;
+    this.step(() => {
+      done = run[change]();
+      this.fitTexts([table.id]);
+    });
+    if (done) this.state.set({ cell: { row: row + Number(change === "rowBelow"), column: column + Number(change === "columnRight") } });
+    this.refresh();
+    this.state.set({ cell: this.table ? this.cellOf(this.table) : null });
+  }
+
+  /** Makes the column of the chosen cell wider or narrower, and leaves the others as they are. */
+  widenColumn(by: 1 | -1): void {
+    const { table } = this;
+    if (!table) return;
+    const { xs } = tableLayout(table, measureText);
+    const { column } = this.cellOf(table);
+    const widths = xs.slice(1).map((x, i) => Math.max(LEAST_COLUMN, x - (xs[i] as number) + (i === column ? by * COLUMN_STEP : 0)));
+    this.step(() => {
+      updateItems(this.doc, new Map([[table.id, { columns: joinShares(widths), w: clamp(widths.reduce((sum, width) => sum + width, 0), ELEMENT_SIDES) }]]));
+      this.fitTexts([table.id]);
+    });
+  }
+
+  /** Moves the line between two columns. The table keeps its width. */
+  private moveEdge(table: TableItem, column: number, start: Point): Gesture {
+    const { xs } = tableLayout(table, measureText);
+    const widths = xs.slice(1).map((x, i) => x - (xs[i] as number));
+    const [left, right] = [widths[column] as number, widths[column + 1] as number];
+    return {
+      move: (_, world) => {
+        const dx = Math.max(LEAST_COLUMN - left, Math.min(right - LEAST_COLUMN, world.x - start.x));
+        const next = widths.map((width, i) => (i === column ? left + dx : i === column + 1 ? right - dx : width));
+        this.write(() => updateItems(this.doc, new Map([[table.id, { columns: joinShares(next) }]])));
+      },
+      end: () => this.fitTexts([table.id]),
+    };
+  }
+
   lock(locked: boolean): void {
     const items = this.selectedItems();
     this.step(() => updateItems(this.doc, new Map(items.map((item) => [item.id, { locked }]))));
@@ -379,6 +473,7 @@ export class BoardEditor {
     this.step(() => {
       const ids = pasteItems(this.doc, items, dx, dy);
       if (this.author) updateItems(this.doc, new Map(ids.map((id) => [id, { by: author }])));
+      this.settleCards(ids);
       this.select(ids);
     });
   }
@@ -549,7 +644,7 @@ export class BoardEditor {
     const items = withContents(this.surface.items, this.selectedItems());
     if (items.length === 0) return false;
     this.pastes = 0;
-    data.setData("text/plain", items.filter(hasText).map((item) => item.text).join("\n"));
+    data.setData("text/plain", items.flatMap((item) => (item.kind === "table" ? [item.cells.replaceAll("\u2028", " ")] : hasText(item) ? [item.text] : [])).join("\n"));
     data.setData("text/html", `<meta name="live-board" content="${encodeURIComponent(itemsToJson(items))}">`);
     return true;
   }
@@ -601,11 +696,50 @@ export class BoardEditor {
   openText(id: string): void {
     this.closeText(true);
     const item = this.surface.items.find((entry) => entry.id === id);
-    if (this.readOnly || !item || !hasText(item) || item.locked) return;
+    if (this.readOnly || !item || item.locked) return;
+    if (item.kind === "table") return this.openCell(item, this.state.get().cell ?? { row: 0, column: 0 });
+    if (!hasText(item)) return;
     this.undoer.stopCapturing();
     this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (commit) => this.closeText(commit));
     this.surface.coverText(item.kind === "note" ? null : id);
     this.refresh();
+  }
+
+  /** Opens one cell of a table. */
+  private openCell(table: TableItem, at: Cell): void {
+    this.closeText(true);
+    const now = this.surface.items.find((entry) => entry.id === table.id);
+    if (this.readOnly || now?.kind !== "table" || now.locked) return;
+    this.select([now.id]);
+    const { rows } = tableLayout(now, measureText);
+    const cell = { row: Math.min(at.row, rows.length - 1), column: Math.min(at.column, (rows[0] as string[]).length - 1) };
+    this.state.set({ cell });
+    this.undoer.stopCapturing();
+    this.text = openTextEditor(now, beginCellEdit(this.doc, now.id, cell.row, cell.column), this.surface.overlay, (commit, step) => {
+      this.closeText(commit);
+      if (step) this.stepCell(now.id, cell, step);
+    }, cell);
+    this.refresh();
+  }
+
+  /** Goes on to another cell. Past the last cell, a new row begins. */
+  private stepCell(id: string, { row, column }: Cell, step: CellStep): void {
+    const table = this.surface.items.find((entry) => entry.id === id);
+    if (table?.kind !== "table") return;
+    const rows = cellsOf(table.cells);
+    const [height, width] = [rows.length, (rows[0] as string[]).length];
+    if (step === "below") return row + 1 < height ? this.openCell(table, { row: row + 1, column }) : undefined;
+    const at = row * width + column + (step === "next" ? 1 : -1);
+    if (at < 0) return;
+    if (at >= height * width) {
+      let added = false;
+      this.step(() => {
+        added = insertRow(this.doc, id, height);
+        this.fitTexts([id]);
+      });
+      if (!added) return;
+    }
+    this.openCell(table, { row: Math.floor(at / width), column: at % width });
   }
 
   closeText(commit: boolean): void {
@@ -628,15 +762,17 @@ export class BoardEditor {
     const editor = this.text;
     if (!editor) return;
     const item = this.surface.items.find((entry) => entry.id === editor.id);
-    if (item && hasText(item)) editor.place(this.surface.camera, item);
+    if (item && (hasText(item) || item.kind === "table")) editor.place(this.surface.camera, item);
     else this.closeText(false);
   }
 
-  /** A text block is as tall as its text. */
+  /** A text block is as tall as its text, and a table at least as tall. */
   private fitTexts(ids: readonly string[]): void {
-    const texts = this.surface.items.filter((item) => item.kind === "text" && ids.includes(item.id));
-    if (texts.length === 0) return;
-    this.write(() => updateItems(this.doc, new Map(texts.map((item) => [item.id, { h: Math.max(8, this.surface.textHeight(item)) }]))));
+    const patches = this.surface.items.flatMap((item): [string, ItemPatch][] => {
+      if ((item.kind !== "text" && item.kind !== "table") || !ids.includes(item.id)) return [];
+      return [[item.id, { h: Math.max(item.kind === "text" ? 8 : item.h, this.surface.textHeight(item)) }]];
+    });
+    if (patches.length) this.write(() => updateItems(this.doc, new Map(patches)));
   }
 
   /** A text block with no text is invisible, so it goes. */
@@ -692,7 +828,8 @@ export class BoardEditor {
     if (this.picked) return;
     if (this.state.get().tool.name !== "select") return;
     const item = itemAt(this.surface.items, world, PRESS_REACH / this.surface.camera.zoom);
-    if (item) this.openText(item.id);
+    if (item?.kind === "table") this.openCell(item, cellUnder(item, world, measureText));
+    else if (item) this.openText(item.id);
     else this.create({ kind: "note", x: world.x, y: world.y });
   }
 
@@ -701,6 +838,7 @@ export class BoardEditor {
     let id = "";
     this.undoer.stopCapturing();
     this.write(() => (id = addItem(this.doc, { ...this.looks.get(item.kind), ...item, by: this.author, ...(item.kind === "note" ? { author: this.signature } : {}) })));
+    this.settleCards([id]);
     this.setTool({ name: "select" });
     this.select([id]);
     this.openText(id);
@@ -741,7 +879,7 @@ export class BoardEditor {
     const { tool } = this.state.get();
     const middle = this.viewMiddle();
     switch (tool.name) {
-      case "note": case "text": case "shape": case "frame":
+      case "note": case "text": case "shape": case "frame": case "card": case "table":
         this.draw(tool, middle).end?.();
         return true;
       case "stamp":
@@ -836,9 +974,17 @@ export class BoardEditor {
       return null;
     }
     const wasSelected = this.selected.has(item.id);
+    const { table } = this;
+    const edge = table?.id === item.id ? edgeNear(table, world, PRESS_REACH / this.surface.camera.zoom, measureText) : undefined;
+    if (table && edge !== undefined) return this.moveEdge(table, edge, world);
     if (!wasSelected) this.select(members);
     // A press on one of several selected items picks it alone, unless the press turns into a drag.
-    return this.drag(e, world, e.altKey, () => wasSelected && this.select(members));
+    return this.drag(e, world, e.altKey, () => {
+      if (wasSelected) this.select(members);
+      if (item.kind !== "table" || this.selected.size !== 1) return;
+      this.state.set({ cell: cellUnder(item, world, measureText) });
+      this.refresh();
+    });
   }
 
   private marquee(start: Point): Gesture {
@@ -882,6 +1028,7 @@ export class BoardEditor {
       },
       end: () => {
         if (!began) onClick();
+        else this.settleCards(movers.map((item) => item.id));
       },
     };
   }
@@ -918,7 +1065,7 @@ export class BoardEditor {
   }
 
   /** Draws a new item. A click without a drag places one of the usual size around the pointer. */
-  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" }>, start: Point): Gesture {
+  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" | "card" | "table" }>, start: Point): Gesture {
     let box: Box | null = null;
     return {
       move: (e, world) => {
@@ -934,7 +1081,12 @@ export class BoardEditor {
         const place = box
           ? { ...box, w: clamp(box.w, sides), h: tool.name === "text" ? usual.h : clamp(box.h, sides) }
           : { ...usual, x: start.x - (tool.name === "text" ? 0 : usual.w / 2), y: start.y - usual.h / 2 };
-        this.create(tool.name === "shape" ? { kind: "shape", shape: tool.shape, ...place } : { kind: tool.name, ...place });
+        const count = (size: number, cell: number, most: number) => Math.max(1, Math.min(most, Math.round(size / cell)));
+        if (tool.name === "shape") this.create({ kind: "shape", shape: tool.shape, ...place });
+        else if (tool.name === "table") {
+          const row = "\t".repeat(count(place.w, CELL_SIZE.w, 20) - 1);
+          this.create({ kind: "table", ...place, cells: Array.from({ length: count(place.h, CELL_SIZE.h, 100) }, () => row).join("\n") });
+        } else this.create({ kind: tool.name, ...place });
       },
     };
   }

@@ -7,6 +7,8 @@ const PATHS = {
   text: "M5 6V4h14v2M12 4v16M9 20h6",
   connector: "M4 5h7v14h9M16 15l4 4-4 4",
   frame: "M7 3v18M17 3v18M3 7h18M3 17h18",
+  card: "M3 5h18v14H3zM7 5v14M11 10h6M11 14h4",
+  table: "M3 4h18v16H3zM3 9h18M3 14.5h18M9 4v16M15 4v16",
   templates: "M3 4h18v6H3zM3 14h8v6H3zM15 14h6v6h-6z",
   close: "M6 6l12 12M18 6L6 18",
   pen: "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4",

@@ -1,6 +1,8 @@
 import { listItems, type BoardItem } from "board-model";
 import * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
+import { measureText } from "./item-text.ts";
+import { tableLayout } from "./table-layout.ts";
 import type { Camera } from "./camera.ts";
 
 /** Runs the real editor in Node, over a board with no renderer. Only tests import it. */
@@ -25,6 +27,7 @@ export interface Harness {
 
 export class FakeField {
   className = "";
+  ariaLabel = "";
   dataset: Record<string, string> = {};
   style: Record<string, string> = {};
   value = "";
@@ -40,6 +43,10 @@ export class FakeField {
   }
   fire(name: string, event: object = {}): void {
     this.listeners.get(name)?.({ preventDefault: () => {}, ...event });
+  }
+  /** No canvas here, so the page estimates widths. */
+  getContext(): null {
+    return null;
   }
   focus(): void {}
   append(child: FakeField): void {
@@ -97,7 +104,7 @@ export function createHarness(): Harness {
     },
     drawStroke: (line) => (stroke = line.length),
     coverText: (id) => (covered = id),
-    textHeight: (item) => ("text" in item ? item.text.split("\n").length * 30 : 0),
+    textHeight: (item) => (item.kind === "table" ? tableLayout(item, measureText).least : "text" in item ? item.text.split("\n").length * 30 : 0),
   };
   const editor = new BoardEditor(doc, surface);
   doc.on("update", () => {

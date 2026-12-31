@@ -48,6 +48,13 @@ describe("req-001-item-tools: agents work on a real board", () => {
     expect(await waitFor(() => listItems(person).length === 1, 1000)).toBe(true);
   });
 
+  it("0000152 REQ-003 AC-2: an agent writes a table and a task, and finds words in a cell", async () => {
+    const [table, card] = (await use("add_items", { items: [{ kind: "table", x: 0, y: 0, cells: "Name\tTeam\nAda\tMaths" }, { kind: "card", x: 0, y: 200, text: "Call Ada", status: "doing", due: "2026-12-31" }] })).json.items;
+    expect([table, card]).toMatchObject([{ w: 320, h: 72 }, { status: "doing", due: "2026-12-31" }]);
+    expect((await use("read_board", { search: "maths" })).json.items.map((item) => item.id)).toEqual([table?.id]);
+    expect((await use("add_items", { items: [{ kind: "card", x: 0, y: 0, status: "late" }] })).text).toContain("status is not valid");
+  });
+
   it("AC-1: a refusal says what is wrong", async () => {
     expect((await use("add_items", { items: [{ kind: "shape", x: 0, y: 0, fill: "red" }] })).text).toBe("Error: invalid-request (item 1: fill is not valid)");
     expect((await use("update_items", { changes: [{ id: "gone", x: 1 }] })).text).toBe("Error: invalid-request (item 1: id names no item)");

@@ -1432,3 +1432,54 @@ textarea:focus-visible {
 .viewer-links {
   bottom: 64px;
 }
+
+.note-panel label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-name {
+  align-self: center;
+  min-width: 8rem;
+  font-size: 0.85rem;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.cell-mark {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+/* The rail has many tools, so a low window gets lower buttons. */
+@media (max-height: 760px) {
+  .tool-rail > .icon-button {
+    height: 34px;
+  }
+}
+
+@media (max-height: 660px) {
+  .tool-rail > .icon-button {
+    height: 27px;
+  }
+}
+
+.table-panel {
+  max-width: none;
+  gap: 2px;
+}
+
+.table-panel .panel-row {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}

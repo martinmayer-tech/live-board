@@ -1,7 +1,7 @@
 import { connectorPoints, middleOf, type BoardItem, type BoxItem, type ConnectorItem, type ElementOf } from "board-model";
 import type { Point } from "./camera.ts";
 import { drawnInk } from "./ink-line.ts";
-import { insidePolygon, overlaps, segmentDistance, segmentMeets, type Box } from "./geometry.ts";
+import { holds, insidePolygon, overlaps, segmentDistance, segmentMeets, type Box } from "./geometry.ts";
 import { shapeOutline } from "./shape-path.ts";
 
 // Where each kind of item is on the board, apart from how it draws (ADR-0113).
@@ -26,10 +26,6 @@ function hitFrame(frame: FrameItem, at: Point, reach: number): boolean {
   return holds(outer, { ...at, w: 0, h: 0 }) && !holds(inner, { ...at, w: 0, h: 0 });
 }
 
-/** True when `inner` lies wholly inside `outer`. */
-const holds = (outer: Box, inner: Box): boolean =>
-  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
-
 /** The given items, plus everything that lies inside a frame among them (ADR-0115), and every stamp on one of those. */
 export function withContents(items: readonly BoardItem[], chosen: readonly BoardItem[]): BoardItem[] {
   const frames = chosen.filter((item) => item.kind === "frame");
@@ -39,7 +35,7 @@ export function withContents(items: readonly BoardItem[], chosen: readonly Board
 
 /** The given items, plus the stamps whose middle lies on one of them (ADR-0116). A frame holds stamps as it holds the rest. */
 export function withStamps(items: readonly BoardItem[], chosen: readonly BoardItem[]): BoardItem[] {
-  const hosts = chosen.filter((item) => item.kind === "note" || item.kind === "shape");
+  const hosts = chosen.filter((item) => ["note", "shape", "card", "table"].includes(item.kind));
   const ids = new Set(chosen.map((item) => item.id));
   const sticks = (stamp: Box) => hosts.some((host) => holds(host, { x: stamp.x + stamp.w / 2, y: stamp.y + stamp.h / 2, w: 0, h: 0 }));
   return items.filter((item) => ids.has(item.id) || (item.kind === "stamp" && sticks(item)));

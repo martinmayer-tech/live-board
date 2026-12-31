@@ -248,15 +248,15 @@ export function setNoteText(doc: Y.Doc, id: string, input: string): void {
 }
 
 /** Writes the changed middle part of a live text. Returns false when nothing changed. A lost text starts again. */
-export function setTextOf(doc: Y.Doc, map: Y.Map<unknown>, field: string, input: string): boolean {
+export function setTextOf(doc: Y.Doc, map: Y.Map<unknown>, field: string, input: string, limit = MAX_TEXT_LENGTH): boolean {
   const text = wellFormed(input);
   const current = map.get(field);
   if (!isNoteText(current)) {
-    assertText(text);
+    assertText(text, limit);
     map.set(field, new Y.Text(text));
     return true;
   }
-  assertText(text, current.toJSON().length);
+  assertText(text, Math.max(limit, current.toJSON().length));
   // An embed goes even when the visible text matches (ADR-0033, ADR-0043).
   if (!isPlain(current)) {
     replaceAll(doc, current, text);
@@ -303,9 +303,9 @@ export function changedRange(before: string, after: string): { start: number; ol
 }
 
 /** Cuts text to the limit without leaving the high half of a pair at the end. */
-export function cutText(text: string): string {
-  if (text.length <= MAX_TEXT_LENGTH) return text;
-  const end = isHighSurrogate(text.charCodeAt(MAX_TEXT_LENGTH - 1)) ? MAX_TEXT_LENGTH - 1 : MAX_TEXT_LENGTH;
+export function cutText(text: string, limit = MAX_TEXT_LENGTH): string {
+  if (text.length <= limit) return text;
+  const end = isHighSurrogate(text.charCodeAt(limit - 1)) ? limit - 1 : limit;
   return text.slice(0, end);
 }
 
@@ -389,7 +389,7 @@ interface ItemRun {
  * Records the text's runs in one walk, so an edit start costs one pass over the items (ADR-0043).
  * `Y.createRelativePositionFromTypeIndex` walks from the start on each call.
  */
-function itemRuns(ytext: Y.Text): ItemRun[] {
+export function itemRuns(ytext: Y.Text): ItemRun[] {
   const runs: ItemRun[] = [];
   let index = 0;
   for (let item = ytext._start; item !== null; item = item.right) {
@@ -401,7 +401,7 @@ function itemRuns(ytext: Y.Text): ItemRun[] {
 }
 
 /** The anchor at `index`, as `Y.createRelativePositionFromTypeIndex` would make it when the runs were recorded. */
-function anchorAt(ytext: Y.Text, runs: ItemRun[], index: number, assoc: 0 | -1): Y.RelativePosition {
+export function anchorAt(ytext: Y.Text, runs: ItemRun[], index: number, assoc: 0 | -1): Y.RelativePosition {
   const typeAnchor = Y.createRelativePositionFromTypeIndex(ytext, 0, -1);
   const at = assoc < 0 ? index - 1 : index;
   let low = 0;

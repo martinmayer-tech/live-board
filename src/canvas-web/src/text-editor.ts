@@ -1,30 +1,39 @@
-import { MAX_TEXT_LENGTH, type TextItem, type TextEdit } from "board-model";
+import { MAX_TEXT_LENGTH, NO_PAINT, type TextItem, type TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
-import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
+import { CARD_EDGE } from "./card-layout.ts";
+import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText } from "./item-text.ts";
+import { CELL_PADDING, cellBox, inHead, type Cell, type TableItem } from "./table-layout.ts";
 import { FRAME_TITLE, frameTitleBox } from "./item-shape.ts";
 import { createTextTools } from "./text-tools.ts";
 
 const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
 
+/** What a person writes in: the text of an object, or one cell of a table. */
+export type Written = TextItem | TableItem;
+/** Where the writing goes on in a table. */
+export type CellStep = "next" | "back" | "below";
+const FIRST_CELL: Cell = { row: 0, column: 0 };
+const groundOf = (fill: string) => (fill === NO_PAINT ? "#ffffff" : fill);
+
 /** Where the textarea of an item goes, in world units. */
-const textBox = (item: TextItem) => (item.kind === "connector" ? labelBox(item) : item.kind === "frame" ? frameTitleBox(item) : item);
+const textBox = (item: Written, cell: Cell) => item.kind === "table" ? cellBox(item, cell, measureText) : (item.kind === "connector" ? labelBox(item) : item.kind === "frame" ? frameTitleBox(item) : item);
 
 /** The textarea over the item that a person writes in. */
 export interface TextEditor {
   readonly id: string;
   /** Moves the textarea with its item and the camera. */
-  place(camera: Camera, item: TextItem): void;
+  place(camera: Camera, item: Written): void;
   /** Removes the textarea, and tells whether it had the focus. With `commit`, it writes only the person's own change (ADR-0026). */
   close(commit: boolean): boolean;
 }
 
-export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean) => void): TextEditor {
+export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean, step?: CellStep) => void, cell = FIRST_CELL): TextEditor {
   const element = document.createElement("textarea");
-  element.className = item.kind === "note" ? "note-editor" : "note-editor label-editor";
+  element.className = item.kind === "note" || item.kind === "card" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";
-  element.ariaLabel = "Text";
+  element.ariaLabel = item.kind === "table" ? `Row ${cell.row + 1}, column ${cell.column + 1}` : "Text";
   element.maxLength = MAX_TEXT_LENGTH;
   element.value = edit.text;
   // The name of a frame holds no marks.
@@ -33,7 +42,7 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
   let current = item;
 
   const fit = () => {
-    const box = editorBox(camera, textBox(current));
+    const box = editorBox(camera, textBox(current, cell));
     const { style } = element;
     style.left = `${box.left}px`;
     style.top = `${box.top}px`;
@@ -43,6 +52,25 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
       style.background = current.colour;
       style.fontSize = `${current.fontSize * camera.zoom}px`;
       style.padding = `${box.padding}px`;
+      return;
+    }
+    if (current.kind === "card") {
+      style.background = groundOf(current.fill);
+      style.color = current.textColour;
+      style.fontSize = `${current.fontSize * camera.zoom}px`;
+      style.padding = `${box.padding}px`;
+      style.paddingLeft = `${box.padding + CARD_EDGE * camera.zoom}px`;
+      return;
+    }
+    if (current.kind === "table") {
+      style.background = groundOf(current.fill);
+      style.color = current.textColour;
+      style.fontSize = `${current.fontSize * camera.zoom}px`;
+      style.lineHeight = `${LINE_HEIGHT}`;
+      style.fontWeight = inHead(current, cell.row) ? "700" : "400";
+      style.padding = `${CELL_PADDING.y * camera.zoom}px ${CELL_PADDING.x * camera.zoom}px`;
+      style.height = "0";
+      style.height = `${Math.max(box.height, element.scrollHeight)}px`;
       return;
     }
     const label = current.kind === "frame" ? { ...current, ...FRAME_LABEL } : current;
@@ -78,7 +106,10 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
       place();
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      onDone(true);
+      onDone(true, item.kind === "table" ? "below" : undefined);
+    } else if (e.key === "Tab" && item.kind === "table") {
+      e.preventDefault();
+      onDone(true, e.shiftKey ? "back" : "next");
     } else if (e.key === "Escape") {
       e.preventDefault();
       onDone(false);
