@@ -79,8 +79,8 @@ describe("pasted text", () => {
 });
 
 describe("shared fields of a selection", () => {
-  const [a, b] = itemsFromText("a\nb") as [never, never];
   it("shows a value only when all agree, and a control only when all have the field", () => {
+    const [a, b] = itemsFromText("a\nb") as [never, never];
     expect(sharedValue([a, b], "colour")).toBe("#ffe58a");
     expect(sharedValue([a, b], "text")).toBeUndefined();
     expect(allHave([a, b], "colour")).toBe(true);

@@ -55,7 +55,7 @@ beforeEach(() => {
   clients = [];
   plan = [];
   log = logLines();
-  handlers = { onRevoke: vi.fn(), onRemove: vi.fn(), checkAll: vi.fn(() => Promise.resolve()) };
+  handlers = { onRevoke: vi.fn(), onRemove: vi.fn(), onRoleChange: vi.fn(), checkAll: vi.fn(() => Promise.resolve()) };
 });
 afterEach(async () => {
   await stop?.();

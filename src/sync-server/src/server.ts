@@ -4,7 +4,7 @@ import { Server, type Connection } from "@hocuspocus/server";
 import type { Duplex } from "node:stream";
 import type { Logger } from "pino";
 import pino from "pino";
-import { holdsRetired, listNotes, type Note } from "board-model";
+import { holdsRetired, listNotes, readTitle, type Note } from "board-model";
 import * as Y from "yjs";
 import { allowsBoard, isAgentToken, verifyAgentToken } from "./agent-tokens.ts";
 import { createKeyRateCap } from "./board-api.ts";
@@ -15,14 +15,15 @@ import { pathOf, refuseUpgrade, RouteError, sendError } from "./http.ts";
 import { applyAgentEdit } from "./agent-edit.ts";
 import { ANONYMOUS, AuthUnavailable, createTokenCheck, Unauthorised, type AuthSettings, type ConnectionUser } from "./auth.ts";
 import { createByteBudget, createConnectionCount, createSizeCap, createSyncRequestCheck, createWarnOnce, MAX_BOARD_BYTES } from "./limits.ts";
-import { BoardRefused, createMemoryMembership, type MembershipStore } from "./membership.ts";
+import { BoardRefused, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
+import { handleBoardListRoute } from "./board-list-route.ts";
 import { handleMemberRoute } from "./member-routes.ts";
 import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
 import { createPresenceStamp } from "./presence.ts";
 import type { ProximityClient } from "./proximity.ts";
 import { handleSpaceTicketRoute } from "./space-ticket-route.ts";
-import type { BoardStore } from "./storage.ts";
+import type { BoardStore, BoardSummary } from "./storage.ts";
 import { handleTokenRoute } from "./token-routes.ts";
 import { createTokenSession, type TokenSession } from "./token-session.ts";
 import { createMemoryTokenStore } from "./token-store.ts";
@@ -112,6 +113,11 @@ const TOKEN_EXPIRED = { code: 4401, reason: "token-expired" };
 const UNAUTHORISED = { code: 4401, reason: "unauthorised" };
 /** Close code for a token check that can't run, after HTTP 503 (ADR-0092). */
 const AUTH_UNAVAILABLE = { code: 4503, reason: "auth-unavailable" };
+/** The token is good, but the person got another role since they joined. */
+class RoleChanged extends Unauthorised {}
+
+/** The page joins again at once, with its new role (ADR-0121). */
+const ROLE_CHANGED = { code: 4410, reason: "role-changed" };
 /** Close code for a person who is not a member of the board, or no longer one, after HTTP 403 (ADR-0093). */
 const NOT_A_MEMBER = { code: 4403, reason: "not-a-member" };
 /** Requests per second per agent token on the board routes (ADR-0023). */
@@ -123,6 +129,7 @@ const OWNER_BYTES_PER_SECOND = 8 * 1024 * 1024;
 const SPACE_TICKETS_PER_MINUTE = 10;
 /** Invites, joins, and removals per person in each minute (ADR-0103). */
 const MEMBER_CHANGES_PER_MINUTE = 30;
+const BOARD_LISTS_PER_MINUTE = 60;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
 const PICTURE_ADDS_PER_MINUTE = 60;
 const PICTURE_READS_PER_MINUTE = 1200;
@@ -130,18 +137,21 @@ const PICTURE_READS_PER_MINUTE = 1200;
 const NOTE_WEIGHT_BYTES = 150;
 
 /** Where board states rest between loads: PostgreSQL, or a map in this process. */
-type BoardStates = Pick<BoardStore, "fetch" | "store" | "reset">;
+type BoardStates = Pick<BoardStore, "fetch" | "store" | "reset" | "summaries">;
 
 function createMemoryBoardStates(): BoardStates {
   const states = new Map<string, Uint8Array>();
+  const summaries = new Map<string, BoardSummary>();
   return {
     fetch(name) {
       return Promise.resolve(states.get(name) ?? null);
     },
-    store(name, state) {
+    store(name, state, title = "") {
       states.set(name, state);
+      summaries.set(name, { title, updatedAt: new Date() });
       return Promise.resolve();
     },
+    summaries: () => Promise.resolve(new Map(summaries)),
     // Memory mode keeps no archive, so old states don't pile up until restart (ADR-0083).
     reset(name, _oldState, newState) {
       states.set(name, newState);
@@ -189,7 +199,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   let stopping = false;
   const storeBoard = async (documentName: string, state: Uint8Array): Promise<void> => {
     try {
-      await boards.store(documentName, state);
+      const document = hocuspocus.hocuspocus.documents.get(documentName);
+      await boards.store(documentName, state, document && readTitle(document));
       unstored.delete(documentName);
     } catch (err) {
       unstored.add(documentName);
@@ -204,6 +215,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const pictures = store?.pictures ?? createMemoryPictures();
   const allowPictureAdd = createKeyRateCap(PICTURE_ADDS_PER_MINUTE, 60_000);
   const allowPictureRead = createKeyRateCap(PICTURE_READS_PER_MINUTE, 60_000);
+  const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
   // With auth off, everyone shares one id, so the owner limits stay out (ADR-0090).
@@ -301,42 +313,43 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   }
 
   /** Opens a board for a person, who becomes its owner when it has no member (ADR-0093). Throws BoardRefused. */
-  async function openAsPerson(person: ConnectionUser, documentName: string): Promise<void> {
-    if (!members) return;
+  async function openAsPerson(person: ConnectionUser, documentName: string): Promise<BoardRole> {
+    if (!members) return "member";
     const result = await members.open(documentName, person).catch(() => {
       throw new AuthUnavailable();
     });
     if (result === "not-a-member" || result === "too-many-boards") throw new BoardRefused(result);
+    return result;
   }
 
-  /** The boards of the list that the person belongs to. Throws AuthUnavailable. */
-  function boardsOfPerson(from: MembershipStore, userId: string, documentNames: readonly string[]): Promise<string[]> {
-    return from.memberOf(userId, documentNames).catch(() => {
+  /** The person's role on each board of the list that they belong to. Throws AuthUnavailable. */
+  function boardsOfPerson(from: MembershipStore, userId: string, documentNames: readonly string[]): Promise<Map<string, BoardRole>> {
+    return from.rolesOf(userId, documentNames).catch(() => {
       throw new AuthUnavailable();
     });
   }
 
-  /** Throws BoardRefused unless the person belongs to every board. Never claims one. */
-  async function checkMember(userId: string, documentNames: readonly string[]): Promise<void> {
-    if (!members) return;
+  /** The person's roles. Throws BoardRefused unless they belong to every board. Never claims one. */
+  async function checkMember(userId: string, documentNames: readonly string[]): Promise<Map<string, BoardRole>> {
+    if (!members) return new Map();
     const found = await boardsOfPerson(members, userId, documentNames);
-    if (found.length !== documentNames.length) throw new BoardRefused("not-a-member");
+    if (found.size !== new Set(documentNames).size) throw new BoardRefused("not-a-member");
+    return found;
   }
 
   /** Checks an agent token for one board on the Hocuspocus WebSocket. */
   async function checkAgent(token: string, documentName: string): Promise<{ user: ConnectionUser; readOnly: boolean }> {
     const agent = await identifyAgent(token);
     if (!allowsBoard(agent.record, documentName)) throw new Unauthorised();
-    await checkMember(agent.record.ownerId, [documentName]);
-    return { user: agentUser(agent), readOnly: agent.record.access === "read" };
+    const roles = await checkMember(agent.record.ownerId, [documentName]);
+    return { user: agentUser(agent), readOnly: agent.record.access === "read" || roles.get(documentName) === "viewer" };
   }
 
   /** Checks a person or agent token for one board. New and renewed tokens share it. */
   async function authorise(token: string, documentName: string): Promise<{ user: ConnectionUser; readOnly: boolean }> {
     if (isAgentToken(token)) return checkAgent(token, documentName);
     const user = await checkToken(token);
-    await openAsPerson(user, documentName);
-    return { user, readOnly: false };
+    return { user, readOnly: (await openAsPerson(user, documentName)) === "viewer" };
   }
 
   const sessions = new WeakMap<Connection, TokenSession>();
@@ -352,9 +365,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       async check(token) {
         const next = await authorise(token, documentName);
         // A renewal never switches the user, the agent token, or the access of a socket (ADR-0092).
-        const same =
-          next.user.userId === user?.userId && next.user.agentTokenId === user.agentTokenId && next.readOnly === connection.readOnly;
-        if (!same) throw new Unauthorised();
+        if (next.user.userId !== user?.userId || next.user.agentTokenId !== user.agentTokenId) throw new Unauthorised();
+        if (next.readOnly !== connection.readOnly) throw new RoleChanged();
         return next.user.expiresAt;
       },
       onExpired() {
@@ -362,7 +374,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         connection.close(TOKEN_EXPIRED);
       },
       onRefused(err) {
-        const close = err instanceof BoardRefused ? NOT_A_MEMBER : UNAUTHORISED;
+        const close = err instanceof RoleChanged ? ROLE_CHANGED : err instanceof BoardRefused ? NOT_A_MEMBER : UNAUTHORISED;
         logger.warn({ documentName, socketId, reason: close.reason }, "closed");
         connection.close(close);
       },
@@ -388,8 +400,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     let close = TOKEN_REVOKED;
     try {
       if (user.agentTokenId === undefined || (await liveRecord(user.agentTokenId))) {
-        await checkMember(user.ownerId ?? user.userId, [connection.document.name]);
-        return;
+        const roles = await checkMember(user.ownerId ?? user.userId, [connection.document.name]);
+        if (!holdsOldRole(connection, user, roles.get(connection.document.name))) return;
+        close = ROLE_CHANGED;
       }
     } catch (err) {
       close = err instanceof BoardRefused ? NOT_A_MEMBER : AUTH_UNAVAILABLE;
@@ -403,8 +416,22 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     }
     logger.warn({ documentName: connection.document.name, reason: close.reason }, "closed");
     // A lost membership ends one board, so an agent keeps its other boards on the same socket.
-    if (user.agentTokenId === undefined || close === NOT_A_MEMBER) connection.close(close);
+    if (user.agentTokenId === undefined || close === NOT_A_MEMBER || close === ROLE_CHANGED) connection.close(close);
     else closeAgent(connection, close);
+  }
+
+  /** True for a viewer who can write, or a person who can't though they may. An agent token may be read-only by itself. */
+  function holdsOldRole(connection: Connection, user: ConnectionUser, role: BoardRole | undefined): boolean {
+    if (role === undefined) return false;
+    return role === "viewer" ? !connection.readOnly : connection.readOnly && user.agentTokenId === undefined;
+  }
+
+  /** Closes the connections of a person whose role changed, and those of their agents. Each joins again with the new one. */
+  function closeForRole(documentName: string, userId: string, stale: (connection: Connection, user: ConnectionUser) => boolean = () => true): void {
+    for (const connection of hocuspocus.hocuspocus.documents.get(documentName)?.getConnections() ?? []) {
+      const user = (connection.context as { user?: ConnectionUser }).user;
+      if (user && (user.ownerId ?? user.userId) === userId && stale(connection, user)) connection.close(ROLE_CHANGED);
+    }
   }
 
   /** Closes a former member's connections to one board, and those of their agent tokens (ADR-0093). */
@@ -421,6 +448,16 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     closeMember(documentName, userId);
     // The other servers of the database close their own connections, but one call to the service is enough.
     options.proximity?.remove(documentName, userId, async () => (await members?.role(documentName, userId)) !== null);
+  }
+
+  /** The titles of boards. An open board knows its own best, since a store can wait for some seconds. */
+  async function boardSummaries(names: readonly string[]): Promise<Map<string, BoardSummary>> {
+    const found = new Map(await boards.summaries?.(names));
+    for (const name of names) {
+      const document = hocuspocus.hocuspocus.documents.get(name);
+      if (document) found.set(name, { title: readTitle(document), updatedAt: found.get(name)?.updatedAt ?? new Date() });
+    }
+    return found;
   }
 
   /** Board reads and edits for the agent routes (ADR-0023). */
@@ -501,8 +538,11 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     for (const tokenId of tokenIds) if (!(await liveRecord(tokenId))) closeAgentConnections(tokenId);
     if (!members) return;
     for (const [userId, names] of boardsOf) {
-      const kept = new Set(await boardsOfPerson(members, userId, [...names]));
-      for (const name of names) if (!kept.has(name)) closeMember(name, userId);
+      const roles = await boardsOfPerson(members, userId, [...names]);
+      for (const name of names) {
+        if (!roles.has(name)) closeMember(name, userId);
+        else closeForRole(name, userId, (connection, user) => holdsOldRole(connection, user, roles.get(name)));
+      }
     }
   }
   const boardRoutes: BoardRouteOptions = {
@@ -510,7 +550,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     allowedOrigins,
     logger,
     identify: identifyAgent,
-    checkOwner: (agent, documentName) => checkMember(agent.record.ownerId, [documentName]),
+    checkOwner: async (agent, documentName) => (await checkMember(agent.record.ownerId, [documentName])).get(documentName) !== "viewer",
     allowRequest: ({ record }) =>
       allowAgentRequest(record.id) && (record.ownerId === ANONYMOUS.userId || allowOwnerRequest(record.ownerId)),
     boards: boardAccess,
@@ -594,11 +634,15 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         checkPerson: checkToken,
         allowedOrigins,
         logger,
-        checkBoards: (userId, boardIds) => checkMember(userId, boardIds.map((id) => `board:${id}`)),
+        checkBoards: async (userId, boardIds) => {
+          await checkMember(userId, boardIds.map((id) => `board:${id}`));
+        },
         onRevoke: closeAgentConnections,
       });
       if (handled) return responseSent();
-      const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember };
+      const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember, onRoleChange: closeForRole };
+      const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries };
+      if (await handleBoardListRoute(request, response, listRoute)) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
       const pictureRoutes = {
         pictures,
@@ -733,7 +777,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     },
     async listen() {
       // Revokes and removals of other servers on the same database (ADR-0099).
-      stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, checkAll });
+      stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, onRoleChange: closeForRole, checkAll });
       await hocuspocus.listen();
     },
     historyResets: () => history.count(),

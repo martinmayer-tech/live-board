@@ -30,11 +30,19 @@ version: "0.2.0"
 **Relationships:**
 - The stored updates rebuild the board replica. The notes inside follow the `sync-server` data contract.
 
+### `localStorage`
+
+| Key | Holds | Written |
+|-----|-------|---------|
+| `live-board:recent` | The last 50 boards of a page without sign-in: id, title, and time | When a board opens or its title changes (ADR-0121) |
+| `live-board:view-only:{offline copy name}` | A mark that the account only views this board | When the server names the role |
+
 ## Invariants
 
 - Only `y-indexeddb` writes the database.
 - The copy merges with the server board through Yjs on reconnect.
 - Sign-out deletes the account's copies and unprefixed copies from earlier versions (ADR-0049).
+- Sign-out deletes the view-only marks of the account.
 - A page never opens another account's copy.
 
 ## Migration History

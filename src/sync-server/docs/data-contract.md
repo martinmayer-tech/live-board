@@ -24,6 +24,7 @@ Each board is one Yjs document. PostgreSQL stores its encoded state in `board_do
 | name | text | no | none | primary key, a board name `board:{id}` |
 | state | bytea | no | none | a Yjs update that holds the whole board |
 | updated_at | timestamptz | no | `now()` | set on each store |
+| title | text | no | `''` | a copy of the title inside `state` |
 
 **Indexes:**
 - Primary key on `name`.
@@ -96,13 +97,14 @@ One row per person on a board (ADR-0093).
 | board | text | no | none | a board name `board:{id}`, primary key with `user_id` |
 | user_id | text | no | none | the Keycloak subject of the person |
 | name | text | no | none | the person's name when they joined |
-| role | text | no | none | `owner` or `member` |
+| role | text | no | none | `owner`, `member`, or `viewer` |
 | added_at | timestamptz | no | `now()` | none |
 
 **Indexes:**
 - Primary key on `(board, user_id)`.
 - `board_members_one_owner`, unique on `board` where the role is `owner`.
 - `board_members_owned` on `user_id` where the role is `owner`.
+- `board_members_user` on `user_id`.
 
 ### Table `board_invites`
 
@@ -113,6 +115,7 @@ One row per open invite. The table never holds an invite code.
 | code_hash | bytea | no | none | primary key, the SHA-256 hash of the code |
 | board | text | no | none | a board name `board:{id}` |
 | expires_at | timestamptz | no | none | 7 days after the owner creates it |
+| role | text | no | `member` | `member` or `viewer` |
 
 **Indexes:**
 - Primary key on `code_hash`.
@@ -157,3 +160,4 @@ One row per picture of a board (ADR-0120).
 | M-004 | 0.4.0 | Create `board_history_archive` (migration `0003`) | applied | no |
 | M-005 | 0.5.0 | Create `board_members` and `board_invites` (migration `0004`) | applied | no |
 | M-006 | 0.6.0 | Create `board_pictures` (migration `0005`) | applied | no |
+| M-007 | 0.7.0 | Add the role `viewer`, a role on invites, and `board_documents.title` (migration `0006`) | applied | no |

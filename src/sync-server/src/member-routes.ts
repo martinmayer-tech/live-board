@@ -10,6 +10,9 @@ import { hashInvite, INVITE_MS, newInviteCode, type BoardRole, type MembershipSt
 const PATH = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})\/(?:(members)(?:\/([^/]+))?|(invites))$/;
 const MAX_BODY_BYTES = 4096;
 
+const givenRole = z.enum(["member", "viewer"]);
+const inviteRequest = z.object({ role: givenRole }).strict();
+const roleRequest = inviteRequest;
 const joinRequest = z.object({ invite: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 
 export interface MemberRouteOptions {
@@ -22,6 +25,8 @@ export interface MemberRouteOptions {
   logger: Logger;
   /** Runs after a removal, so the server can close the person's open connections to the board. A repeated removal runs it again. */
   onRemove(documentName: string, userId: string): void;
+  /** Runs after a member got another role, so their open pages join again with it. */
+  onRoleChange(documentName: string, userId: string): void;
 }
 
 type MemberRoute = { kind: "members" | "invites"; documentName: string } | { kind: "member"; documentName: string; userId: string };
@@ -82,6 +87,15 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
       if (result === "board-full") throw new RouteError(409, result);
       log("join");
       send(response, 200, { role: result });
+    } else if (route.kind === "member" && request.method === "POST") {
+      await needsOwner();
+      const parsed = roleRequest.safeParse(await readJson(request, MAX_BODY_BYTES));
+      if (!parsed.success) throw new RouteError(400, "invalid-request");
+      if (route.userId === person.userId) throw new RouteError(409, "owner-stays");
+      if (!(await stored(members.setRole(documentName, route.userId, parsed.data.role)))) throw new RouteError(404, "not-found");
+      log(`role-${parsed.data.role}`, route.userId);
+      options.onRoleChange(documentName, route.userId);
+      send(response, 204);
     } else if (route.kind === "member" && request.method === "DELETE") {
       await needsOwner();
       if (route.userId === person.userId) throw new RouteError(409, "owner-stays");
@@ -95,9 +109,12 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
       send(response, 204);
     } else if (route.kind === "invites" && request.method === "POST") {
       await needsOwner();
+      // A request with no body asks for an ordinary member, as before viewers existed.
+      const parsed = request.headers["content-type"] === undefined ? undefined : inviteRequest.safeParse(await readJson(request, MAX_BODY_BYTES));
+      if (parsed?.success === false) throw new RouteError(400, "invalid-request");
       const code = newInviteCode();
       const expiresAt = new Date(Date.now() + INVITE_MS);
-      if (!(await stored(members.createInvite(documentName, hashInvite(code), expiresAt)))) throw new RouteError(409, "too-many-invites");
+      if (!(await stored(members.createInvite(documentName, hashInvite(code), expiresAt, parsed?.data?.role)))) throw new RouteError(409, "too-many-invites");
       log("invite");
       send(response, 201, { code, expiresAt: expiresAt.toISOString() });
     } else if (route.kind === "invites" && request.method === "DELETE") {

@@ -9,7 +9,10 @@ export const MAX_MEMBERS = 100;
 /** Stops one account from taking every guessable board name (ADR-0093). */
 export const MAX_OWNED_BOARDS = 200;
 
-export type BoardRole = "owner" | "member";
+/** A viewer sees the board and hears its people, and changes nothing (ADR-0121). */
+export type BoardRole = "owner" | "member" | "viewer";
+/** The roles that an owner gives to others. */
+export type GivenRole = Exclude<BoardRole, "owner">;
 /** Why the server keeps a signed-in person off a board. */
 export type BoardRefusalReason = "not-a-member" | "too-many-boards";
 
@@ -38,16 +41,20 @@ export interface MembershipStore {
   open(board: string, person: Person): Promise<BoardRole | BoardRefusalReason>;
   /** The person's role, or null. Never claims the board. */
   role(board: string, userId: string): Promise<BoardRole | null>;
-  /** The boards of the list that the person belongs to. Never claims one. */
-  memberOf(userId: string, boards: readonly string[]): Promise<string[]>;
+  /** The person's role on each board of the list that they belong to. Never claims one. */
+  rolesOf(userId: string, boards: readonly string[]): Promise<Map<string, BoardRole>>;
+  /** Every board of the person, the newest first. */
+  boardsOf(userId: string): Promise<{ board: string; role: BoardRole }[]>;
   /** The owner first, then the members in the order they joined. */
   list(board: string): Promise<BoardMember[]>;
+  /** Gives a member another role. False for the owner or a person who isn't a member. */
+  setRole(board: string, userId: string, role: GivenRole): Promise<boolean>;
   /** Removes a member and voids the board's open invites. False for the owner or a person who isn't a member. */
   remove(board: string, userId: string): Promise<boolean>;
   /** Records an invite by its hash. False when the board already holds `MAX_OPEN_INVITES`. */
-  createInvite(board: string, codeHash: Buffer, expiresAt: Date): Promise<boolean>;
+  createInvite(board: string, codeHash: Buffer, expiresAt: Date, role?: GivenRole): Promise<boolean>;
   cancelInvites(board: string): Promise<void>;
-  /** Uses up the invite and adds the person, in one step. A person who is already a member uses none. */
+  /** Uses up the invite and adds the person in its role, in one step. A person who is already a member uses none. */
   acceptInvite(board: string, codeHash: Buffer, person: Person): Promise<BoardRole | "invite-invalid" | "board-full">;
 }
 
@@ -71,7 +78,7 @@ export function memberName(name: string): string {
 /** Keeps membership in memory, for a server without PostgreSQL. A restart drops it with the boards. */
 export function createMemoryMembership(): MembershipStore {
   const boards = new Map<string, Map<string, BoardMember>>();
-  const invites = new Map<string, Map<string, Date>>();
+  const invites = new Map<string, Map<string, { expiresAt: Date; role: GivenRole }>>();
   const membersOf = (board: string) => boards.get(board) ?? new Map<string, BoardMember>();
   const roleOf = (board: string, userId: string) => membersOf(board).get(userId)?.role ?? null;
   const add = (board: string, person: Person, role: BoardRole) => {
@@ -80,7 +87,7 @@ export function createMemoryMembership(): MembershipStore {
     boards.set(board, members);
   };
   const openInvites = (board: string) => {
-    const open = new Map([...(invites.get(board) ?? [])].filter(([, expiresAt]) => expiresAt > new Date()));
+    const open = new Map([...(invites.get(board) ?? [])].filter(([, { expiresAt }]) => expiresAt > new Date()));
     invites.set(board, open);
     return open;
   };
@@ -96,18 +103,33 @@ export function createMemoryMembership(): MembershipStore {
       return Promise.resolve("owner");
     },
     role: (board, userId) => Promise.resolve(roleOf(board, userId)),
-    memberOf: (userId, names) => Promise.resolve(names.filter((board) => roleOf(board, userId) !== null)),
+    rolesOf: (userId, names) =>
+      Promise.resolve(new Map(names.flatMap((board) => {
+        const role = roleOf(board, userId);
+        return role ? [[board, role]] : [];
+      }))),
+    boardsOf: (userId) =>
+      Promise.resolve([...boards].flatMap(([board, members]) => {
+        const role = members.get(userId)?.role;
+        return role ? [{ board, role }] : [];
+      }).reverse()),
     list: (board) => Promise.resolve([...membersOf(board).values()].map((member) => ({ ...member }))),
+    setRole(board, userId, role) {
+      const member = membersOf(board).get(userId);
+      if (!member || member.role === "owner") return Promise.resolve(false);
+      member.role = role;
+      return Promise.resolve(true);
+    },
     remove(board, userId) {
-      if (roleOf(board, userId) !== "member") return Promise.resolve(false);
+      if ([null, "owner"].includes(roleOf(board, userId))) return Promise.resolve(false);
       membersOf(board).delete(userId);
       invites.delete(board);
       return Promise.resolve(true);
     },
-    createInvite(board, codeHash, expiresAt) {
+    createInvite(board, codeHash, expiresAt, role = "member") {
       const open = openInvites(board);
       if (open.size >= MAX_OPEN_INVITES) return Promise.resolve(false);
-      open.set(codeHash.toString("hex"), expiresAt);
+      open.set(codeHash.toString("hex"), { expiresAt, role });
       return Promise.resolve(true);
     },
     cancelInvites(board) {
@@ -119,11 +141,12 @@ export function createMemoryMembership(): MembershipStore {
       if (role) return Promise.resolve(role);
       const open = openInvites(board);
       const key = codeHash.toString("hex");
-      if (!open.has(key)) return Promise.resolve("invite-invalid");
+      const invite = open.get(key);
+      if (!invite) return Promise.resolve("invite-invalid");
       if (membersOf(board).size >= MAX_MEMBERS) return Promise.resolve("board-full");
       open.delete(key);
-      add(board, person, "member");
-      return Promise.resolve("member");
+      add(board, person, invite.role);
+      return Promise.resolve(invite.role);
     },
   };
 }

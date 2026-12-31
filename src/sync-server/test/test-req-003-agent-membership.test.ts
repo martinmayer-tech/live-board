@@ -60,7 +60,7 @@ describe("req-003-agent-membership: an agent token follows its owner", () => {
   function racingMembers() {
     const memory = createMemoryMembership();
     let checks = -Infinity;
-    const members: MembershipStore = { ...memory, memberOf: (...args) => ((checks += 1) > 1 ? Promise.resolve([]) : memory.memberOf(...args)) };
+    const members: MembershipStore = { ...memory, rolesOf: (...args) => ((checks += 1) > 1 ? Promise.resolve(new Map()) : memory.rolesOf(...args)) };
     return { members, arm: () => (checks = 0), checks: () => checks };
   }
 
@@ -101,7 +101,7 @@ describe("req-003-agent-membership: an agent token follows its owner", () => {
     let failing = false;
     const members: MembershipStore = {
       ...memory,
-      memberOf: (...args) => (failing ? Promise.reject(new Error("database down")) : memory.memberOf(...args)),
+      rolesOf: (...args) => (failing ? Promise.reject(new Error("database down")) : memory.rolesOf(...args)),
     };
     h = await startAgentHarness({ members });
     const ada = await h.issuer.token("ada");

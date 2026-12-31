@@ -27,6 +27,7 @@ function fakeClient(role: BoardRole = "owner") {
     invite: vi.fn(() => Promise.resolve(CODE)),
     cancelInvites: vi.fn(() => Promise.resolve()),
     join: vi.fn(() => Promise.resolve()),
+    setRole: vi.fn(() => Promise.resolve()),
     remove: vi.fn((userId: string) => {
       members = members.filter((member) => member.userId !== userId);
       return Promise.resolve();
@@ -40,7 +41,8 @@ function openPanel(client: MemberClient) {
   const view = () => render(() => MembersPanel({ client, boardName: "board:team-a" }));
   view();
   return {
-    list: () => find(view(), "MemberList")[0] as { members: BoardMember[]; onRemove: (userId: string) => void } | undefined,
+    list: () => find(view(), "MemberList")[0] as { members: BoardMember[]; onRemove: (userId: string) => void; onRole: (userId: string, role: "viewer") => void } | undefined,
+    role: () => find(view(), "RoleChoice")[0] as { value: string; onChange: (role: "viewer") => void } | undefined,
     link: () => find(view(), "code")[0]?.children,
     alert: () => find(view(), "p").find((props) => props.role === "alert")?.children,
     buttons: () => find(view(), "button").map((props) => props.children),
@@ -75,6 +77,21 @@ describe("req-004-member-page: the member panel", () => {
     expect(client.remove).toHaveBeenCalledWith("grace");
     expect(panel.list()?.members).toEqual([ada]);
     expect(panel.link()).toBeUndefined();
+  });
+
+  it("REQ-002 AC-2 of 0000139: the owner picks a role for the next link and for a member", async () => {
+    const client = fakeClient();
+    const panel = openPanel(client);
+    await settle();
+    panel.role()?.onChange("viewer");
+    await panel.click("Create invite link");
+    expect(client.invite).toHaveBeenCalledWith("viewer");
+    panel.list()?.onRole("grace", "viewer");
+    await settle();
+    expect(client.setRole).toHaveBeenCalledWith("grace", "viewer");
+    expect(client.list).toHaveBeenCalledTimes(3);
+    // A change of role voids no invite.
+    expect(panel.link()).toBeDefined();
   });
 
   it("AC-3: a member sees the list and no owner button", async () => {

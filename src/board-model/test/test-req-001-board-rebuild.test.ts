@@ -3,7 +3,6 @@ import * as Y from "yjs";
 import { createNote, listNotes, moveNote, deleteNote } from "../src/notes.ts";
 import type { Note } from "../src/notes.ts";
 import {
-  META_ROOT,
   RETIRED_KEY,
   holdsRetired,
   historyRatio,
@@ -11,6 +10,7 @@ import {
   reapplyNotes,
   retiredClocks,
 } from "../src/history.ts";
+import { META_ROOT } from "../src/title.ts";
 
 /** A board with three notes and heavy overwrite history on their positions. */
 function heavyBoard(): Y.Doc {

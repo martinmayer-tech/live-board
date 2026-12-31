@@ -43,7 +43,9 @@ export async function handlePictureRoute(request: IncomingMessage, response: Ser
     if (members) {
       if (!options.allowRequest(userId, method)) throw tooManyRequests();
       // It never claims a board. Only an open page does.
-      if ((await stored(members.role(documentName, userId))) === null) throw new RouteError(403, "not-a-member");
+      const role = await stored(members.role(documentName, userId));
+      if (role === null) throw new RouteError(403, "not-a-member");
+      if (role === "viewer" && method === "POST") throw new RouteError(403, "read-only");
     }
     if (id === undefined) {
       const bytes = await readBody(request, MAX_PICTURE_BYTES, 2 * MAX_PICTURE_BYTES);

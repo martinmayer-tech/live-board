@@ -32,7 +32,7 @@ function Composer({ comments, placeholder }: { comments: BoardComments; placehol
   );
 }
 
-function ThreadPanel({ comments, thread, at }: { comments: BoardComments; thread: Thread | undefined; at: Point }) {
+function ThreadPanel({ comments, thread, at, readOnly }: { comments: BoardComments; thread: Thread | undefined; at: Point; readOnly: boolean }) {
   const [now] = useState(() => Date.now());
   const left = at.x + PIN + PANEL.w > window.innerWidth ? at.x - PANEL.w - 32 : at.x + PIN;
   const place = { left: Math.max(8, left), top: Math.max(8, Math.min(window.innerHeight - PANEL.h - 8, at.y - 20)) };
@@ -40,7 +40,7 @@ function ThreadPanel({ comments, thread, at }: { comments: BoardComments; thread
     <section className="thread bar" style={place} aria-label={thread ? "Comment thread" : "New comment"} data-testid="thread" onKeyDown={(e) => e.key === "Escape" && comments.close()}>
       <header>
         <strong>{thread ? "Comments" : "New comment"}</strong>
-        {thread && (
+        {thread && !readOnly && (
           <>
             <button type="button" className="text-button" data-testid="thread-resolve" onClick={() => comments.resolve(thread.id, !thread.resolved)}>{thread.resolved ? "Open again" : "Resolve"}</button>
             <button type="button" className="icon-button" aria-label="Delete the thread" title="Delete the thread" onClick={() => comments.remove(thread.id)}><Icon name="trash" size={16} /></button>
@@ -55,7 +55,7 @@ function ThreadPanel({ comments, thread, at }: { comments: BoardComments; thread
               <Face message={message} />
               <div>
                 <strong>{message.author.name}</strong> <time dateTime={new Date(message.at).toISOString()}>{whenText(message.at, Math.max(now, message.at))}</time>
-                {message.author.id === comments.me.id && (
+                {message.author.id === comments.me.id && !readOnly && (
                   <button type="button" className="icon-button small" aria-label="Delete this message" title="Delete this message" onClick={() => comments.removeMessage(thread.id, message.id)}><Icon name="close" size={12} /></button>
                 )}
                 <p>{message.text}</p>
@@ -64,12 +64,12 @@ function ThreadPanel({ comments, thread, at }: { comments: BoardComments; thread
           ))}
         </ol>
       )}
-      <Composer key={thread?.id ?? "draft"} comments={comments} placeholder={thread ? "Reply" : "Write a comment"} />
+      {!readOnly && <Composer key={thread?.id ?? "draft"} comments={comments} placeholder={thread ? "Reply" : "Write a comment"} />}
     </section>
   );
 }
 
-function ThreadList({ comments, onPick }: { comments: BoardComments; onPick: (thread: Thread) => void }) {
+function ThreadList({ comments, readOnly, onPick }: { comments: BoardComments; readOnly: boolean; onPick: (thread: Thread) => void }) {
   const { threads, all } = comments.state.get();
   const shown = threads.filter((thread) => all || !thread.resolved).reverse();
   return (
@@ -79,7 +79,7 @@ function ThreadList({ comments, onPick }: { comments: BoardComments; onPick: (th
         <label><input type="checkbox" checked={all} onChange={(e) => comments.showAll(e.target.checked)} /> Show resolved</label>
         <button type="button" className="icon-button" aria-label="Close the list" onClick={() => comments.showList(false)}><Icon name="close" size={16} /></button>
       </header>
-      {shown.length === 0 && <p>No comments yet. Press C, then a place on the board.</p>}
+      {shown.length === 0 && <p>No comments yet.{readOnly ? "" : " Press C, then a place on the board."}</p>}
       <ul>
         {shown.map((thread) => {
           const [first] = thread.messages;
@@ -102,6 +102,7 @@ function ThreadList({ comments, onPick }: { comments: BoardComments; onPick: (th
 export function Comments({ comments, editor }: { comments: BoardComments; editor: BoardEditor }) {
   const { threads, open, draft, listOpen, all } = useSyncExternalStore(comments.state.subscribe, comments.state.get);
   const { items, camera } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
+  const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const pins = pinned(threads, items, all, open);
   const chosen = pins.find(({ thread }) => thread.id === open);
   const [started] = draft ? pinned([{ ...draft, id: "draft", resolved: false, messages: [] }], items, true, "") : [];
@@ -122,13 +123,14 @@ export function Comments({ comments, editor }: { comments: BoardComments; editor
         );
       })}
       {started && !chosen && <span className="pin draft" style={{ left: worldToScreen(camera, started.at).x, top: worldToScreen(camera, started.at).y }}><Icon name="comment" size={16} /></span>}
-      {active && <ThreadPanel key={open || "draft"} comments={comments} thread={chosen?.thread} at={worldToScreen(camera, active.at)} />}
+      {active && <ThreadPanel key={open || "draft"} comments={comments} thread={chosen?.thread} at={worldToScreen(camera, active.at)} readOnly={readOnly} />}
       <button type="button" className="comments-toggle bar" data-testid="comments-toggle" aria-label={label} title={label} aria-expanded={listOpen} onClick={() => comments.showList(!listOpen)}>
         <Icon name="comment" /> {unresolved > 0 && unresolved}
       </button>
       {listOpen && (
         <ThreadList
           comments={comments}
+          readOnly={readOnly}
           onPick={(thread) => {
             const at = pinned([thread], items, true, "")[0]?.at;
             if (at) editor.lookAt(at);

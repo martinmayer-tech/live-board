@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { addItem } from "board-model";
 import { createHarness, type Harness } from "./editor-harness.ts";
 import { hitItem, itemsIn } from "./item-shape.ts";
-import { TEMPLATES, templateItems } from "./templates.ts";
+import { allTemplates, templateItems } from "./templates.ts";
 
 let h: Harness;
 const press = (x: number, y: number) => ({ pointerId: 1, button: 0, clientX: x, clientY: y }) as PointerEvent;
@@ -94,10 +94,10 @@ describe("frames (ADR-0115)", () => {
 });
 
 describe("adding a template", () => {
-  const swot = templateItems(TEMPLATES.find(({ id }) => id === "swot")!);
+  const swot = () => templateItems(allTemplates().find(({ id }) => id === "swot")!);
 
   it("goes beside the board, shows whole, and undoes in one step", () => {
-    h.editor.insertTemplate(swot);
+    h.editor.insertTemplate(swot());
     const frame = h.items().filter(({ kind }) => kind === "frame").at(-1)!;
     expect([frame.x, frame.y]).toEqual([710, 100]);
     const { x, y, zoom } = h.camera();
@@ -109,11 +109,11 @@ describe("adding a template", () => {
 
   it("goes to the middle of an empty board", () => {
     h = createHarness();
-    h.editor.insertTemplate(swot);
+    h.editor.insertTemplate(swot());
     const frame = h.items()[0]!;
     expect([frame.x + frame.w / 2, frame.y + frame.h / 2]).toEqual([400, 300]);
     h.editor.insertTemplate([]);
-    expect(h.items()).toHaveLength(swot.length);
+    expect(h.items()).toHaveLength(swot().length);
   });
 
   it("shows the selection with 2", () => {

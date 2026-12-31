@@ -22,7 +22,7 @@ export function ShareMenu({ editor, pictures, snapshot, name }: ShareProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const { selected } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { selected, readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const { items } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
   const save = async (kind: Kind) => {
     const drawing = drawingOf(items, selected);
@@ -60,8 +60,12 @@ export function ShareMenu({ editor, pictures, snapshot, name }: ShareProps) {
           {KINDS.map(([kind, label]) => (
             <button key={kind} type="button" className="text-button" data-testid={`save-${kind}`} disabled={items.length === 0} onClick={() => void save(kind)}>{label}</button>
           ))}
-          <span className="bar-line across" />
-          <button type="button" className="text-button" data-testid="open-file" onClick={() => file.current?.click()}>Add a board file</button>
+          {!readOnly && (
+            <>
+              <span className="bar-line across" />
+              <button type="button" className="text-button" data-testid="open-file" onClick={() => file.current?.click()}>Add a board file</button>
+            </>
+          )}
           {notice && <p role="alert">{notice}</p>}
         </div>
       )}

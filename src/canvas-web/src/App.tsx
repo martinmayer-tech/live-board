@@ -1,11 +1,16 @@
-import { generateId, listItems, listNotes, setNoteText } from "board-model";
+import { generateId, listItems, listNotes, setNoteText, setTitle } from "board-model";
 import type { Author, BoardItem, Note } from "board-model";
 import { joinSpace, type Chat, type ChatDebug } from "proximity-client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiBaseFrom } from "./agent-tokens.ts";
 import { authConfig, createUserManager, displayName, useAuth, type AuthConfig } from "./auth.ts";
+import { createBoardList, recentBoards, rememberBoard } from "./board-list.ts";
+import { BoardTitle } from "./BoardTitle.tsx";
+import { HomePage } from "./HomePage.tsx";
+import { startNewBoard, takeTemplate } from "./new-board.ts";
+import { templateItems } from "./templates.ts";
 import { createMemberClient } from "./board-members.ts";
-import { boardNameFromHash, inviteFromHash, newBoardHash } from "./board-name.ts";
+import { boardNameFromHash, inviteFromHash, isHome } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
@@ -65,15 +70,18 @@ interface BoardProps {
   me: Author;
   pictures: BoardPictures;
   boardName: string;
+  /** Runs with the name of the board, now and after each change of it. */
+  onTitle: ((title: string) => void) | undefined;
 }
 
-function Board({ sync, voice, reset, me, pictures, boardName }: BoardProps) {
+function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
   const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView } | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
+  const viewOnly = useSyncExternalStore(sync.subscribeViewOnly, sync.viewOnly);
   const notice = connectionNotice(status, refusal, location.origin);
   const reapplied = useSyncExternalStore(sync.subscribeReapplied, sync.reapplied);
   const [boardError, setBoardError] = useState<string | null>(null);
@@ -127,8 +135,17 @@ function Board({ sync, voice, reset, me, pictures, boardName }: BoardProps) {
       viewThrottle.push({ x: 0, y: 0 });
       created.setPictures(pictures.bitmapOf);
       const stopPictures = pictures.state.subscribe(() => created.setPictures(pictures.bitmapOf));
-      const stopPaste = watchClipboard(document, editor, (files) => void addPictures(files, pictures, editor));
-      const stopDrops = watchDrops(host, (files, e) => void addPictures(files, pictures, editor, created.worldAt(e)));
+      const add = (files: File[], at?: Point) => {
+        if (!sync.viewOnly()) void addPictures(files, pictures, editor, at);
+      };
+      const stopPaste = watchClipboard(document, editor, (files) => add(files));
+      const stopDrops = watchDrops(host, (files, e) => add(files, created.worldAt(e)));
+      const template = takeTemplate(boardName);
+      if (template) {
+        setTitle(sync.doc, template.name);
+        editor.insertTemplate(templateItems(template));
+        editor.clearUndo();
+      }
       stopFiles = () => [stopPictures, stopPaste, stopDrops].forEach((stop) => stop());
       created.onSurfaceLost = (lost) => setBoardError(lost ? BOARD_STOPPED : null);
       const awareness = sync.provider.awareness;
@@ -206,18 +223,26 @@ function Board({ sync, voice, reset, me, pictures, boardName }: BoardProps) {
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
     };
-  }, [sync, voice, me, pictures]);
+  }, [sync, voice, me, pictures, boardName]);
+
+  useEffect(() => {
+    if (!tools) return;
+    tools.session.setReadOnly(viewOnly);
+    tools.editor.setReadOnly(viewOnly);
+  }, [tools, viewOnly]);
 
   return (
     <div className="board" ref={hostRef}>
       <div className="overlay" ref={overlayRef} />
       {tools && (
         <>
-          <ToolRail editor={tools.editor} pictures={pictures} />
-          <StyleBar editor={tools.editor} />
+          {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} />}
+          {!viewOnly && <StyleBar editor={tools.editor} />}
           <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} />
           <Comments comments={tools.comments} editor={tools.editor} />
-          <SessionBar session={tools.session} editor={tools.editor} />
+          <SessionBar session={tools.session} editor={tools.editor}>
+            <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle} />
+          </SessionBar>
         </>
       )}
       <VoiceBar voice={voice} awareness={sync.provider.awareness} />
@@ -226,10 +251,10 @@ function Board({ sync, voice, reset, me, pictures, boardName }: BoardProps) {
           {boardError}
         </div>
       )}
-      {itemCount === 0 && !boardError && <div className="empty-hint empty-more">or pick a template from the tools at the left</div>}
+      {itemCount === 0 && !boardError && !viewOnly && <div className="empty-hint empty-more">or pick a template from the tools at the left</div>}
       {itemCount === 0 && !boardError && (
         <div className="empty-hint" data-testid="empty-hint">
-          Double-click to add a note
+          {viewOnly ? "Nothing on this board yet" : "Double-click to add a note"}
         </div>
       )}
       {notice && (
@@ -251,6 +276,7 @@ interface BoardPageProps {
   auth?: SyncAuth;
   /** Runs with the board name each time the server lets the person in. */
   onOpened?: (boardName: string) => void;
+  onTitle?: (title: string) => void;
 }
 
 /** The voice of one board. The page joins its space once sync-server lets the person in (ADR-0103). */
@@ -288,7 +314,7 @@ function useVoiceHook(voice: BoardVoice): void {
   }, [voice]);
 }
 
-function BoardPage({ boardName, auth, onOpened }: BoardPageProps) {
+function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
   const [sync, setSync] = useState<Sync | null>(null);
   const [reset, setReset] = useState<{ generation: number; pending: PendingItem[]; renewed: boolean } | null>(null);
   // Voice belongs to the page, not to the sync, so a history reset keeps the call (ADR-0103).
@@ -323,20 +349,16 @@ function BoardPage({ boardName, auth, onOpened }: BoardPageProps) {
       created.destroy();
     };
   }, [boardName, auth, onOpened, voice, reset?.generation, reset?.pending]);
-  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} /> : null;
+  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} onTitle={onTitle} /> : null;
 }
 
 /** Sends the view of a page whose pointer is elsewhere, well inside the limit of the server (ADR-0009). */
 const VIEW_INTERVAL_MS = 150;
 
-function startNewBoard(): void {
-  location.hash = newBoardHash();
-}
-
 /** The board, or the page for a person whom the server keeps off it (ADR-0093). */
 function OpenBoard(props: BoardProps) {
   const refusal = useRefusal(props.sync.refusal);
-  if (keepsOff(refusal)) return <RefusedPage reason={refusal} onNewBoard={startNewBoard} />;
+  if (keepsOff(refusal)) return <RefusedPage reason={refusal} onNewBoard={() => startNewBoard()} />;
   return <Board {...props} />;
 }
 
@@ -375,6 +397,11 @@ function SignedInApp({ config }: { config: AuthConfig }) {
     [syncAuth, boardName],
   );
 
+  const loadBoards = useMemo(
+    () => (syncAuth ? createBoardList(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.token) : null),
+    [syncAuth],
+  );
+
   if (auth.status === "loading") return null;
   if (auth.status === "signed-out") {
     return (
@@ -391,11 +418,24 @@ function SignedInApp({ config }: { config: AuthConfig }) {
       </div>
     );
   }
+  if (isHome(hash) && loadBoards) {
+    return (
+      <>
+        <HomePage load={loadBoards} />
+        <div className="account-bar" data-testid="account-bar">
+          <span data-testid="user-name">{displayName(auth.user)}</span>
+          <button type="button" data-testid="sign-out" onClick={auth.signOut}>
+            Sign out
+          </button>
+        </div>
+      </>
+    );
+  }
   const toggle = (name: "members" | "tokens") => setPanel(panel === name ? null : name);
   return (
     <>
       {invite !== null && memberClient ? (
-        <JoinBoard key={hash} client={memberClient} invite={invite} onJoined={readHash} onNewBoard={startNewBoard} />
+        <JoinBoard key={hash} client={memberClient} invite={invite} onJoined={readHash} onNewBoard={() => startNewBoard()} />
       ) : (
         <BoardPage key={boardName} boardName={boardName} auth={syncAuth} onOpened={setOpened} />
       )}
@@ -422,11 +462,15 @@ function SignedInApp({ config }: { config: AuthConfig }) {
 
 const config = authConfig();
 
-/** The board with sign-in off, for local use. */
+const loadRecent = () => Promise.resolve(recentBoards(() => localStorage));
+
+/** The board with sign-in off, for local use. The browser then remembers the boards itself. */
 function OpenApp() {
   const [hash] = useHash();
   const boardName = boardNameFromHash(hash);
-  return <BoardPage key={boardName} boardName={boardName} />;
+  const remember = useCallback((title: string) => rememberBoard(() => localStorage, boardIdOf(boardName), title), [boardName]);
+  if (isHome(hash)) return <HomePage load={loadRecent} />;
+  return <BoardPage key={boardName} boardName={boardName} onTitle={remember} />;
 }
 
 export function App() {

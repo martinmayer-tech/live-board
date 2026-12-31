@@ -4,15 +4,19 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import { listElements, listNotes, reapplyNotes, type BoardElement, type Note } from "board-model";
 import { offlineCopyName } from "./offline-copy.ts";
 import * as Y from "yjs";
-import { BOARD_RESET, createRefusal, signsOut, TOKEN_EXPIRED, type Refusal } from "./notices.ts";
+import { BOARD_RESET, createRefusal, ROLE_CHANGED, signsOut, TOKEN_EXPIRED, type Refusal } from "./notices.ts";
 import { restorePresenceOnReturn } from "./presence-return.ts";
 import { syncUrlFrom } from "./settings.ts";
+import { createViewOnlyMark } from "./view-only.ts";
 
 export interface Sync {
   doc: Y.Doc;
   provider: HocuspocusProvider;
   /** The server's refusal of this board, if any (ADR-0020). */
   refusal: Refusal;
+  /** True while the person may only look at this board (ADR-0121). */
+  viewOnly: () => boolean;
+  subscribeViewOnly: (listener: () => void) => () => void;
   /** Notes reapplied after a history reset, or null until they are applied (req-002 stale-client recovery). */
   reapplied: () => number | null;
   subscribeReapplied: (listener: () => void) => () => void;
@@ -94,7 +98,11 @@ export function createSync(
   recovery?: { pending?: PendingItem[]; onReset?: (pending: PendingItem[]) => void; onRenew?: (pending: PendingItem[]) => void },
 ): Sync {
   const doc = new Y.Doc();
-  const offlineCopy = new IndexeddbPersistence(offlineCopyName(boardName, auth?.subject), doc);
+  const copyName = offlineCopyName(boardName, auth?.subject);
+  const offlineCopy = new IndexeddbPersistence(copyName, doc);
+  const mark = createViewOnlyMark(() => localStorage, copyName);
+  let viewOnly = mark.get();
+  const viewListeners = new Set<() => void>();
   const refusal = createRefusal();
   let resetHandled = false;
   let resetRetry: ReturnType<typeof setTimeout> | undefined;
@@ -113,9 +121,11 @@ export function createSync(
       const action = closeRecovery(data.event.reason);
       if (action && !resetHandled) {
         resetHandled = true;
-        const pending = pendingNotes(doc, { isSynced: provider.isSynced, unsyncedChanges: provider.unsyncedChanges });
-        if (action.clearOfflineCopy) void offlineCopy.clearData().finally(() => recovery?.onReset?.(pending));
-        else recovery?.onRenew?.(pending);
+        // A change of role drops what the server didn't take, since a viewer may not send it.
+        const pending = action.kind === "role" ? [] : pendingNotes(doc, { isSynced: provider.isSynced, unsyncedChanges: provider.unsyncedChanges });
+        const next = action.kind === "reset" ? recovery?.onReset : recovery?.onRenew;
+        if (action.clearOfflineCopy) void offlineCopy.clearData().finally(() => next?.(pending));
+        else next?.(pending);
       }
     },
     onAuthenticationFailed: (data) => {
@@ -142,6 +152,17 @@ export function createSync(
       setReapplied(applyPending(doc, pending));
     });
   }
+  provider.on("authenticated", () => {
+    const next = provider.authorizedScope === "readonly";
+    if (next === viewOnly) return;
+    viewOnly = next;
+    const kept = mark.set(next);
+    for (const listener of viewListeners) listener();
+    // The page of a new viewer can hold what they wrote while away, which nobody else will ever see.
+    if (!next || !kept || resetHandled || allItems(doc).length === 0) return;
+    resetHandled = true;
+    void offlineCopy.clearData().finally(() => recovery?.onRenew?.([]));
+  });
   const stopRenewals = auth ? sendRenewedTokens(provider, auth) : () => {};
   // The provider's pagehide removes the own presence, so a return from the cache restores it (ADR-0032).
   const stopReturn = provider.awareness && typeof window !== "undefined" ? restorePresenceOnReturn(provider.awareness, window) : () => {};
@@ -150,6 +171,11 @@ export function createSync(
     doc,
     provider,
     refusal,
+    viewOnly: () => viewOnly,
+    subscribeViewOnly: (listener) => {
+      viewListeners.add(listener);
+      return () => viewListeners.delete(listener);
+    },
     reapplied: () => reappliedCount,
     subscribeReapplied: (listener) => {
       reappliedListeners.add(listener);
@@ -198,10 +224,12 @@ export function useConnectionStatus(provider: HocuspocusProvider): WebSocketStat
 /**
  * What the page does when the server closes its board (ADR-0078, ADR-0083).
  * A reset clears the offline copy, because its history is gone. An expired token keeps it.
- * Both build a new provider, which asks for a fresh token.
+ * A new role clears it too, because a viewer may not send what it still holds (ADR-0121).
+ * Each builds a new provider, which asks for a fresh token.
  */
-export function closeRecovery(reason: string | undefined): { clearOfflineCopy: boolean; kind: "reset" | "renew" } | null {
+export function closeRecovery(reason: string | undefined): { clearOfflineCopy: boolean; kind: "reset" | "renew" | "role" } | null {
   if (reason === BOARD_RESET) return { clearOfflineCopy: true, kind: "reset" };
+  if (reason === ROLE_CHANGED) return { clearOfflineCopy: true, kind: "role" };
   if (reason === TOKEN_EXPIRED) return { clearOfflineCopy: false, kind: "renew" };
   return null;
 }

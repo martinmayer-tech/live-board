@@ -192,6 +192,45 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards:
+    options:
+      summary: Answer the browser's preflight for the board list
+      operationId: preflightBoards
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the caller's boards, the last changed first (ADR-0121)
+      description: A person lists their boards at most 60 times a minute.
+      operationId: listBoards
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: Every board that the caller owns or belongs to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [boards]
+                properties:
+                  boards:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, role, title, updatedAt]
+                      properties:
+                        id: { type: string, pattern: "^[a-z0-9-]{1,64}$" }
+                        role: { $ref: "#/components/schemas/BoardRole" }
+                        title: { type: string, maxLength: 100 }
+                        updatedAt:
+                          description: Null for a board that nobody wrote on.
+                          type: [string, "null"]
+                          format: date-time
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/members:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -268,6 +307,31 @@ paths:
       responses:
         "204": { $ref: "#/components/responses/Preflight" }
         "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Give a member another role, and close the person's connections to the board (ADR-0121)
+      operationId: setMemberRole
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { $ref: "#/components/schemas/GivenRole" }
+      responses:
+        "204": { description: Changed. The person's pages join again with the new role. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
     delete:
       summary: Remove a member, void the open invites, and close the person's connections to the board
       operationId: removeMember
@@ -396,6 +460,17 @@ paths:
       summary: Create a one-time invite code that lasts 7 days
       operationId: createInvite
       security: [{ personToken: [] }]
+      requestBody:
+        description: Without a body, the invite is for a member.
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { $ref: "#/components/schemas/GivenRole" }
       responses:
         "201":
           description: The code. The server shows it once and stores only its hash.
@@ -407,9 +482,12 @@ paths:
                 properties:
                   code: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
                   expiresAt: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
     delete:
@@ -475,7 +553,11 @@ components:
             properties:
               note: { $ref: "#/components/schemas/Note" }
   schemas:
-    BoardRole: { type: string, enum: [owner, member] }
+    BoardRole: { type: string, enum: [owner, member, viewer] }
+    GivenRole:
+      description: The roles that an owner gives to others. A viewer changes nothing.
+      type: string
+      enum: [member, viewer]
     BoardMember:
       type: object
       required: [userId, name, role, addedAt]

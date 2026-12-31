@@ -13,6 +13,7 @@
 | GET, POST, PATCH, DELETE | `/api/v1/boards/{id}/notes[/{noteId}]` | `sync-server` | Notes (ADR-0023, ADR-0033, ADR-0096) | Agent bearer token |
 | WebSocket | `/api/v1/boards/{id}/events` | `sync-server` | Sends notes (ADR-0029, ADR-0053) | Agent bearer token |
 | MCP over stdio | `list_notes`, `add_note`, `update_note`, `delete_note` | `agent-mcp` | Note tools (ADR-0024, ADR-0034, ADR-0084) | Agent token |
+| OPTIONS, GET | `/api/v1/boards` | `sync-server` | Lists the boards of a person (ADR-0121) | Keycloak bearer token |
 | OPTIONS, GET, POST, DELETE | `/api/v1/boards/{id}/members[/{userId}]`, `/invites` | `sync-server` | Board members and invites (ADR-0093, ADR-0099) | Keycloak bearer token |
 | SQL | `board_documents` table | `sync-server` | Boards (ADR-0038) | private network only |
 | SQL | `board_history_archive`, `board_members`, `board_invites` | `sync-server` | ADR-0093, ADR-0095 | private network only |

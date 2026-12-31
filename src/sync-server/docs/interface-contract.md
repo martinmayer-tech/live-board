@@ -39,6 +39,13 @@ summary: "Lists the WebSocket protocol, agent tokens, presence, the HTTP routes,
 - `/api/v1/boards/{id}/members[/{userId}]` and `/api/v1/boards/{id}/invites` serve board members to signed-in people.
 - `GET /api/v1/boards/{id}/events` upgrades to the agent event stream.
 
+## Board list
+
+`GET /api/v1/boards` lists the boards of a signed-in person, the last changed first (ADR-0121).
+
+- Each board has `id`, `role`, `title`, and `updatedAt`, which is `null` for a board that nobody wrote on.
+- An agent token gets 401. A person past 60 calls a minute gets 429. With auth off, the route answers 503 `membership-off`.
+
 ## Board members
 
 Each board has one owner and up to 99 other members (ADR-0093). The routes take a Keycloak access token. `openapi.yaml` describes each body and status.
@@ -47,8 +54,11 @@ Each board has one owner and up to 99 other members (ADR-0093). The routes take 
 - `GET /members` gives the caller's role and the member list, owner first. Any member may read it.
 - `POST /members` takes `{ invite }` and joins the board. A used, expired, cancelled, or unknown code gets 403 `invite-invalid`, and a full board 409 `board-full`. A person who already is a member keeps their role, and the code stays open.
 - `DELETE /members/{userId}` removes a member and voids every open invite of the board. The owner can't leave and gets 409 `owner-stays`.
+- `POST /members/{userId}` takes `{ role }`, `member` or `viewer`, and changes the role of a member (ADR-0121). It closes their connections to the board with code 4410 and reason `role-changed`. A page then joins again.
+- A viewer connects read-only. They can't add pictures, and their agent tokens only read.
 - `POST /invites` gives a code once. It lasts 7 days and admits one person. A board holds at most 20 open invites, and the next gets 409 `too-many-invites`.
 - `DELETE /invites` voids every open invite of the board.
+- `POST /invites` may take `{ role }`. Without a body, the invite is for a `member`.
 - Only the owner removes people and handles invites. A member gets 403 `not-owner`, and anyone else 403 `not-a-member`.
 - A person may make 30 changes a minute over the `POST` and `DELETE` routes. The next one gets 429 `too-many-requests`.
 - With auth off, every route answers 503 `membership-off`, and the server checks no membership.
@@ -196,7 +206,7 @@ Each log line is one JSON object written by `pino` to standard output. The `msg`
 - `agent tokens`: `agentTokens` `on` or `off`. The log never holds the secret.
 - `agent token issued` and `agent token revoked`: `userId` and `tokenId`. The log never holds a token.
 - `agent token route failed`: `err`. Level `error`.
-- `board members`: `userId`, `documentName`, `action`, and `memberId` for a removal. The action is `join`, `remove`, `invite`, or `cancel-invites`. The log never holds a code or a name.
+- `board members`: `userId`, `documentName`, `action`, and `memberId` for a removal or a change of role. The action is `join`, `remove`, `role-member`, `role-viewer`, `invite`, or `cancel-invites`. The log never holds a code or a name.
 - `revocation listener ready` and `revocation listener lost`, the latter with `reason`. `bad revocation notice` marks a message that the server ignored.
 - `member route failed`: `err`. Level `error`.
 - `agent edit`: `tokenId`, `documentName`, and `action` `create`, `update`, or `delete`. The log never holds note text.

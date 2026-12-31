@@ -16,6 +16,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Link shapes and text to frames (0000136).
 - Hold the comment threads of a board (0000137).
 - Hold the hash, place, and words of a picture, and carry pictures in a board file (0000138).
+- Hold the title of a board (0000139).
 - Validate note input and reject invalid values.
 - List notes and skip malformed entries.
 - Delete a note (0000027 REQ-001).

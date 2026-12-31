@@ -14,6 +14,8 @@ export type ToolName = Tool["name"];
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */
 export interface BoardState {
   tool: Tool;
+  /** True for a viewer, whose bars offer no change. */
+  readOnly: boolean;
   selected: readonly BoardItem[];
   /** The screen box around the selection, while it rests. */
   selectionBox: Pick<EditorBox, "left" | "top" | "width" | "height"> | null;
@@ -26,6 +28,7 @@ export interface BoardState {
 
 export const START_STATE: BoardState = {
   tool: { name: "select" },
+  readOnly: false,
   selected: [],
   selectionBox: null,
   zoom: 1,
