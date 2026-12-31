@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { boardLabel, findBoards, type BoardEntry } from "./board-list.ts";
 import { whenText } from "./board-comments.ts";
+import type { Notice, NoticeClient } from "./board-notices.ts";
 import { Icon } from "./Icon.tsx";
-import { startNewBoard } from "./new-board.ts";
+import { openThread, startNewBoard } from "./new-board.ts";
 import { Preview, TemplateGallery } from "./TemplateGallery.tsx";
 import { allTemplates } from "./templates.ts";
 
@@ -65,8 +66,53 @@ function BoardGrid({ boards, onRemove }: { boards: readonly BoardEntry[]; onRemo
   );
 }
 
+/** The comments that name or answer the person, on all of their boards (ADR-0137). */
+function News({ client }: { client: NoticeClient }) {
+  const [notices, setNotices] = useState<readonly Notice[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      if (document.visibilityState === "hidden") return;
+      // The boards below still help when this call fails.
+      client.list().then(
+        (found) => {
+          if (!active) return;
+          setNotices(found);
+          setNow(Date.now());
+        },
+        () => undefined,
+      );
+    };
+    load();
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [client]);
+  if (notices.length === 0) return null;
+  const clear = () => void client.clear().then(() => setNotices([]), () => undefined);
+  return (
+    <section aria-label="New for you" data-testid="news">
+      <h2>New for you <span className="new-mark">{notices.length}</span></h2>
+      <ul className="news">
+        {notices.map((notice) => (
+          <li key={`${notice.board} ${notice.message}`}>
+            <button type="button" data-testid="notice" onClick={() => openThread(notice.board, notice.thread)}>
+              <span><strong>{notice.author}</strong> {notice.kind === "mention" ? "named you on" : "answered you on"} <strong>{boardLabel({ id: notice.board, title: notice.title })}</strong> <span className="board-id">{whenText(Date.parse(notice.at), Math.max(now, Date.parse(notice.at)))}</span></span>
+              <span className="news-words">{notice.words}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="text-button strong" data-testid="news-clear" onClick={clear}>Mark all as read</button>
+    </section>
+  );
+}
+
 /** Where a person starts: a new board, a template, or one of their boards (ADR-0121). */
-export function HomePage({ load, remove }: { load: () => Promise<BoardEntry[]>; remove: Remove }) {
+export function HomePage({ load, remove, notices }: { load: () => Promise<BoardEntry[]>; remove: Remove; notices?: NoticeClient | undefined }) {
   const [boards, setBoards] = useState<BoardEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -91,6 +137,7 @@ export function HomePage({ load, remove }: { load: () => Promise<BoardEntry[]>; 
     <main className="home" data-testid="home">
       <div className="home-body">
         <h1>Live Board</h1>
+        {notices && <News client={notices} />}
         <section aria-label="Start">
           <h2>Start something new</h2>
           <div className="start-grid">

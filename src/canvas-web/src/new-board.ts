@@ -11,6 +11,22 @@ export interface BoardCopy {
 let waiting: { board: string; template: string } | null = null;
 let copy: ({ board: string } & BoardCopy) | null = null;
 
+let thread: { board: string; id: string } | null = null;
+
+/** Goes to a board. It opens the thread once its comments are there. */
+export function openThread(board: string, id: string): void {
+  thread = { board: `board:${board}`, id };
+  location.hash = `#${board}`;
+}
+
+/** The thread that a board opens first. Each call after the first finds none. */
+export function takeThread(board: string): string | undefined {
+  if (thread?.board !== board) return undefined;
+  const { id } = thread;
+  thread = null;
+  return id;
+}
+
 /** Opens a new board. The board takes its template once it can draw. */
 export function startNewBoard(template?: Template): void {
   const hash = newBoardHash();

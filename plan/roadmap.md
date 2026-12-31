@@ -128,8 +128,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 114 | 0000149-version-history | Version history | People name a version, look at an older one, and bring it back. | shipped | [#28](https://github.com/martinmayer-tech/live-board/pull/28) |
 | 115 | 0000150-ready-to-host | Ready to host | Compose has a production profile (0000105), and the web host sends safer headers (0000104). An owner hands a board on (0000109), and a shared computer keeps no copy (0000107). | shipped | [#29](https://github.com/martinmayer-tech/live-board/pull/29) |
 | 116 | 0000151-rich-notes | Rich notes | Text takes bold, italic, lists, and links. Notes take tags, and show who wrote them. | shipped | [#32](https://github.com/martinmayer-tech/live-board/pull/32) |
-| 117 | 0000152-tables-and-cards | Tables and cards | A table object, and task cards with a person, a date, and a status on a kanban board. | active | pending |
-| 118 | 0000153-mentions | Mentions | A comment names a member, and the home page shows them what is new. | planned | pending |
+| 117 | 0000152-tables-and-cards | Tables and cards | A table object, and task cards with a person, a date, and a status on a kanban board. | shipped | [#33](https://github.com/martinmayer-tech/live-board/pull/33) |
+| 118 | 0000153-mentions | Mentions | A comment names a member, and the home page shows them what is new. | active | pending |
 | 119 | 0000154-mind-maps | Mind maps and tidy diagrams | A key adds a branch, and one press lays out a diagram or sorts notes. | planned | pending |
 | 120 | 0000155-reuse-and-output | Reuse and output | Own templates, frames as PDF, pictures from board to board, and boards above 4 MiB. | planned | pending |
 | 121 | 0000156-comfort | Comfort | A dark theme, and an app that installs. | planned | pending |
@@ -390,3 +390,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T22:49:48Z: 0000151-rich-notes set to active (first planned row).
 - 2026-12-31T23:28:05Z: 0000151-rich-notes set to shipped (PR 32).
 - 2026-12-31T23:28:26Z: 0000152-tables-and-cards set to active (first planned row).
+- 2027-01-01T00:15:35Z: 0000152-tables-and-cards set to shipped (PR 33).
+- 2027-01-01T00:16:00Z: 0000153-mentions set to active (first planned row).

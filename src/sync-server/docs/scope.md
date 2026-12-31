@@ -22,6 +22,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - The pictures of each board, for its members (0000138).
 - A new owner for a board, chosen by the present one (0000150).
 - Older versions of each board, for its members (0000149).
+- A notice for each person whom a comment names or answers (0000153).
 - The list of a person's boards with their titles, and the role `viewer` (0000139).
 - Deleted boards, and the erase of their contents after 30 days (0000143).
 - Every object and comment of a board for agents, in batches (0000140).

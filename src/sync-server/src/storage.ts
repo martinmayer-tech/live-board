@@ -7,6 +7,7 @@ import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type Board
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import type { AgentTokenStore } from "./token-store.ts";
+import { MAX_NOTICES, type Notice, type NoticeStore } from "./notices.ts";
 import { expiredVersions, MAX_NAMED_VERSIONS, VERSION_EVERY_MS, type BoardVersion, type VersionStore } from "./versions.ts";
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations/", import.meta.url));
@@ -37,6 +38,8 @@ export interface BoardStore {
   pictures?: PictureStore;
   /** Older states of each board (ADR-0133). Optional for stores that predate them. */
   versions?: VersionStore;
+  /** Comments that people haven't seen yet (ADR-0137). */
+  notices?: NoticeStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -390,6 +393,47 @@ function postgresVersions(pool: pg.Pool): VersionStore {
   };
 }
 
+interface NoticeRow {
+  board: string;
+  user_id: string;
+  message: string;
+  thread: string;
+  kind: Notice["kind"];
+  author: string;
+  words: string;
+  created_at: Date;
+}
+
+function postgresNotices(pool: pg.Pool): NoticeStore {
+  return {
+    async add(notices) {
+      await transact(pool, async (client) => {
+        for (const { board, userId, message, thread, kind, author, words, createdAt } of notices) {
+          await client.query("INSERT INTO board_notices (board, user_id, message, thread, kind, author, words, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING", [board, userId, message, thread, kind, author, words, createdAt]);
+        }
+        const people = [...new Set(notices.map(({ userId }) => userId))].sort();
+        for (const userId of people) {
+          await client.query("DELETE FROM board_notices WHERE ctid IN (SELECT ctid FROM board_notices WHERE user_id = $1 ORDER BY created_at DESC, message OFFSET $2)", [userId, MAX_NOTICES]);
+        }
+        return { commit: true, result: undefined };
+      });
+    },
+    async list(userId) {
+      const { rows } = await pool.query<NoticeRow>("SELECT board, user_id, message, thread, kind, author, words, created_at FROM board_notices WHERE user_id = $1 ORDER BY created_at DESC, message", [userId]);
+      return rows.map(({ user_id, created_at, ...notice }) => ({ ...notice, userId: user_id, createdAt: created_at }));
+    },
+    async clear(userId, board, thread) {
+      await pool.query("DELETE FROM board_notices WHERE user_id = $1 AND ($2::text IS NULL OR board = $2) AND ($3::text IS NULL OR thread = $3)", [userId, board ?? null, thread ?? null]);
+    },
+    async drop(board, messages) {
+      await pool.query("DELETE FROM board_notices WHERE board = $1 AND message = ANY($2)", [board, messages]);
+    },
+    async expire(before) {
+      await pool.query("DELETE FROM board_notices WHERE created_at < $1", [before]);
+    },
+  };
+}
+
 async function migrate(pool: pg.Pool, logger: Logger): Promise<void> {
   const files = (await readdir(MIGRATIONS_DIR)).filter((file) => MIGRATION_FILE.test(file)).sort();
   const client = await pool.connect();
@@ -495,6 +539,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("DELETE FROM board_history_archive WHERE name = ANY($1)", [boards]);
         await client.query("DELETE FROM board_pictures WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_versions WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_notices WHERE board = ANY($1)", [boards]);
         return { commit: true, result: boards };
       });
       return names.length;
@@ -503,6 +548,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     members: postgresMembership(pool),
     pictures: postgresPictures(pool),
     versions: postgresVersions(pool),
+    notices: postgresNotices(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

@@ -1483,3 +1483,97 @@ textarea:focus-visible {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
+
+.composer {
+  position: relative;
+}
+
+.mention-list {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--lift-1);
+  list-style: none;
+}
+
+.mention-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mention-list li[aria-selected="true"],
+.mention-list li:hover {
+  background: var(--accent-tint);
+}
+
+.mention {
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+
+.mention.me {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--accent-tint);
+}
+
+.new-mark {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pin.fresh {
+  box-shadow: 0 0 0 4px var(--accent);
+}
+
+.comments-toggle.fresh {
+  background: var(--accent);
+  color: #fff;
+}
+
+.news {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.news button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.news button:hover {
+  border-color: var(--accent);
+}
+
+.news-words {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

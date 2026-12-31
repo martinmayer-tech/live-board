@@ -142,6 +142,7 @@
 | [ADR-0134](adr/0134-a-stack-for-a-server.md) | A stack for a server, new owners, and shared computers | |
 | [ADR-0135](adr/0135-marks-in-plain-text.md) | Marks in plain text, tags, and writers | |
 | [ADR-0136](adr/0136-tables-and-task-cards.md) | Tables in one live text, and task cards | |
+| [ADR-0137](adr/0137-notices-for-named-people.md) | Notices for people whom a comment names | |
 
 ## Status key
 

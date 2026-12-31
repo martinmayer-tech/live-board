@@ -47,6 +47,15 @@ summary: "Lists the WebSocket protocol, agent tokens, presence, the HTTP routes,
 - Each board has `id`, `role`, `title`, and `updatedAt`, which is `null` for a board that nobody wrote on.
 - An agent token gets 401. A person past 60 calls a minute gets 429. With auth off, the route answers 503 `membership-off`.
 
+## Notices
+
+`/api/v1/notices` holds the comments that name or answer a signed-in person, and that they haven't seen (ADR-0137).
+
+- `GET` lists them, the newest first, as `{ notices: [{ board, title, thread, message, kind, author, words, at }] }`. Boards that the person left are out.
+- `DELETE` clears all of them. `?board=` clears those of a board, and `&thread=` those of one thread.
+- An agent token gets 401. A person past 120 requests a minute gets 429. With auth off, the routes answer 503 `membership-off`.
+- A message gives notices only when its `author.id` is the account or the agent of the connection that sends it.
+
 ## Board members
 
 Each board has one owner and up to 99 other members (ADR-0093). The routes take a Keycloak access token. `openapi.yaml` describes each body and status.

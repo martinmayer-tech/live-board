@@ -43,7 +43,7 @@ export {
 } from "./session.ts";
 export type { Session, Timer, Vote } from "./session.ts";
 export {
-  COMMENTS_ROOT, MAX_COMMENT_LENGTH, MAX_THREAD_LENGTH, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread,
+  COMMENTS_ROOT, MAX_COMMENT_LENGTH, MAX_MENTIONS, MAX_THREAD_LENGTH, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread,
 } from "./comments.ts";
 export type { Author, Message, Pin, Thread } from "./comments.ts";
 export { encodeInk, inkLine } from "./ink.ts";
