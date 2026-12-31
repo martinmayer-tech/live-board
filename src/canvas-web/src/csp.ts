@@ -35,7 +35,8 @@ export function contentSecurityPolicy({ syncUrl, oidcAuthority, proximityUrl, li
     ["default-src", ["'self'"]],
     ["script-src", ["'self'"]],
     ["style-src", ["'self'"]],
-    ["img-src", ["'self'"]],
+    // The player shows pictures that the page fetched itself (ADR-0120).
+    ["img-src", ["'self'", "blob:"]],
     ["worker-src", ["'self'"]],
     ["connect-src", ["'self'", ...sync, ...signIn, ...voice]],
     // Silent renewal ends its iframe on the page's own origin (ADR-0050).

@@ -48,7 +48,7 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 - `default-src`, `script-src`, and `style-src` allow `'self'` only. No source allows eval or inline script.
 - `connect-src` allows `'self'`, the sync URL origin, and the authority origin. With no sync URL, it allows `ws://*:1234` and `wss://*:1234`. It adds the WebSocket origin of the voice service, and the WebSocket and HTTP origins of the media server (ADR-0103). Without those settings, it allows no voice host.
 - `frame-src` allows `'self'` and the authority origin, so silent renewal can finish (ADR-0050). `form-action` allows the authority origin. With no authority, `frame-src` is `'none'`.
-- `img-src` and `worker-src` allow `'self'` only. PixiJS draws the board with no image or worker from another source.
+- `img-src` allows `'self'` and `blob:`, for pictures that the page fetched itself (ADR-0120). `worker-src` allows `'self'` only.
 - `object-src` is `'none'`, and `base-uri` is `'self'`.
 - nginx sends `Content-Security-Policy: frame-ancestors 'none'` on every response, because a meta tag can't carry that directive.
 
@@ -197,6 +197,8 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `play`, `player`, `hotspot` | The player and its links | The board holds a frame |
 | `pin`, `thread`, `message` | A comment thread | Someone commented. The thread shows when open |
 | `comments-toggle`, `thread-list` | The list of threads | The board draws. The list shows when open |
+| `tool-picture`, `picture-file`, `picture-notice` | Pictures from files | The board draws. The notice shows during an upload or after a failure |
+| `share`, `share-menu`, `board-file` | Files out and in | The board draws. The menu shows when open |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |
 | `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
 | `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |

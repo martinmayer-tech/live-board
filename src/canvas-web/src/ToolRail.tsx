@@ -2,6 +2,8 @@ import { SHAPES, type ShapeName } from "board-model";
 import { InkPanel, StampPanel } from "./InkPanel.tsx";
 import { useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
+import type { BoardPictures } from "./board-pictures.ts";
+import { PictureButton } from "./PictureButton.tsx";
 import type { Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { shapeDetails, shapeOutline } from "./shape-path.ts";
@@ -75,7 +77,7 @@ function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
 }
 
 /** The tools at the left edge. A press on the board then uses the chosen one. */
-export function ToolRail({ editor }: { editor: BoardEditor }) {
+export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: BoardPictures }) {
   const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -102,6 +104,7 @@ export function ToolRail({ editor }: { editor: BoardEditor }) {
       <button type="button" className="icon-button" data-testid="tool-pen" aria-label="Draw" aria-pressed={drawing !== null} aria-keyshortcuts="P" title="Draw (P, M, E)" onClick={() => choose({ name: "pen" })}>
         <Icon name="pen" />
       </button>
+      <PictureButton editor={editor} pictures={pictures} />
       <button type="button" className="icon-button" data-testid="tool-stamps" aria-label="Stamps" aria-expanded={open === "stamps"} aria-pressed={tool.name === "stamp"} title="Stamps (S)" onClick={() => toggle("stamps")}>
         <Icon name="stamp" />
       </button>

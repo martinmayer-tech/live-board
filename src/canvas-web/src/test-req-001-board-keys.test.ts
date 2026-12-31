@@ -105,7 +105,7 @@ describe("the page clipboard", () => {
     const page = { addEventListener: (name: string, run: never) => listeners.set(name, run), removeEventListener: (name: string) => listeners.delete(name) };
     const editor = { copy: vi.fn(() => works), pasteFrom: vi.fn(() => works), deleteSelected: vi.fn() };
     const stop = watchClipboard(page as never, editor);
-    const fire = (name: string, tagName = "CANVAS", clipboardData: unknown = {}) => {
+    const fire = (name: string, tagName = "CANVAS", clipboardData: unknown = { files: [], getData: () => "" }) => {
       const event = { target: { tagName }, clipboardData, preventDefault: vi.fn() };
       listeners.get(name)?.(event);
       return event.preventDefault.mock.calls.length;

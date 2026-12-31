@@ -280,6 +280,72 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/pictures:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the picture routes
+      operationId: preflightPictures
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Add a picture to the board (ADR-0120)
+      description: >-
+        Only a member adds one, at most 60 times a minute. The bytes decide the type.
+        The same bytes twice give the same id.
+      operationId: addPicture
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema: { type: string, format: binary, maxLength: 5242880 }
+      responses:
+        "201":
+          description: The board has the picture.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: The SHA-256 hash of the bytes in base64url }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/pictures/{picture}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - name: picture
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+    get:
+      summary: Read a picture of the board (ADR-0120)
+      operationId: readPicture
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The picture. A browser may keep it for good.
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/space-ticket:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -384,7 +450,7 @@ components:
     Error:
       description: >-
         An error code. 400 invalid-request, 401 unauthorised, 403 origin-not-allowed, 404 not-found,
-        405 method-not-allowed, 409 too-many-tokens, 413 body-too-large or board-too-large,
+        405 method-not-allowed, 409 too-many-tokens or too-many-pictures, 413 body-too-large or board-too-large,
         415 unsupported-media-type, 426 upgrade-required, 429 too-many-requests, too-many-streams, or rate-limited,
         503 agent-tokens-off, space-tickets-off, space-unavailable, or auth-unavailable.
         A note route also answers 403 out-of-scope or read-only.

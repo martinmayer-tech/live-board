@@ -4,6 +4,7 @@ import pg from "pg";
 import type { Logger } from "pino";
 import type { AgentAccess, AgentTokenRecord } from "./agent-tokens.ts";
 import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type MembershipStore } from "./membership.ts";
+import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import type { AgentTokenStore } from "./token-store.ts";
 
@@ -12,7 +13,7 @@ const MIGRATION_FILE = /^(\d{4})-[a-z0-9-]+\.sql$/;
 // Any fixed key works. It must stay the same across releases.
 const MIGRATION_LOCK_KEY = 7_340_021;
 
-/** The PostgreSQL store for board state, board members, and agent token records. `sync-server` owns every table. */
+/** The PostgreSQL store for board state, board members, pictures, and agent token records. `sync-server` owns every table. */
 export interface BoardStore {
   fetch(name: string): Promise<Uint8Array | null>;
   store(name: string, state: Uint8Array): Promise<void>;
@@ -21,6 +22,8 @@ export interface BoardStore {
   agentTokens: AgentTokenStore;
   /** Who may open each board (ADR-0093). */
   members: MembershipStore;
+  /** The pictures of each board (ADR-0120). Optional for stores that predate them. */
+  pictures?: PictureStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -238,6 +241,27 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
   };
 }
 
+function postgresPictures(pool: pg.Pool): PictureStore {
+  const known = "SELECT 1 FROM board_pictures WHERE board = $1 AND id = $2";
+  return {
+    async add(board, id, { type, bytes }) {
+      return transact(pool, async (client) => {
+        // Parallel adds to one board count one at a time.
+        await lockKey(client, `pictures:${board}`);
+        if ((await client.query(known, [board, id])).rowCount) return { commit: false, result: true };
+        const used = await client.query<{ sum: string | null }>("SELECT sum(length(bytes)) FROM board_pictures WHERE board = $1", [board]);
+        if (Number(used.rows[0]?.sum ?? 0) + bytes.length > MAX_BOARD_PICTURE_BYTES) return { commit: false, result: false };
+        await client.query("INSERT INTO board_pictures (board, id, type, bytes) VALUES ($1, $2, $3, $4)", [board, id, type, bytes]);
+        return { commit: true, result: true };
+      });
+    },
+    async get(board, id) {
+      const result = await pool.query<{ type: string; bytes: Buffer }>("SELECT type, bytes FROM board_pictures WHERE board = $1 AND id = $2", [board, id]);
+      return result.rows[0] ?? null;
+    },
+  };
+}
+
 async function migrate(pool: pg.Pool, logger: Logger): Promise<void> {
   const files = (await readdir(MIGRATIONS_DIR)).filter((file) => MIGRATION_FILE.test(file)).sort();
   const client = await pool.connect();
@@ -323,6 +347,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     },
     agentTokens: postgresTokenStore(pool),
     members: postgresMembership(pool),
+    pictures: postgresPictures(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

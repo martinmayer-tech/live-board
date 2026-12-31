@@ -1,4 +1,4 @@
-import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
+import { Container, Graphics, Sprite, Text, type TextStyleOptions, type Texture } from "pixi.js";
 import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
@@ -12,14 +12,18 @@ const LINK_COLOUR = 0x2f5bd3;
 
 type Labelled = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "align" | "bold" | "w" | "h">;
 
+/** The picture under a hash, once the page has it. */
+export type PictureOf = (picture: string) => Texture | undefined;
+
 /** One container per item, with its text in the second place, so a zoom can sharpen it. */
-export function drawItem(item: BoardItem, resolution: number): Container {
+export function drawItem(item: BoardItem, resolution: number, pictureOf: PictureOf = () => undefined): Container {
   const container = new Container({ x: item.x, y: item.y });
   if (item.kind === "note") container.addChild(...drawNote(item, resolution));
   else if (item.kind === "shape") container.addChild(drawShape(item), drawLabel(item, resolution, true));
   else if (item.kind === "connector") container.addChild(...drawConnector(item, resolution));
   else if (item.kind === "frame") container.addChild(...drawFrame(item, resolution));
   else if (item.kind === "ink") container.addChild(drawInk(item));
+  else if (item.kind === "image") container.addChild(...drawPicture(item, resolution, pictureOf(item.picture)));
   else if (item.kind === "stamp") container.addChild(...drawStamp(item, resolution));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   if ("link" in item && item.link) container.addChild(new Graphics().circle(item.w, 0, 8).fill(LINK_COLOUR).stroke({ width: 1.5, color: 0xffffff }).poly([item.w - 3, 3, item.w + 3, -3, item.w - 1.5, -3, item.w + 3, -3, item.w + 3, 1.5], false).stroke({ width: 1.5, color: 0xffffff }));
@@ -46,6 +50,14 @@ function drawInk(item: InkItem): Graphics {
 function drawStamp(item: ElementOf<"stamp">, resolution: number): Container[] {
   const text = new Text({ text: item.stamp, style: { fontSize: item.h * 0.8, fontFamily: `${FONT}, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji"` }, anchor: 0.5, x: item.w / 2, y: item.h / 2, resolution });
   return [new Graphics(), text];
+}
+
+/** A picture, or a grey box with its description until the page has it. */
+function drawPicture(item: ElementOf<"image">, resolution: number, texture: Texture | undefined): Container[] {
+  const label = { ...item, text: texture ? "" : item.alt || "Picture", textColour: "#5b616b", fontSize: 14, align: "center", bold: false } as const;
+  const body = new Graphics();
+  if (!texture) return [body.rect(0, 0, item.w, item.h).fill(0xe6e6e1), drawLabel(label, resolution, true)];
+  return [body, drawLabel(label, resolution, true), new Sprite({ texture, width: item.w, height: item.h })];
 }
 
 function drawFrame(item: FrameItem, resolution: number): Container[] {

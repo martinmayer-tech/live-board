@@ -3,6 +3,7 @@ import {
   totalVotes, votesOf, BALLOTS_ROOT, SESSION_ROOT, type BoardItem, type Session, type View,
 } from "board-model";
 import type * as Y from "yjs";
+import { NO_PICTURE } from "./board-pictures.ts";
 import { Store } from "./board-state.ts";
 
 export interface Person {
@@ -170,7 +171,9 @@ export class BoardSession {
   /** The item as this page shows it. A covered item is locked, so nobody opens, moves, or copies its text. */
   readonly mask = (item: BoardItem): BoardItem => {
     const { round } = this.state.get();
-    if (!isPrivate(item, round, this.author) || !("text" in item) || item.text.trim() === "") return item;
+    if (!isPrivate(item, round, this.author)) return item;
+    if (item.kind === "image") return { ...item, picture: NO_PICTURE, alt: HIDDEN_TEXT, locked: true };
+    if (!("text" in item) || item.text.trim() === "") return item;
     return { ...item, text: HIDDEN_TEXT, locked: true };
   };
 

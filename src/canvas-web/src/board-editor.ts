@@ -300,6 +300,18 @@ export class BoardEditor {
     this.paste(items, middle.x - box.x - box.w / 2, middle.y - box.y - box.h / 2, author);
   }
 
+  /** Adds a picture in the middle of the view, or around a place, at a size that leaves the board in sight. */
+  insertPicture(picture: { id: string; w: number; h: number }, shift = 0, at = this.viewMiddle()): void {
+    const { w, h } = this.viewBox();
+    const scale = Math.min(1 / this.surface.camera.zoom, (w * 0.6) / picture.w, (h * 0.6) / picture.h);
+    const size = { w: clamp(picture.w * scale, ELEMENT_SIDES), h: clamp(picture.h * scale, ELEMENT_SIDES) };
+    this.step(() => {
+      const id = addItem(this.doc, { kind: "image", picture: picture.id, x: at.x - size.w / 2 + shift, y: at.y - size.h / 2 + shift, ...size, by: this.author });
+      this.setTool({ name: "select" });
+      this.select([id]);
+    });
+  }
+
   /** Adds a ready board beside what is there, and shows it whole. */
   insertTemplate(items: readonly BoardItem[]): void {
     const box = unionOf(items);
@@ -746,7 +758,7 @@ export class BoardEditor {
     const corner = handle.length === 2;
     const min = Math.max(...movers.map((item) => (sidesOf(item)[0] * from.w) / item.w));
     const move = (event: PointerEvent, world: Point) => {
-      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "text" || item.kind === "stamp"));
+      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "image")) || (corner && movers.some((item) => item.kind === "text" || item.kind === "stamp"));
       const to = resizeBox(from, handle, world.x - start.x, world.y - start.y, Math.min(min, from.w), whole);
       const patches = movers.map((item): [string, ItemPatch] => {
         const next = scaleBox(item, from, to);

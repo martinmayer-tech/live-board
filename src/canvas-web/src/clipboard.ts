@@ -1,3 +1,4 @@
+import { pictureFiles } from "./add-pictures.ts";
 import type { BoardEditor } from "./board-editor.ts";
 
 type Clipboard = Pick<BoardEditor, "copy" | "pasteFrom" | "deleteSelected">;
@@ -9,7 +10,7 @@ function inField(target: EventTarget | null): boolean {
 }
 
 /** Connects copy, cut, and paste of the page to the board. Returns a remover. */
-export function watchClipboard(page: Pick<Document, "addEventListener" | "removeEventListener">, editor: Clipboard): () => void {
+export function watchClipboard(page: Pick<Document, "addEventListener" | "removeEventListener">, editor: Clipboard, onPictures: (files: File[]) => void = () => {}): () => void {
   const listen = (run: (data: DataTransfer) => boolean) => (e: ClipboardEvent) => {
     if (inField(e.target) || !e.clipboardData) return;
     if (run(e.clipboardData)) e.preventDefault();
@@ -21,7 +22,13 @@ export function watchClipboard(page: Pick<Document, "addEventListener" | "remove
       if (copied) editor.deleteSelected();
       return copied;
     }),
-    paste: listen((data) => editor.pasteFrom(data)),
+    paste: listen((data) => {
+      // A spreadsheet copies its text and a picture of it, and there the text is worth more.
+      const files = data.getData("text/plain").trim() ? [] : pictureFiles(data.files);
+      if (files.length === 0) return editor.pasteFrom(data);
+      onPictures(files);
+      return true;
+    }),
   };
   const names = ["copy", "cut", "paste"] as const;
   for (const name of names) page.addEventListener(name, listeners[name]);

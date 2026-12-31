@@ -17,6 +17,8 @@ import { ANONYMOUS, AuthUnavailable, createTokenCheck, Unauthorised, type AuthSe
 import { createByteBudget, createConnectionCount, createSizeCap, createSyncRequestCheck, createWarnOnce, MAX_BOARD_BYTES } from "./limits.ts";
 import { BoardRefused, createMemoryMembership, type MembershipStore } from "./membership.ts";
 import { handleMemberRoute } from "./member-routes.ts";
+import { handlePictureRoute } from "./picture-routes.ts";
+import { createMemoryPictures } from "./pictures.ts";
 import { createPresenceStamp } from "./presence.ts";
 import type { ProximityClient } from "./proximity.ts";
 import { handleSpaceTicketRoute } from "./space-ticket-route.ts";
@@ -121,6 +123,9 @@ const OWNER_BYTES_PER_SECOND = 8 * 1024 * 1024;
 const SPACE_TICKETS_PER_MINUTE = 10;
 /** Invites, joins, and removals per person in each minute (ADR-0103). */
 const MEMBER_CHANGES_PER_MINUTE = 30;
+/** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
+const PICTURE_ADDS_PER_MINUTE = 60;
+const PICTURE_READS_PER_MINUTE = 1200;
 /** About what one note adds to a list beside its text. */
 const NOTE_WEIGHT_BYTES = 150;
 
@@ -196,6 +201,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowAgentRequest = createKeyRateCap(AGENT_REQUESTS_PER_SECOND);
   const allowOwnerRequest = createKeyRateCap(OWNER_REQUESTS_PER_SECOND);
   const allowSpaceTicket = createKeyRateCap(SPACE_TICKETS_PER_MINUTE, 60_000);
+  const pictures = store?.pictures ?? createMemoryPictures();
+  const allowPictureAdd = createKeyRateCap(PICTURE_ADDS_PER_MINUTE, 60_000);
+  const allowPictureRead = createKeyRateCap(PICTURE_READS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
   // With auth off, everyone shares one id, so the owner limits stay out (ADR-0090).
@@ -592,6 +600,15 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       if (handled) return responseSent();
       const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember };
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
+      const pictureRoutes = {
+        pictures,
+        members,
+        checkPerson: checkToken,
+        allowedOrigins,
+        allowRequest: (userId: string, method: string) => (method === "POST" ? allowPictureAdd : allowPictureRead)(userId),
+        logger,
+      };
+      if (await handlePictureRoute(request, response, pictureRoutes)) return responseSent();
       const ticketRoute = {
         proximity: options.proximity,
         members,

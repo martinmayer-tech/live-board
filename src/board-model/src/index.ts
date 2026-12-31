@@ -11,7 +11,7 @@ export {
 export type { TextEdit } from "./notes.ts";
 export type { NewNote, Note } from "./notes.ts";
 export {
-  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, createElement, isElementKind, listElements, rulesOf,
+  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH,
 } from "./elements.ts";
 export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteName, ShapeName, Stamp } from "./elements.ts";
 export {
@@ -34,7 +34,7 @@ export {
 } from "./presence.ts";
 export type { Cursor, Presence, PresenceUser, View } from "./presence.ts";
 export { META_ROOT, RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, reapplyNotes, retiredClocks } from "./history.ts";
-export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson } from "./exchange.ts";
+export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson, picturesFromJson } from "./exchange.ts";
 export { anchorOf, connectorPoints, middleOf, sideToward } from "./connect.ts";
 export {
   BALLOTS_ROOT, MAX_DOTS, SESSION_ROOT, authorMark, castVote, clearTimer, clearVote, closeVote, isPrivate, pauseTimer, readBallots, readSession, runTimer, setLeader,

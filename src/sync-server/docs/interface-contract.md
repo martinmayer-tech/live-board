@@ -113,6 +113,18 @@ People issue agent tokens through the routes above, with their Keycloak access t
 - A second `DELETE` of a person who has no role still answers 404. It also calls the service again, in case an earlier answer got lost.
 - At most 1,000 removals wait for another try. A removal past that gets one try.
 
+## Pictures
+
+`POST /api/v1/boards/{id}/pictures` stores the picture in its body. `GET /api/v1/boards/{id}/pictures/{hash}` returns it (ADR-0120).
+
+- A new picture gets 201 `{ id }`, the SHA-256 hash of its bytes in base64url. The same bytes give the same id.
+- The bytes decide the type. Anything but PNG, JPEG, GIF, or WebP gets 415 `unsupported-media-type`.
+- A body past 5 MiB gets 413 `body-too-large`. A board past 200 MiB of pictures gets 409 `too-many-pictures`.
+- An agent token, a missing token, or a bad token gets 401. A person who is no member gets 403, and no route claims a board.
+- A person past 60 new pictures or 1,200 reads a minute gets 429. A failed database gives 503.
+- With auth off, anyone may add and read, as on the board itself.
+- A picture carries `private, immutable` caching, `nosniff`, and a policy that lets it run nothing.
+
 ## Configuration
 
 - A blank value counts as unset for every setting (ADR-0035).

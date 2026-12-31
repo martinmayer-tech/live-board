@@ -8,7 +8,7 @@ import { shapeDetails, shapeOutline } from "./shape-path.ts";
 
 /** One SVG element as plain data, so React can show it and an export can write it (ADR-0118). */
 export interface SvgNode {
-  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan";
+  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan" | "image" | "title";
   attrs: Record<string, string | number>;
   children?: SvgNode[];
   text?: string;
@@ -83,14 +83,25 @@ function inkSvg(item: ElementOf<"ink">): SvgNode[] {
   return [{ tag: "polyline", attrs: { points: pointList(line), fill: "none", stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round", ...opacity } }];
 }
 
+/** The address of a picture, once the page has it. */
+export type AddressOf = (picture: string) => string | undefined;
+
+function imageSvg(item: ElementOf<"image">, addressOf: AddressOf): SvgNode[] {
+  const box = { x: item.x, y: item.y, width: item.w, height: item.h };
+  const href = addressOf(item.picture);
+  const children: SvgNode[] = item.alt ? [{ tag: "title", attrs: {}, text: item.alt }] : [];
+  return [href ? { tag: "image", attrs: { ...box, href, preserveAspectRatio: "none" }, children } : { tag: "rect", attrs: { ...box, fill: "#e6e6e1" }, children }];
+}
+
 /** An item as SVG, in world units. A frame draws its ground alone, since its name belongs to the board. */
-export function itemSvg(item: BoardItem, measure: Measure): SvgNode[] {
+export function itemSvg(item: BoardItem, measure: Measure, addressOf: AddressOf = () => undefined): SvgNode[] {
   switch (item.kind) {
     case "note": return noteSvg(item, measure);
     case "shape": return shapeSvg(item, measure);
     case "text": return letters(item, inset(item, LABEL_PADDING), measure, false);
     case "connector": return connectorSvg(item, measure);
     case "ink": return inkSvg(item);
+    case "image": return imageSvg(item, addressOf);
     case "stamp": return [{ tag: "text", attrs: { x: item.x + item.w / 2, y: round(item.y + item.h * 0.78), fontSize: round(item.h * 0.8), textAnchor: "middle" }, text: item.stamp }];
     case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }];
   }

@@ -78,20 +78,17 @@ export function pathOf(request: IncomingMessage): string {
 export const DRAIN_LIMIT_BYTES = 1024 * 1024;
 
 /**
- * Reads a JSON body of at most `maxBytes`. An oversized body is read to its end without storing,
- * so the client gets 413 instead of a reset (ADR-0044). Past `DRAIN_LIMIT_BYTES` the request closes.
+ * Reads a body of at most `maxBytes`. An oversized body is read to its end without storing,
+ * so the client gets 413 instead of a reset (ADR-0044). Past `drainBytes` the request closes.
  */
-export async function readJson(request: IncomingMessage, maxBytes: number): Promise<unknown> {
-  if (!/^application\/json(;|$)/i.test(request.headers["content-type"] ?? "")) {
-    throw new RouteError(415, "unsupported-media-type");
-  }
-  const body = await new Promise<Buffer>((resolve, reject) => {
+export function readBody(request: IncomingMessage, maxBytes: number, drainBytes = DRAIN_LIMIT_BYTES): Promise<Buffer> {
+  return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     const tooLarge = new RouteError(413, "body-too-large");
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > DRAIN_LIMIT_BYTES) {
+      if (size > drainBytes) {
         request.destroy();
         reject(tooLarge);
       } else if (size <= maxBytes) {
@@ -105,6 +102,14 @@ export async function readJson(request: IncomingMessage, maxBytes: number): Prom
       if (!request.complete) reject(new RouteError(400, "invalid-request"));
     });
   });
+}
+
+/** Reads a JSON body of at most `maxBytes`. */
+export async function readJson(request: IncomingMessage, maxBytes: number): Promise<unknown> {
+  if (!/^application\/json(;|$)/i.test(request.headers["content-type"] ?? "")) {
+    throw new RouteError(415, "unsupported-media-type");
+  }
+  const body = await readBody(request, maxBytes);
   try {
     return JSON.parse(body.toString("utf8"));
   } catch {
