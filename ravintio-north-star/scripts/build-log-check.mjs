@@ -19,7 +19,7 @@
  *      is compared with the current clock (0000358).
  *
  *   7. Every "GREEN: {unit}" line has an earlier "RED: {unit}" line, and every
- *      "Done: {unit} (..., inline, ...)" line has both markers (0000386). A "Done:" line of class docs needs both markers too (0000580).
+ *      "Done: {unit} (..., inline, ...)" line has both markers (0000386). A docs unit needs a GREEN line and no RED line (0000580, 0000111).
  *      A unit name is the text between the marker and " (".
  *
  *   8. A "Pin update: {suite}: ..." line names a suite file that the
@@ -31,8 +31,8 @@
  *      through a merge never counts, and a merge commit never counts either.
  *      Without git or an artifact, it skips.
  *
- *  11. Three or more units do not share one RED or GREEN time (0000617). The
- *      finding names each unit and its line numbers.
+ *  11. Three or more units that share one RED or GREEN time (0000617) print a note.
+ *      It names each unit and its line numbers, and never fails the log (0000103).
  *
  *  12. A RED line is not timed before the In progress line of its unit (0000617).
  *
@@ -51,6 +51,7 @@ import { dirname, basename, join } from "node:path";
 
 const file = process.argv[2] ?? join(process.cwd(), "plan", "current", "build-log.md");
 const findings = [];
+const notes = [];
 
 let text;
 try {
@@ -174,6 +175,8 @@ function commitTimes(path) {
     const m = new RegExp(`^\\s*(?:[-*]\\s*)?${word}:\\s*(.+?)\\s+\\(`).exec(row);
     return m ? m[1] : null;
   };
+  // A docs unit has no failing test. Its GREEN or Done line names the class first.
+  const docs = new Set([...text.matchAll(/^\s*(?:[-*]\s*)?(?:GREEN|Done):\s*(.+?)\s+\(docs,/gm)].map((m) => m[1]));
   let fence = null;
   for (const row of text.split("\n")) {
     const f = /^\s*(```|~~~)/.exec(row);
@@ -183,7 +186,7 @@ function commitTimes(path) {
     if (r !== null) { red.add(r); continue; }
     const g = marker(row, "GREEN");
     if (g !== null) {
-      if (!red.has(g)) flag(`Unit ${g}: "GREEN: ${g}" has no earlier "RED: ${g}" line`);
+      if (!red.has(g) && !docs.has(g)) flag(`Unit ${g}: "GREEN: ${g}" has no earlier "RED: ${g}" line`);
       green.add(g);
       continue;
     }
@@ -197,13 +200,13 @@ function commitTimes(path) {
       flag(`Unit ${d[1]}: "Done:" line has docs in field ${fields.indexOf("docs") + 1}, but the class field is first`);
     }
     if (d && (std.includes("inline") || std.includes("docs"))) {
-      if (!red.has(d[1])) flag(`Unit ${d[1]}: inline "Done:" line has no "RED: ${d[1]}" line`);
+      if (!red.has(d[1]) && !docs.has(d[1])) flag(`Unit ${d[1]}: inline "Done:" line has no "RED: ${d[1]}" line`);
       if (!green.has(d[1])) flag(`Unit ${d[1]}: inline "Done:" line has no "GREEN: ${d[1]}" line`);
     }
   }
 }
 
-// Check 11: three or more units must not share one RED or GREEN time (0000617).
+// Check 11: three or more units that share one RED or GREEN time get a note (0000617, 0000103).
 // Lines inside a code fence are examples and never count.
 {
   const byTime = new Map(); // time -> Map(unit -> line numbers)
@@ -222,7 +225,7 @@ function commitTimes(path) {
   for (const [time, units] of byTime) {
     if (units.size < 3) continue;
     const named = [...units].map(([unit, lines]) => `${unit} (line ${lines.join(", ")})`).join(", ");
-    findings.push(`Batched markers: ${units.size} units share the time ${time}: ${named}`);
+    notes.push(`Batched markers: ${units.size} units share the time ${time}: ${named}`);
   }
 }
 
@@ -364,6 +367,7 @@ if (blank(total) || /^not recorded$/i.test(total)) {
 }
 
 if (merged) console.log("build-log-check: checks 10 and 13 skipped: the log holds a Merged: line");
+for (const n of notes) console.log(`  note: ${n}`);
 if (findings.length === 0) {
   console.log("build-log-check: clean");
   process.exit(0);

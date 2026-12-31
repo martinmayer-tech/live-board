@@ -3,6 +3,7 @@
 // missing, so a caller never fails on a fact.
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 function dirs(path) {
@@ -52,9 +53,53 @@ export function versionOf(root = '.') {
 // Open backlog ids.
 export const openBacklog = (root = '.') => dirs(join(root, 'plan/backlog')).filter((n) => /^\d{7}-/.test(n)).map((n) => n.slice(0, 7));
 
-// The roadmap row for a feature id: { order, title }, or null.
+// The roadmap row for a feature id: { order, title, outcome }, or null.
 export function roadmapRow(root, fid) {
   const row = read(join(root, 'plan/roadmap.md')).split('\n').find((l) => l.includes(`| ${fid} |`));
   const cells = row?.split('|').map((c) => c.trim());
-  return cells && cells.length > 3 ? { order: cells[1], title: cells[3] } : null;
+  return cells && cells.length > 3 ? { order: cells[1], title: cells[3], outcome: cells[4] || null } : null;
+}
+
+// A planned path that starts with a pack folder resolves under the pack.
+export const packPath = (path) => (/^(scripts|skills|standards|templates|hooks|tests)\//.test(path) ? `ravintio-north-star/${path}` : path);
+
+// The newest origin/main commit of a file, or null for an unknown path or a missing git
+// (0000111, ADR-0082).
+export function branchCommit(root, path) {
+  const full = packPath(path);
+  const r = spawnSync('git', ['log', '-1', '--format=%h', 'origin/main', '--', full], { cwd: root, encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.trim() || null : null;
+}
+
+// True when a text holds a gap that a draft left (0000111, ADR-0082). Prose that names the
+// marker as a bare `{{gap}}` in code font is no gap.
+export const holdsGap = (text) => /\{\{gap(?!\}\}`)/.test(text);
+
+// The .md files under a folder that hold a gap, as sorted paths relative to it.
+export function gapFiles(dir, sub = '') {
+  let entries;
+  try {
+    entries = readdirSync(join(dir, sub), { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries.flatMap((e) => {
+    const path = sub ? `${sub}/${e.name}` : e.name;
+    if (e.isDirectory()) return gapFiles(dir, path);
+    return e.name.endsWith('.md') && holdsGap(read(join(dir, path))) ? [path] : [];
+  }).sort();
+}
+
+// Each re-measure section of plan/token-baseline.md in file order (0000094, ADR-0074):
+// { id, short, mean, p0 }. The mean is the Total row's total over its responses, and
+// p0 is the P0 row's response count, or null. A section with no Total row is skipped.
+export function remeasures(root = '.') {
+  return read(join(root, 'plan/token-baseline.md')).split(/^## Re-measure: /m).slice(1).map((part) => {
+    const id = part.slice(0, part.indexOf('\n')).trim();
+    const row = (name) => part.split('\n').find((l) => l.startsWith(`| ${name} |`))?.split('|').map((c) => c.trim());
+    const total = row('Total');
+    const p0 = row('P0');
+    if (!/^\d{7}-/.test(id) || !total || !Number(total[6])) return null;
+    return { id, short: id.slice(0, 7), mean: Math.round(Number(total[5]) / Number(total[6])), p0: p0 ? Number(p0[6]) : null };
+  }).filter(Boolean);
 }
