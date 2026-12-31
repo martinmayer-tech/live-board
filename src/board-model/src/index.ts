@@ -1,4 +1,4 @@
-export { BOARD_ID, BOARD_ID_PATTERN, ID_PATTERN, ITEM_ID, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL } from "./address.ts";
+export { BOARD_ID, BOARD_ID_PATTERN, ID_PATTERN, ITEM_ID, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, POSITION_LIMIT } from "./address.ts";
 export {
   BoardModelError,
   COLOUR_PATTERN,
@@ -23,7 +23,6 @@ export {
   CURSOR_LIMIT,
   MAX_ID_LENGTH,
   MAX_NAME_LENGTH,
-  POSITION_LIMIT,
   PRESENCE_MAX_BYTES,
   USER_COLOURS,
   colourForUser,
@@ -32,8 +31,10 @@ export {
   readPresence,
   stampPresence,
   visibleName,
+  visibleWords,
+  MAX_WORDS_LENGTH,
 } from "./presence.ts";
-export type { Cursor, Presence, PresenceUser, View } from "./presence.ts";
+export type { Cursor, Presence, PresenceUser, Reaction, View } from "./presence.ts";
 export { MAX_TITLE_LENGTH, META_ROOT, readTitle, setTitle } from "./title.ts";
 export { RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, reapplyNotes, retiredClocks } from "./history.ts";
 export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson, picturesFromJson } from "./exchange.ts";

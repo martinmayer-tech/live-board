@@ -33,6 +33,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Pictures, and files in PNG, SVG, and JSON (0000138 REQ-001, REQ-002).
 - The home page, board names, and view-only boards (0000139 REQ-001, REQ-002).
 - Flowcharts from text, in a dialog or from a paste (0000140 REQ-002).
+- Search, a small map, the selections of others, words, and reactions (0000148 REQ-001 to REQ-004).
 - Large boards, the keyboard, and axe-core checks (0000141).
 - Gestures with two fingers (0000142).
 - Delete, leave, forget, and copy a board (0000143 REQ-001, REQ-002).
@@ -45,4 +46,4 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Speaking indicators, input device choice, volume per voice, and room reverb.
 - Video, and the relay of the media server.
 - Text messages of the space. The service offers them, but the board shows none.
-- Avatars, and other people's selections.
+- Search in comments.

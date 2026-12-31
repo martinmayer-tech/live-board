@@ -75,7 +75,9 @@ canvas-web opens a `HocuspocusProvider` for the board name. The provider syncs a
 - It draws each remote cursor as a DOM element `.remote-cursor` in the overlay. It never draws its own.
 - The label shows the stamped name as text content only. The arrow and label take the stamped colour.
 - Cursors ignore pointer events, so they never block a click on a note.
-- A camera change or an awareness change redraws the cursors.
+- A camera change redraws every cursor. An awareness change redraws only the people that it names, at most once per frame (ADR-0132).
+- It draws the frame around the selection of each other person as `.remote-area`, with their name.
+- Words show beside the pointer for 8 seconds. A reaction rises from the pointer for 2 seconds. A person without a pointer sends the middle of their view while they speak or react.
 - Each `.remote-cursor` carries `data-voice` with `off`, `on`, or `muted`. A muted peer's label shows "(muted)" after the name.
 
 ## Voice
@@ -228,6 +230,12 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `invite-link` | The new invite link | The owner created an invite |
 | `refused-page` | Alert with the refusal sentence | The server refused the person, or refused their invite |
 | `new-board` | **Start a new board** button | The refused page shows |
+| `find-bar`, `find-words`, `find-count`, `find-next` | Search on the board | The person opened the search |
+| `talk-bar`, `talk-words`, `talk-send`, `my-words` | Words and reactions | The person opened the bar |
+| `find`, `talk`, `map` | Buttons for search, talk, and the small map | Always |
+| `small-map` | Map of the whole board | The person turned it on |
+| `remote-area` | Frame around the selection of another person | A peer has a selection |
+| `reaction` | Rising emoji | A person reacted in the last 2 seconds |
 | `remote-cursor` | Arrow and name label of another person | A peer has a cursor on the board |
 | `voice-join` | **Join voice** button, disabled while it joins or the space is not ready | The person is out of voice, and the page offers voice |
 | `voice-mute` | **Mute** or **Unmute** button with `aria-pressed` | The person is in voice |

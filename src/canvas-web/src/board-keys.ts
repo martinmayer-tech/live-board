@@ -4,7 +4,7 @@ import type { Tool } from "./board-state.ts";
 
 /** What a key press on the board asks for (ADR-0113). */
 export type KeyCommand =
-  | { do: "undo" | "redo" | "selectAll" | "duplicate" | "group" | "ungroup" | "delete" | "clear" | "edit" | "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" | "zoomSelection" }
+  | { do: "undo" | "redo" | "selectAll" | "duplicate" | "group" | "ungroup" | "delete" | "clear" | "edit" | "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" | "zoomSelection" | "find" | "talk" | "map" }
   | { do: "tool"; tool: Tool }
   | { do: "order"; move: DepthMove }
   | { do: "nudge"; dx: number; dy: number }
@@ -50,6 +50,7 @@ function withControl(key: string, shift: boolean): KeyCommand | null {
   if (key === "z") return { do: shift ? "redo" : "undo" };
   if (key === "y") return { do: "redo" };
   if (key === "a") return { do: "selectAll" };
+  if (key === "f") return { do: "find" };
   if (key === "d") return { do: "duplicate" };
   if (key === "g") return { do: shift ? "ungroup" : "group" };
   if (key === "]") return { do: "order", move: "forward" };
@@ -63,6 +64,8 @@ function alone(key: string): KeyCommand | null {
   if (key === "0") return { do: "zoomReset" };
   if (key === "1") return { do: "zoomFit" };
   if (key === "?") return { do: "help" };
+  if (key === "3") return { do: "map" };
+  if (key === "/") return { do: "talk" };
   const tool = TOOL_KEYS[key];
   return tool ? { do: "tool", tool } : null;
 }
@@ -104,11 +107,12 @@ export const keyHelp = (): readonly { title: string; keys: readonly (readonly [k
   },
   {
     title: "Find and select",
-    keys: [["Enter", "Select the nearest object"], ["Tab", "Next object"], ["Shift + Tab", "Previous object"], ["Ctrl + A", "Select everything"], ["Escape", "Select nothing"]],
+    keys: [["Ctrl + F", "Find words"], ["Enter", "Select the nearest object"], ["Tab", "Next object"], ["Shift + Tab", "Previous object"], ["Ctrl + A", "Select everything"], ["Escape", "Select nothing"]],
   },
   {
     title: "Change",
     keys: [["Enter", "Write in the object"], ["Arrows", "Move"], ["Shift + arrows", "Move ten times as far"], ["Alt + arrows", "Change the size"], ["Ctrl + arrows", "Add a connected copy"], ["Ctrl + D", "Duplicate"], ["Ctrl + G", "Group"], ["Ctrl + Shift + G", "Ungroup"], ["] or [", "To the front or the back"], ["Delete", "Delete"], ["Ctrl + Z", "Undo"], ["Ctrl + Shift + Z", "Redo"]],
   },
-  { title: "View", keys: [["+ or -", "Zoom in or out"], ["0", "Back to 100%"], ["1", "Show the whole board"], ["2", "Show the selection"], ["?", "Show these keys"]] },
+  { title: "View", keys: [["+ or -", "Zoom in or out"], ["0", "Back to 100%"], ["1", "Show the whole board"], ["2", "Show the selection"], ["3", "Show or hide the small map"], ["?", "Show these keys"]] },
+  { title: "Talk", keys: [["/", "Say a few words, or react"]] },
 ];

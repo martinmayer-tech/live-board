@@ -37,3 +37,5 @@ The human asked the agent to clear the backlog, which holds 13 entries. Two runs
 **Negative:** an entry waits for the others in its bundle.
 
 **Risks:** an entry can prove larger than it looks. It then moves to a row of its own.
+
+**Note (2026-12-31):** ADR-0131 replaces rows 113 and 114.

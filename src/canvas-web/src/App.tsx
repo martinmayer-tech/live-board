@@ -28,8 +28,14 @@ import { KeyHelp } from "./KeyHelp.tsx";
 import { ViewBar } from "./ViewBar.tsx";
 import { watchClipboard } from "./clipboard.ts";
 import { BoardVoice } from "./board-voice.ts";
-import { screenToWorld, type Camera, type Point } from "./camera.ts";
-import { createCursorThrottle, CursorLayer, remoteCursors } from "./cursors.ts";
+import { screenToWorld, worldToScreen, type Camera, type Point } from "./camera.ts";
+import { createCursorThrottle, CursorLayer, Peers, riseFrom } from "./cursors.ts";
+import { BoardTalk } from "./board-talk.ts";
+import { FindBar } from "./FindBar.tsx";
+import { centreOf, unionOf } from "./geometry.ts";
+import { mapWasOpen } from "./small-map.ts";
+import { SmallMap } from "./SmallMap.tsx";
+import { TalkBar } from "./TalkBar.tsx";
 import { JoinBoard } from "./JoinBoard.tsx";
 import { MembersPanel } from "./MembersPanel.tsx";
 import { BOARD_START_FAILED, BOARD_START_LIMIT_MS, BOARD_STOPPED, connectionNotice, resetNoticeText, startWithin } from "./notices.ts";
@@ -80,7 +86,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
-  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView } | null>(null);
+  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView; peers: Peers; talk: BoardTalk } | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
   const viewOnly = useSyncExternalStore(sync.subscribeViewOnly, sync.viewOnly);
@@ -132,7 +138,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
       editor.author = session.author;
       round = session.state.get().round;
       created.setMask(session.mask);
-      setTools({ editor, session, comments, view: created });
+      editor.showMap(mapWasOpen(() => localStorage));
+      setTools({ editor, session, comments, view: created, peers, talk });
       editor.onComment = comments.begin;
       viewThrottle.push({ x: 0, y: 0 });
       created.setPictures(pictures.bitmapOf);
@@ -164,10 +171,22 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
       const stopFill = () => sync.provider.off("authenticated", fill);
       stopFiles = () => [stopPictures, stopPaste, stopDrops, stopFill].forEach((stop) => stop());
       created.onSurfaceLost = (lost) => setBoardError(lost ? BOARD_STOPPED : null);
-      const awareness = sync.provider.awareness;
-      const cursors = () =>
-        awareness ? remoteCursors(awareness.getStates(), awareness.clientID, created.currentCamera, (userId) => voice.voiceOf(userId)) : [];
-      const drawCursors = () => layer.render(cursors());
+      const voiceOf = (userId: string) => voice.voiceOf(userId);
+      const drawCursors = (changed?: ReadonlySet<number>) => layer.render(peers.all, created.currentCamera, voiceOf, changed);
+      const share = () => (pointer ? throttle.push(pointer) : viewThrottle.push({ x: 0, y: 0 }));
+      let held = editor.state.get().selected;
+      const stopHeld = editor.state.subscribe(() => {
+        const { selected } = editor.state.get();
+        if (selected !== held) share();
+        held = selected;
+      });
+      let risen = 0;
+      const stopTalk = talk.state.subscribe(() => {
+        const { reaction } = talk.state.get();
+        if (reaction && reaction.at !== risen) riseFrom(overlay, reaction.stamp, worldToScreen(created.currentCamera, pointer ?? centreOf(created.visible)));
+        risen = reaction?.at ?? risen;
+        share();
+      });
       created.onPointerWorld = (world) => {
         pointer = world;
         throttle.push(world);
@@ -178,15 +197,14 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
         drawCursors();
         drawVotes();
         // The view goes out with the cursor. Without one, it goes out alone.
-        if (pointer) throttle.push(pointer);
-        else viewThrottle.push({ x: 0, y: 0 });
+        share();
         voice.position.cameraMoved();
       };
-      awareness?.on("change", drawCursors);
-      const stopMarks = voice.subscribe(drawCursors);
+      const stopPeers = peers.subscribe(drawCursors);
+      drawCursors();
+      const stopMarks = voice.subscribe(() => drawCursors());
       stopCursors = () => {
-        awareness?.off("change", drawCursors);
-        stopMarks();
+        [stopPeers, stopMarks, stopHeld, stopTalk].forEach((stop) => stop());
         voice.position.setViewCentre(null);
       };
       // A board switch destroys the document first, so the open editor commits in the sync's flush (ADR-0055).
@@ -197,7 +215,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
           listItems: () => listItems(sync.doc),
           camera: () => created.currentCamera,
           setNoteText: (id: string, text: string) => setNoteText(sync.doc, id, text),
-          remoteCursors: () => cursors().map(({ name, colour, x, y, voice }) => ({ name, colour, x, y, voice })),
+          remoteCursors: () => [...peers.all.values()].flatMap(({ id, name, colour, cursor }) => (cursor ? [{ name, colour, ...cursor, voice: voiceOf(id) }] : [])),
         };
       }
     }, (error: unknown) => {
@@ -206,6 +224,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
       setBoardError(BOARD_START_FAILED);
     });
     const layer = new CursorLayer(overlay);
+    const peers = new Peers(sync.provider.awareness);
+    const talk = new BoardTalk();
     const session = new BoardSession(sync.doc, sync.provider.awareness, me.id);
     const comments = new BoardComments(sync.doc, me);
     const votes = new VoteLayer(overlay, (item) => session.vote(item, -1));
@@ -215,7 +235,18 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
     const seenHere = () => (view && session.state.get().following === 0 ? view.visible : undefined);
     const send = (cursor: Point | null) => {
       const { awareness } = sync.provider;
-      awareness?.setLocalState({ ...awareness.getLocalState(), cursor, view: seenHere() });
+      const { words, reaction } = talk.state.get();
+      const area = view && unionOf(view.editor.state.get().selected);
+      awareness?.setLocalState({
+        ...awareness.getLocalState(),
+        // Words need a place. Without a pointer, they show in the middle of the view.
+        cursor: cursor ?? (view && (words || reaction) ? centreOf(view.visible) : null),
+        view: seenHere(),
+        // A straight line has no height, and a frame needs some.
+        area: area ? { ...area, w: Math.max(1, area.w), h: Math.max(1, area.h) } : undefined,
+        words: words || undefined,
+        reaction: reaction ?? undefined,
+      });
     };
     const throttle = createCursorThrottle(send);
     const viewThrottle = createCursorThrottle(() => send(null), VIEW_INTERVAL_MS);
@@ -232,6 +263,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
       session.destroy();
       comments.destroy();
       stopCursors();
+      peers.destroy();
+      talk.destroy();
       stopFlush();
       stopFiles();
       setTools(null);
@@ -256,6 +289,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
           {!viewOnly && <StyleBar editor={tools.editor} />}
           <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
+          <FindBar editor={tools.editor} />
+          <TalkBar editor={tools.editor} talk={tools.talk} />
+          <SmallMap editor={tools.editor} peers={tools.peers} />
           <Comments comments={tools.comments} editor={tools.editor} />
           <SessionBar session={tools.session} editor={tools.editor}>
             <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle} />

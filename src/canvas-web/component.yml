@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000144-steady-checks"
-version: "0.105.0"
+feature: "0000148-see-and-find"
+version: "0.107.0"
 status: "active"
 type: "microfrontend"
 domain: "board"

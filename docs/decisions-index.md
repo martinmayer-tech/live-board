@@ -136,6 +136,8 @@
 | [ADR-0128](adr/0128-server-mutation-run-in-parts.md) | The mutation run of the server in parts | accepted |
 | [ADR-0129](adr/0129-a-working-copy-for-agent-edits.md) | A working copy for agent edits | accepted |
 | [ADR-0130](adr/0130-limits-on-streams-and-update-bytes.md) | Limits on streams and update bytes | accepted |
+| [ADR-0131](adr/0131-what-people-need-first.md) | What people need first | accepted |
+| [ADR-0132](adr/0132-search-map-and-short-words.md) | Search, a small map, and short words | accepted |
 
 ## Status key
 
