@@ -10,7 +10,7 @@ export interface Picture {
   bytes: Buffer;
 }
 
-/** Holds the pictures of each board, apart from the board document and its limit of 4 MiB (ADR-0120). */
+/** Holds the pictures of each board, apart from the board document and its size cap (ADR-0120). */
 export interface PictureStore {
   /** Adds a picture. The same picture twice is one. Returns false for a full board. */
   add(board: string, id: string, picture: Picture): Promise<boolean>;

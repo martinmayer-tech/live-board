@@ -7,7 +7,7 @@
 | Method | Path | Component | Description | Auth |
 |--------|------|-----------|-------------|------|
 | GET | `/healthz` | `sync-server` | Returns `ok`. Other `/api` paths get 404 (ADR-0054) | none |
-| WebSocket | `ws://{host}:1234` | `sync-server` | Syncs `board:{id}`. Stamps presence (ADR-0031, ADR-0051). Caps growth at 4 MiB (ADR-0030, ADR-0039). Reset closes 4409 (ADR-0078). Expiry closes 4401 (ADR-0083). Caps syncs (ADR-0090). Unloads idle boards (ADR-0098). Refusals (ADR-0081). Admits members (ADR-0093) and agent tokens (ADR-0022, ADR-0035, ADR-0041) | Keycloak access token, or an agent token |
+| WebSocket | `ws://{host}:1234` | `sync-server` | Syncs `board:{id}`. Stamps presence (ADR-0031, ADR-0051). Caps growth at 8 MiB (ADR-0039, ADR-0139). Reset closes 4409 (ADR-0078). Expiry closes 4401 (ADR-0083). Caps syncs (ADR-0090). Unloads idle boards (ADR-0098). Refusals (ADR-0081). Admits members (ADR-0093) and agent tokens (ADR-0022, ADR-0035, ADR-0041) | Keycloak access token, or an agent token |
 | OPTIONS, POST, GET, DELETE | `/api/v1/agent-tokens[/{id}]` | `sync-server` | Agent tokens (ADR-0022, ADR-0052, ADR-0061, ADR-0063, ADR-0099) | Keycloak bearer token |
 | OPTIONS, POST | `/api/v1/boards/{id}/space-ticket` | `sync-server` | Gives a member a voice ticket (ADR-0103) | Keycloak bearer token |
 | GET, POST, PATCH, DELETE | `/api/v1/boards/{id}/items`, `/comments[/{threadId}]` | `sync-server` | Every object, and comments (ADR-0122) | Agent bearer token |

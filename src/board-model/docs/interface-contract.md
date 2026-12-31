@@ -155,7 +155,7 @@ An item is a note with `kind` set to `note`, or an element. Each write runs in o
 - `pasteItems(doc, items, dx, dy)` adds copies with new ids and new groups, and returns the ids.
 - `reorderItems(doc, ids, move)` moves items to `front`, `back`, `forward`, or `backward`.
 - `groupItems(doc, ids)` and `ungroupItems(doc, ids)` set and clear the group. `withGroups(items, ids)` widens a list of ids to whole groups.
-- `itemsToJson(items)` and `itemsFromJson(text)` carry items as JSON. It drops a malformed item, and text that isn't a board gives `undefined`. One import takes at most 5,000 items.
+- `itemsToJson(items)` and `itemsFromJson(text)` carry items as JSON. It drops a malformed item, and text that isn't a board gives `undefined`. One import takes at most 20,000 items.
 
 ## BoardModelError
 

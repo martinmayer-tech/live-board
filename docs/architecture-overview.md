@@ -4,7 +4,7 @@
 
 ## System summary
 
-The system is an infinite board in the browser. Each board is one live Yjs document. PostgreSQL stores up to 4 MiB per board (ADR-0030, ADR-0039), and each browser keeps an offline copy. People sign in through Keycloak, and `sync-server` checks each access token. Only its owner and invited members open it (ADR-0093). Each person sees the others' named cursors. People can talk on a board through the proximity service, and each voice fades with distance (ADR-0103). A CSP holds (ADR-0017, ADR-0050, ADR-0086). Agents edit notes (ADR-0024).
+The system is an infinite board in the browser. Each board is one live Yjs document. PostgreSQL stores up to 8 MiB per board (ADR-0039, ADR-0139), and each browser keeps an offline copy. People sign in through Keycloak, and `sync-server` checks each access token. Only its owner and invited members open it (ADR-0093). Each person sees the others' named cursors. People can talk on a board through the proximity service, and each voice fades with distance (ADR-0103). A CSP holds (ADR-0017, ADR-0050, ADR-0086). Agents edit notes (ADR-0024).
 
 ## Components
 

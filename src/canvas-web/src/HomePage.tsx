@@ -3,9 +3,11 @@ import { boardLabel, findBoards, type BoardEntry } from "./board-list.ts";
 import { whenText } from "./board-comments.ts";
 import type { Notice, NoticeClient } from "./board-notices.ts";
 import { Icon } from "./Icon.tsx";
-import { openThread, startNewBoard } from "./new-board.ts";
-import { Preview, TemplateGallery } from "./TemplateGallery.tsx";
-import { allTemplates } from "./templates.ts";
+import { openThread, startFromFile, startNewBoard } from "./new-board.ts";
+import { Preview } from "./Preview.tsx";
+import { TemplateGallery } from "./TemplateGallery.tsx";
+import { allTemplates, templateItems } from "./templates.ts";
+import type { TemplateClient } from "./own-templates.ts";
 
 /** One start from each kind of work, so a new person sees what a board is for. */
 const FEATURED = ["start-stop-continue", "journey-map", "flowchart", "impact-effort", "mobile-app"];
@@ -112,7 +114,7 @@ function News({ client }: { client: NoticeClient }) {
 }
 
 /** Where a person starts: a new board, a template, or one of their boards (ADR-0121). */
-export function HomePage({ load, remove, notices }: { load: () => Promise<BoardEntry[]>; remove: Remove; notices?: NoticeClient | undefined }) {
+export function HomePage({ load, remove, notices, templates }: { load: () => Promise<BoardEntry[]>; remove: Remove; notices?: NoticeClient | undefined; templates?: TemplateClient | undefined }) {
   const [boards, setBoards] = useState<BoardEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -147,7 +149,7 @@ export function HomePage({ load, remove, notices }: { load: () => Promise<BoardE
             </button>
             {FEATURED.flatMap((id) => allTemplates().find((template) => template.id === id) ?? []).map((template) => (
               <button key={template.id} type="button" className="template-card" data-testid={`start-${template.id}`} onClick={() => startNewBoard(template)}>
-                <Preview template={template} />
+                <Preview items={templateItems(template)} />
                 <strong>{template.name}</strong>
               </button>
             ))}
@@ -161,7 +163,7 @@ export function HomePage({ load, remove, notices }: { load: () => Promise<BoardE
           {!failed && boards && <BoardGrid boards={boards} onRemove={removeBoard} />}
         </section>
       </div>
-      {galleryOpen && <TemplateGallery onPick={startNewBoard} onClose={() => setGalleryOpen(false)} />}
+      {galleryOpen && <TemplateGallery onPick={startNewBoard} onClose={() => setGalleryOpen(false)} own={templates && { client: templates, onPick: startFromFile }} />}
     </main>
   );
 }

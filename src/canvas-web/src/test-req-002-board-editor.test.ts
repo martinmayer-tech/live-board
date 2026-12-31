@@ -400,6 +400,29 @@ describe("the clipboard", () => {
     expect(h.editor.pasteFrom(board())).toBe(false);
   });
 
+  it("0000155 REQ-003 AC-1: a copy from another board waits for its pictures, and one from this board doesn't", async () => {
+    const picture = "p".repeat(43);
+    add("a", 0, 0, { kind: "image", picture });
+    h.editor.select(["a"]);
+    h.editor.board = "alpha";
+    const data = board();
+    h.editor.copy(data);
+    let arrive = () => {};
+    h.editor.onForeign = vi.fn(() => new Promise<void>((resolve) => (arrive = resolve)));
+    expect([h.editor.pasteFrom(data), h.items().length]).toEqual([true, 2]);
+    expect(h.editor.onForeign).not.toHaveBeenCalled();
+    h.editor.board = "beta";
+    expect([h.editor.pasteFrom(data), h.items().length]).toEqual([true, 2]);
+    expect(h.editor.onForeign).toHaveBeenCalledWith("alpha", [picture]);
+    arrive();
+    await vi.waitFor(() => expect(h.items()).toHaveLength(3));
+    h.editor.pasteFrom(data);
+    h.editor.destroy();
+    arrive();
+    await Promise.resolve();
+    expect(h.items()).toHaveLength(3);
+  });
+
   it("falls back to the text when another page wrote broken board data", () => {
     for (const content of ["%", "not a board", encodeURIComponent('{"format":"live-board","items":[{"kind":"shape"}]}')]) {
       const data = board();

@@ -121,7 +121,7 @@ describe.skipIf(ADMIN_URL === undefined)("req-001-durable-boards: boards in Post
     const applied = await client.query("SELECT id FROM schema_migrations ORDER BY id");
     const table = await client.query<{ name: string }>("SELECT to_regclass('board_documents') AS name");
     await client.end();
-    expect(applied.rows).toEqual([{ id: "0001" }, { id: "0002" }, { id: "0003" }, { id: "0004" }, { id: "0005" }, { id: "0006" }, { id: "0007" }, { id: "0008" }, { id: "0009" }]);
+    expect(applied.rows).toEqual([{ id: "0001" }, { id: "0002" }, { id: "0003" }, { id: "0004" }, { id: "0005" }, { id: "0006" }, { id: "0007" }, { id: "0008" }, { id: "0009" }, { id: "0010" }]);
     expect(table.rows[0]?.name).toBe("board_documents");
   });
 

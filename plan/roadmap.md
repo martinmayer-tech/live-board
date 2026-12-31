@@ -130,8 +130,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 116 | 0000151-rich-notes | Rich notes | Text takes bold, italic, lists, and links. Notes take tags, and show who wrote them. | shipped | [#32](https://github.com/martinmayer-tech/live-board/pull/32) |
 | 117 | 0000152-tables-and-cards | Tables and cards | A table object, and task cards with a person, a date, and a status on a kanban board. | shipped | [#33](https://github.com/martinmayer-tech/live-board/pull/33) |
 | 118 | 0000153-mentions | Mentions | A comment names a member, and the home page shows them what is new. | shipped | [#34](https://github.com/martinmayer-tech/live-board/pull/34) |
-| 119 | 0000154-mind-maps | Mind maps and tidy diagrams | A key adds a branch, and one press lays out a diagram or sorts notes. | active | pending |
-| 120 | 0000155-reuse-and-output | Reuse and output | Own templates, frames as PDF, pictures from board to board, and boards above 4 MiB. | planned | pending |
+| 119 | 0000154-mind-maps | Mind maps and tidy diagrams | A key adds a branch, and one press lays out a diagram or sorts notes. | shipped | [#35](https://github.com/martinmayer-tech/live-board/pull/35) |
+| 120 | 0000155-reuse-and-output | Reuse and output | Own templates, frames as PDF, pictures from board to board, and boards above 4 MiB. | active | pending |
 | 121 | 0000156-comfort | Comfort | A dark theme, and an app that installs. | planned | pending |
 | 122 | 0000157-quiet-upkeep | Quiet upkeep | The page has tests for its gaps (0000102), and old tokens go (0000106). | planned | pending |
 
@@ -394,3 +394,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-01T00:16:00Z: 0000153-mentions set to active (first planned row).
 - 2027-01-01T00:36:58Z: 0000153-mentions set to shipped (PR 34).
 - 2027-01-01T00:37:12Z: 0000154-mind-maps set to active (first planned row).
+- 2027-01-01T01:18:47Z: 0000154-mind-maps set to shipped (PR 35).
+- 2027-01-01T01:19:12Z: 0000155-reuse-and-output set to active (first planned row).

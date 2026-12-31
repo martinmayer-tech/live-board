@@ -1,4 +1,5 @@
 import {
+  BOARD_ID_PATTERN,
   BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, sideToward, ungroupItems,
   tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, NOTES_ROOT, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
@@ -81,11 +82,12 @@ export function tryWrite(write: () => void): void {
 }
 
 /** The items that a board put in the HTML of the clipboard. Any page can write that HTML. */
-function copiedItems(html: string): BoardItem[] | undefined {
-  const own = /<meta name="live-board" content="([^"]*)"/.exec(html)?.[1];
+function copiedItems(html: string): { items: BoardItem[]; from: string } | undefined {
+  const [, own, from = ""] = /<meta name="live-board" content="([^"]*)"(?: data-board="([^"]*)")?/.exec(html) ?? [];
   if (own === undefined) return undefined;
   try {
-    return itemsFromJson(decodeURIComponent(own));
+    const items = itemsFromJson(decodeURIComponent(own));
+    return items && { items, from: BOARD_ID_PATTERN.test(from) ? from : "" };
   } catch {
     // A stray % from another page doesn't decode.
     return undefined;
@@ -116,6 +118,11 @@ export class BoardEditor {
   votes: ReadonlyMap<string, number> = new Map();
   /** Takes a press on an item in place of the selection, such as a vote. Returns false to leave it. */
   onPick: ((item: BoardItem) => boolean) | null = null;
+  /** The id of this board, which a copy carries along. */
+  board = "";
+  /** Brings the pictures of a copy from the board that it came from (ADR-0139). */
+  onForeign: ((from: string, ids: readonly string[]) => Promise<void>) | null = null;
+  private closed = false;
   private picked = false;
   /** The items as this page shows them. */
   readonly shown = new Store<{ items: readonly BoardItem[]; camera: Camera }>({ items: [], camera: { x: 0, y: 0, zoom: 1 } });
@@ -143,6 +150,7 @@ export class BoardEditor {
   }
 
   destroy(): void {
+    this.closed = true;
     this.closeText(false);
     this.undoer.destroy();
   }
@@ -784,17 +792,26 @@ export class BoardEditor {
     if (items.length === 0) return false;
     this.pastes = 0;
     data.setData("text/plain", items.flatMap((item) => (item.kind === "table" ? [item.cells.replaceAll("\u2028", " ")] : hasText(item) ? [item.text] : [])).join("\n"));
-    data.setData("text/html", `<meta name="live-board" content="${encodeURIComponent(itemsToJson(items))}">`);
+    data.setData("text/html", `<meta name="live-board" content="${encodeURIComponent(itemsToJson(items))}"${this.board ? ` data-board="${this.board}"` : ""}>`);
     return true;
   }
 
+  private pasteCopied(items: readonly BoardItem[]): void {
+    if (this.closed) return;
+    this.pastes++;
+    const inView = itemsIn(items, this.view).length > 0;
+    if (inView) this.paste(items, PASTE_STEP * this.pastes, PASTE_STEP * this.pastes);
+    else this.insert(items);
+  }
+
   pasteFrom(data: DataTransfer): boolean {
-    const items = copiedItems(data.getData("text/html"));
-    if (items?.length) {
-      this.pastes++;
-      const inView = itemsIn(items, this.view).length > 0;
-      if (inView) this.paste(items, PASTE_STEP * this.pastes, PASTE_STEP * this.pastes);
-      else this.insert(items);
+    const copied = copiedItems(data.getData("text/html"));
+    if (copied?.items.length) {
+      const { items, from } = copied;
+      const ids = items.flatMap((item) => (item.kind === "image" ? [item.picture] : []));
+      // Another board holds its own pictures. They come first, so the others on this board never miss them.
+      if (from && from !== this.board && ids.length && this.onForeign) void this.onForeign(from, ids).then(() => this.pasteCopied(items));
+      else this.pasteCopied(items);
       return true;
     }
     const added = itemsFromText(data.getData("text/plain")).map((item) => (item.kind === "note" ? { ...item, author: this.signature } : item));

@@ -11,7 +11,7 @@ summary: "Lists the WebSocket protocol, agent tokens, presence, the HTTP routes,
 - The `onAuthenticate` hook refuses a name that fails the pattern, with reason `invalid-board-name`.
 - The hook also refuses a browser `Origin` outside the allowlist, with reason `origin-not-allowed`. A client with no `Origin` header may connect.
 - The server drops a WebSocket message larger than the board cap plus 64 KiB, so one message can carry a full board (ADR-0030).
-- A board's encoded state stays within 4 MiB (ADR-0016). The server refuses an update that would grow it past that. It closes that document connection with reason `board-too-large`, and the client sees code 1000.
+- A board's encoded state stays within 8 MiB (ADR-0016, ADR-0139). The server refuses an update that would grow it past that. It closes that document connection with reason `board-too-large`, and the client sees code 1000.
 - After each store, the server compares the stored size with a rebuilt copy of the notes. At a ratio of 4, above 64 KiB, it resets the history after a 2-second edit pause. At a ratio of 8 it resets at once (ADR-0078). `HISTORY_RATIO`, `HISTORY_FORCE_RATIO`, `HISTORY_MIN_BYTES`, and `HISTORY_QUIET_MS` change these values.
 - A reset closes every board connection with reason `board-reset`, and the client sees code 1000. Event streams close with code 4409. The client must drop its copy and load the board again.
 - A sync step 1 makes the server encode the whole board, so it has caps (ADR-0090). Each socket may send 10 in 10 seconds, and each person 30 across sockets. Over a cap, the board connection closes with reason `sync-rate-limited`.
@@ -55,6 +55,15 @@ summary: "Lists the WebSocket protocol, agent tokens, presence, the HTTP routes,
 - `DELETE` clears all of them. `?board=` clears those of a board, and `&thread=` those of one thread.
 - An agent token gets 401. A person past 120 requests a minute gets 429. With auth off, the routes answer 503 `membership-off`.
 - A message gives notices only when its `author.id` is the account or the agent of the connection that sends it.
+
+## Templates
+
+`/api/v1/templates` holds the board files that a signed-in person keeps as templates (ADR-0139). Nobody else sees them.
+
+- `GET` lists them by name, without the files. `POST` with `{ name, file }` adds one of up to 5 MiB. The 31st gets 409 `too-many-templates`.
+- `/api/v1/templates/{id}` gives the file on `GET`, and deletes it on `DELETE`. The template of another person gets 404.
+- An agent token gets 401. A person past 120 requests a minute gets 429. With auth off, the routes answer 503 `membership-off`.
+- The server keeps the file as text. The page checks it when it reads it, as with any board file.
 
 ## Board members
 

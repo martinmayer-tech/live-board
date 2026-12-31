@@ -7,7 +7,7 @@ import type { BoardItem, NewItem } from "./items.ts";
 export const BOARD_FORMAT = "live-board";
 export const BOARD_FORMAT_VERSION = 1;
 /** Most items that one paste or import adds. */
-export const MAX_IMPORT_ITEMS = 5000;
+export const MAX_IMPORT_ITEMS = 20_000;
 
 /** `pictures` holds the bytes of each picture as a data address, so a file works on any board (ADR-0120). */
 export function itemsToJson(items: readonly BoardItem[], pictures: Readonly<Record<string, string>> = {}): string {

@@ -13,6 +13,7 @@ export const NO_PICTURE = "_".repeat(43);
 export const PICTURE_ERRORS = {
   type: "This file isn't a picture that the board can show. Use PNG, JPEG, WebP, or GIF.",
   full: "This board has no room for more pictures.",
+  other: "Some pictures didn't come along. Check that you can open the board that they are on.",
   save: "The picture didn't reach the server. Try again once the board connects.",
 } as const;
 
@@ -137,6 +138,26 @@ export class BoardPictures {
     if (this.closed || this.have.has(id)) return bitmap.close();
     this.have.set(id, { bitmap, blob, address: this.parts.addressOf(blob) });
     this.state.set({ loaded: this.state.get().loaded + 1 });
+  }
+
+  /** Brings pictures along from another board that the person may open. The server keeps the bytes as they are, so each keeps its id. */
+  async bring(from: string, ids: readonly string[]): Promise<void> {
+    const source = `${this.base.slice(0, this.base.lastIndexOf("/boards/"))}/boards/${from}/pictures`;
+    this.state.set({ busy: this.state.get().busy + 1, notice: "" });
+    const one = async (id: string): Promise<boolean> => {
+      if (this.have.has(id) || id === NO_PICTURE) return true;
+      const found = await this.parts.fetch(`${source}/${id}`, { headers: await this.headers() });
+      if (!found.ok) return false;
+      const blob = await found.blob();
+      const added = await this.parts.fetch(this.base, { method: "POST", headers: { ...(await this.headers()), "Content-Type": blob.type }, body: blob });
+      if (!added.ok) return false;
+      this.keep(id, blob, await this.parts.decode(blob));
+      return true;
+    };
+    let missed = 0;
+    // One after the other, since the server counts the requests of a person.
+    for (const id of new Set(ids)) if (!(await one(id).catch(() => false))) missed++;
+    this.state.set({ busy: this.state.get().busy - 1, ...(missed ? { notice: PICTURE_ERRORS.other } : {}) });
   }
 
   /** Adds a picture to the board, and returns its id and size. Undefined means that a notice says why not. */
