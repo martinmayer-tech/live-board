@@ -1,4 +1,4 @@
-import type { BoardItem, TextEdit } from "board-model";
+import type { TextItem, TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
@@ -9,18 +9,18 @@ const MAX_TEXT = 2000;
 const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
 
 /** Where the textarea of an item goes, in world units. */
-const textBox = (item: BoardItem) => (item.kind === "connector" ? labelBox(item) : item.kind === "frame" ? frameTitleBox(item) : item);
+const textBox = (item: TextItem) => (item.kind === "connector" ? labelBox(item) : item.kind === "frame" ? frameTitleBox(item) : item);
 
 /** The textarea over the item that a person writes in. */
 export interface TextEditor {
   readonly id: string;
   /** Moves the textarea with its item and the camera. */
-  place(camera: Camera, item: BoardItem): void;
+  place(camera: Camera, item: TextItem): void;
   /** Removes the textarea, and tells whether it had the focus. With `commit`, it writes only the person's own change (ADR-0026). */
   close(commit: boolean): boolean;
 }
 
-export function openTextEditor(item: BoardItem, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean) => void): TextEditor {
+export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean) => void): TextEditor {
   const element = document.createElement("textarea");
   element.className = item.kind === "note" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";

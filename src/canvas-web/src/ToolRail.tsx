@@ -1,4 +1,5 @@
 import { SHAPES, type ShapeName } from "board-model";
+import { InkPanel, StampPanel } from "./InkPanel.tsx";
 import { useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { Tool } from "./board-state.ts";
@@ -48,12 +49,17 @@ export function ShapeIcon({ shape }: { shape: ShapeName }) {
 /** The tools at the left edge. A press on the board then uses the chosen one. */
 export function ToolRail({ editor }: { editor: BoardEditor }) {
   const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
-  const [shapesOpen, setShapesOpen] = useState(false);
+  const [open, setOpen] = useState<"shapes" | "stamps" | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const choose = (next: Tool) => {
-    setShapesOpen(false);
+    setOpen(null);
     editor.setTool(next);
     editor.focus();
+  };
+  const drawing = tool.name === "pen" || tool.name === "highlighter" || tool.name === "eraser" ? tool.name : null;
+  const toggle = (panel: "shapes" | "stamps") => {
+    if (drawing) editor.setTool({ name: "select" });
+    setOpen(open === panel ? null : panel);
   };
   return (
     <div className="tool-rail bar" role="toolbar" aria-label="Tools" aria-orientation="vertical">
@@ -62,15 +68,23 @@ export function ToolRail({ editor }: { editor: BoardEditor }) {
           <Icon name={icon} />
         </button>
       ))}
-      <button type="button" className="icon-button" data-testid="tool-shapes" aria-label="Shapes" aria-expanded={shapesOpen} aria-pressed={tool.name === "shape"} title="Shapes (R, O, D)" onClick={() => setShapesOpen(!shapesOpen)}>
+      <button type="button" className="icon-button" data-testid="tool-shapes" aria-label="Shapes" aria-expanded={open === "shapes"} aria-pressed={tool.name === "shape"} title="Shapes (R, O, D)" onClick={() => toggle("shapes")}>
         <Icon name="shapes" />
+      </button>
+      <button type="button" className="icon-button" data-testid="tool-pen" aria-label="Draw" aria-pressed={drawing !== null} aria-keyshortcuts="P" title="Draw (P, M, E)" onClick={() => choose({ name: "pen" })}>
+        <Icon name="pen" />
+      </button>
+      <button type="button" className="icon-button" data-testid="tool-stamps" aria-label="Stamps" aria-expanded={open === "stamps"} aria-pressed={tool.name === "stamp"} title="Stamps (S)" onClick={() => toggle("stamps")}>
+        <Icon name="stamp" />
       </button>
       <span className="bar-line across" />
       <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setGalleryOpen(true)}>
         <Icon name="templates" />
       </button>
       {galleryOpen && <TemplateGallery editor={editor} onClose={() => setGalleryOpen(false)} />}
-      {shapesOpen && (
+      {drawing && <InkPanel editor={editor} tool={drawing} />}
+      {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}
+      {open === "shapes" && !drawing && (
         <div className="rail-panel bar" role="group" aria-label="Shapes">
           {SHAPES.map((shape) => (
             <button key={shape} type="button" className="icon-button" data-testid={`shape-${shape}`} aria-label={SHAPE_LABELS[shape]} title={SHAPE_LABELS[shape]} onClick={() => choose({ name: "shape", shape })}>

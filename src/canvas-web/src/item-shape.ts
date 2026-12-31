@@ -1,5 +1,6 @@
 import { connectorPoints, middleOf, type BoardItem, type BoxItem, type ConnectorItem, type ElementOf } from "board-model";
 import type { Point } from "./camera.ts";
+import { drawnInk } from "./ink-line.ts";
 import { insidePolygon, overlaps, segmentDistance, segmentMeets, type Box } from "./geometry.ts";
 import { shapeOutline } from "./shape-path.ts";
 
@@ -29,18 +30,30 @@ function hitFrame(frame: FrameItem, at: Point, reach: number): boolean {
 const holds = (outer: Box, inner: Box): boolean =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
 
-/** The given items, plus everything that lies inside a frame among them (ADR-0115). */
+/** The given items, plus everything that lies inside a frame among them (ADR-0115), and every stamp on one of those. */
 export function withContents(items: readonly BoardItem[], chosen: readonly BoardItem[]): BoardItem[] {
   const frames = chosen.filter((item) => item.kind === "frame");
-  if (frames.length === 0) return [...chosen];
   const ids = new Set(chosen.map((item) => item.id));
-  return items.filter((item) => ids.has(item.id) || frames.some((frame) => holds(frame, item)));
+  return withStamps(items, frames.length === 0 ? chosen : items.filter((item) => ids.has(item.id) || frames.some((frame) => holds(frame, item))));
 }
 
-const legs = (item: ConnectorItem): [Point, Point][] => {
-  const points = connectorPoints(item);
+/** The given items, plus the stamps whose middle lies on one of them (ADR-0116). A frame holds stamps as it holds the rest. */
+export function withStamps(items: readonly BoardItem[], chosen: readonly BoardItem[]): BoardItem[] {
+  const hosts = chosen.filter((item) => item.kind === "note" || item.kind === "shape");
+  const ids = new Set(chosen.map((item) => item.id));
+  const sticks = (stamp: Box) => hosts.some((host) => holds(host, { x: stamp.x + stamp.w / 2, y: stamp.y + stamp.h / 2, w: 0, h: 0 }));
+  return items.filter((item) => ids.has(item.id) || (item.kind === "stamp" && sticks(item)));
+}
+
+const legs = (item: ConnectorItem | ElementOf<"ink">): [Point, Point][] => {
+  const points = item.kind === "ink" ? drawnInk(item) : connectorPoints(item);
+  // A stroke of one point is a dot.
+  if (points.length === 1) return [[points[0] as Point, points[0] as Point]];
   return points.slice(1).map((point, i) => [points[i] as Point, point]);
 };
+
+const nearLine = (item: ConnectorItem | ElementOf<"ink">, at: Point, reach: number): boolean =>
+  legs(item).some(([a, b]) => segmentDistance(at, a, b) <= item.strokeWidth / 2 + reach);
 
 function hitConnector(item: ConnectorItem, at: Point, reach: number): boolean {
   if (item.text) {
@@ -48,12 +61,13 @@ function hitConnector(item: ConnectorItem, at: Point, reach: number): boolean {
     const middle = middleOf(connectorPoints(item));
     if (Math.abs(at.x - middle.x) <= Math.min(80, item.text.length * item.fontSize * 0.3) && Math.abs(at.y - middle.y) <= item.fontSize) return true;
   }
-  return legs(item).some(([a, b]) => segmentDistance(at, a, b) <= item.strokeWidth / 2 + reach);
+  return nearLine(item, at, reach);
 }
 
 /** True when the world point is on the item. `reach` widens thin items, in world units. */
 export function hitItem(item: BoardItem, at: Point, reach = 0): boolean {
   if (item.kind === "connector") return hitConnector(item, at, reach);
+  if (item.kind === "ink") return nearLine(item, at, reach);
   if (item.kind === "frame") return hitFrame(item, at, reach);
   if (!overlaps(item, { x: at.x - reach, y: at.y - reach, w: 2 * reach, h: 2 * reach })) return false;
   if (item.kind !== "shape") return true;
@@ -71,5 +85,5 @@ export function itemAt<T extends BoardItem>(items: readonly T[], at: Point, reac
 
 /** The items that a selection box touches. It must hold a whole frame, so a box drawn inside one picks the contents. */
 export function itemsIn(items: readonly BoardItem[], box: Box): BoardItem[] {
-  return items.filter((item) => (item.kind === "frame" ? holds(box, item) : overlaps(item, box)) && (item.kind !== "connector" || legs(item).some(([a, b]) => segmentMeets(a, b, box))));
+  return items.filter((item) => (item.kind === "frame" ? holds(box, item) : overlaps(item, box)) && ((item.kind !== "connector" && item.kind !== "ink") || legs(item).some(([a, b]) => segmentMeets(a, b, box))));
 }

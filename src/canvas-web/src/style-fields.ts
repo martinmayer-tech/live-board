@@ -9,6 +9,8 @@ export const PAINTS: readonly [string, string][] = [
   ["#ffffff", "White"], ...NOTE_COLOURS, ["#1f2328", "Black"], ["#d62828", "Strong red"], ["#c2410c", "Strong orange"],
   ["#1f7a4d", "Strong green"], ["#2f5bd3", "Strong blue"], ["#7209b7", "Strong purple"],
 ];
+/** Bright colours that stay readable when half clear. */
+export const HIGHLIGHTS: readonly [string, string][] = [["#ffd60a", "Yellow"], ["#ff9f1c", "Orange"], ["#ff5d8f", "Pink"], ["#b388ff", "Purple"], ["#4cc9f0", "Blue"], ["#70e000", "Green"]];
 export const FONT_SIZES: readonly [number, string][] = [[12, "Small"], [16, "Medium"], [24, "Large"], [40, "Extra large"], [64, "Huge"]];
 
 /** The value that every item shares in a field, or undefined when they differ or one lacks it. */

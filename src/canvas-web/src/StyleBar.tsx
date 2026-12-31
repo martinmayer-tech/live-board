@@ -6,6 +6,7 @@ import { headParts } from "./connector-line.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { isBox } from "./item-shape.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
+import { Swatches } from "./Swatches.tsx";
 import { SHAPE_LABELS, ShapeIcon } from "./ToolRail.tsx";
 
 interface ActionProps {
@@ -21,19 +22,6 @@ function Action({ icon, label, onClick, pressed, testId }: ActionProps) {
     <button type="button" className="icon-button" data-testid={testId} aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>
       <Icon name={icon} size={18} />
     </button>
-  );
-}
-
-type SwatchesProps = { label: string; colours: readonly [string, string][]; value: unknown; none?: boolean; onPick: (colour: string) => void };
-
-function Swatches({ label, colours, value, none, onPick }: SwatchesProps) {
-  const all: readonly [string, string][] = none ? [[NO_PAINT, "None"], ...colours] : colours;
-  return (
-    <div className="swatches" role="group" aria-label={label}>
-      {all.map(([colour, name]) => (
-        <button key={colour} type="button" className={colour === NO_PAINT ? "swatch swatch-none" : "swatch"} style={colour === NO_PAINT ? undefined : { background: colour }} aria-label={name} title={name} aria-pressed={value === colour} onClick={() => onPick(colour)} />
-      ))}
-    </div>
   );
 }
 
@@ -75,9 +63,11 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
               {strokeWidth} px
             </button>
           ))}
-          <button type="button" className="text-button" aria-pressed={sharedValue(items, "dashed") === true} onClick={() => set({ dashed: sharedValue(items, "dashed") !== true })}>
-            Dashed
-          </button>
+          {allHave(items, "dashed") && (
+            <button type="button" className="text-button" aria-pressed={sharedValue(items, "dashed") === true} onClick={() => set({ dashed: sharedValue(items, "dashed") !== true })}>
+              Dashed
+            </button>
+          )}
         </div>
       </>
     );

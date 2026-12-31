@@ -121,6 +121,7 @@
 | [ADR-0113](adr/0113-board-editor-apart-from-drawing.md) | Board editor apart from drawing | accepted |
 | [ADR-0114](adr/0114-connectors-by-reference.md) | Connectors by reference | accepted |
 | [ADR-0115](adr/0115-frames-hold-by-place.md) | Frames hold by place | accepted |
+| [ADR-0116](adr/0116-ink-as-shares-of-a-box.md) | Ink as shares of a box | accepted |
 
 ## Status key
 

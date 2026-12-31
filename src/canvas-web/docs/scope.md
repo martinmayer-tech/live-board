@@ -26,6 +26,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Connectors with labels, routes, and heads, and growth by dot and key (0000132 REQ-001).
 - Frames that carry what lies inside them (0000133 REQ-001).
 - A gallery of 21 templates (0000133 REQ-002).
+- A pen, a highlighter, an eraser, and stamps (0000134 REQ-001).
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 
