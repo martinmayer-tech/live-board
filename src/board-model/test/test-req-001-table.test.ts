@@ -75,6 +75,18 @@ describe("req-001-tables: the cells of a table", () => {
     expect([table(plain).columns, table(plain).w]).toEqual(["", 300]);
   });
 
+  it("AC-2: changes a table with rows and cells of any length", () => {
+    const doc = board("a\tbb\tccc\ndddd\te\tff\n\tggg\th", { columns: "100,200,300" });
+    insertRow(doc, "t", 1);
+    expect(cells(doc)).toBe("a\tbb\tccc\n\t\t\ndddd\te\tff\n\tggg\th");
+    insertColumn(doc, "t", 2);
+    expect([cells(doc), table(doc).columns]).toEqual(["a\tbb\t\tccc\n\t\t\t\ndddd\te\t\tff\n\tggg\t\th", "125,250,250,375"]);
+    deleteColumn(doc, "t", 1);
+    expect(cells(doc)).toBe("a\t\tccc\n\t\t\ndddd\t\tff\n\t\th");
+    deleteColumn(doc, "t", 0);
+    expect(cells(doc)).toBe("\tccc\n\t\n\tff\n\th");
+  });
+
   it("AC-2: removes rows and columns, but never the last", () => {
     const doc = board("a\tb\tc\nd\te\tf\ng\th\ti", { columns: "100,200,300", w: 600 });
     expect([deleteRow(doc, "t", 1), cells(doc), table(doc).h]).toEqual([true, "a\tb\tc\ng\th\ti", 60]);
@@ -114,6 +126,13 @@ describe("req-001-tables: the cells of a table", () => {
     expect(cells(doc)).toBe("Who\tTeam\nAda\tMaths\u2028and logic\nLin\tArt");
     expect(() => beginCellEdit(doc, "t", 9, 0)).toThrow("no such cell");
     expect(() => beginCellEdit(doc, "t", 0, 9)).toThrow("no such cell");
+  });
+
+  it("AC-1: changes the middle of a word in any cell", () => {
+    const doc = board();
+    beginCellEdit(doc, "t", 1, 1).commit("Music");
+    beginCellEdit(doc, "t", 2, 0).commit("Ln");
+    expect(cells(doc)).toBe("Name\tTeam\nAda\tMusic\nLn\tArt");
   });
 
   it("AC-1: fills up short rows before a person writes in them", () => {
@@ -175,6 +194,25 @@ describe("req-001-tables: the cells of a table", () => {
     expect(write("\nb", 0, 0, (doc) => insertRow(doc, "t", 0))).toEqual([true, "\nnew\nb"]);
   });
 
+  it("AC-3: words land in a cell that others emptied, and not where they removed the cell with its words", () => {
+    const write = (start: string, column: number, change: (doc: Y.Doc) => void) => {
+      const { a, b, meet } = pair(start);
+      const cell = beginCellEdit(a, "t", 0, column);
+      change(b);
+      meet();
+      return [cell.commit("new"), cells(a)];
+    };
+    expect(write("ab\ty", 0, (doc) => beginCellEdit(doc, "t", 0, 0).commit(""))).toEqual([true, "new\ty"]);
+    expect(write("x\tab\ty", 1, (doc) => deleteColumn(doc, "t", 1))).toEqual([false, "x\ty"]);
+    expect(write("ab\ty", 0, (doc) => deleteColumn(doc, "t", 0))).toEqual([false, "y"]);
+    expect(write("a\t\tc", 1, (doc) => deleteColumn(doc, "t", 2))).toEqual([true, "a\tnew"]);
+    const shorter = (doc: Y.Doc) => {
+      beginCellEdit(doc, "t", 0, 1).commit("c");
+      deleteColumn(doc, "t", 0);
+    };
+    expect(write("x\tabc\ty", 1, shorter)).toEqual([true, "new\ty"]);
+  });
+
   it("AC-3: words for a cell or a table that is gone go nowhere", () => {
     const { a, b, meet } = pair();
     const cell = beginCellEdit(a, "t", 1, 1);
@@ -191,6 +229,10 @@ describe("req-001-tables: the cells of a table", () => {
     expect(() => beginCellEdit(doc, "t", 0, 1).commit("ab")).toThrow(BoardModelError);
     beginCellEdit(doc, "t", 0, 1).commit("a");
     expect(cells(doc)).toHaveLength(MAX_TABLE_TEXT);
+    const full = board("x".repeat(MAX_TABLE_TEXT - 4) + "\tabc");
+    expect(beginCellEdit(full, "t", 0, 1).commit("axc")).toBe(true);
+    expect(() => beginCellEdit(full, "t", 0, 1).commit("axyc")).toThrow(`a table holds at most ${MAX_TABLE_TEXT} characters`);
+    expect(beginCellEdit(full, "t", 0, 1).text).toBe("axc");
     updateItems(doc, new Map([["t", { cells: "short" }]]));
     expect(cells(doc)).toBe("short");
   });
