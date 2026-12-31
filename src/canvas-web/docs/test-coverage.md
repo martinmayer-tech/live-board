@@ -113,3 +113,5 @@ For 0000137, `src/test-req-001-comments.test.ts` covers the threads as one perso
 For 0000138, `src/test-req-001-pictures.test.ts` covers uploads, retries, drops, pastes, and board files. `e2e/test-req-001-pictures-and-files.spec.ts` holds 4 tests, one of them on the built page. `src/test-req-001-page-controls.test.ts` holds 16 tests that press the buttons of the style bar, the share menu, the player, and the tools.
 
 For 0000139, `src/test-req-001-home-page.test.ts` and `src/test-req-002-view-only.test.ts` cover the list, the recent boards, and every command of a viewer. `e2e/test-req-001-home-page.spec.ts` holds 2 tests. One test in `e2e-auth/test-req-004-board-members.spec.ts` changes a role. `src/test-req-001-home-and-session-controls.test.ts` presses the buttons of the home page, the comments, and the session bar.
+
+For 0000140, `src/test-req-002-diagram-page.test.ts` holds 2 tests for the dialog and the paste. `e2e/test-req-002-diagram-page.spec.ts` holds 1 test.

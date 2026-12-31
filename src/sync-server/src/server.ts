@@ -4,12 +4,13 @@ import { Server, type Connection } from "@hocuspocus/server";
 import type { Duplex } from "node:stream";
 import type { Logger } from "pino";
 import pino from "pino";
-import { holdsRetired, listNotes, readTitle, type Note } from "board-model";
+import { holdsRetired, readTitle } from "board-model";
 import * as Y from "yjs";
 import { allowsBoard, isAgentToken, verifyAgentToken } from "./agent-tokens.ts";
 import { createKeyRateCap } from "./board-api.ts";
 import { createEventStreams, followUnlessResetting } from "./board-events.ts";
 import { createHistoryReset, DEFAULT_HISTORY, type HistorySettings } from "./history.ts";
+import { handleItemRoute } from "./item-routes.ts";
 import { handleBoardRoute, tooManyRequests, type AgentIdentity, type BoardAccess, type BoardRouteOptions } from "./board-routes.ts";
 import { pathOf, refuseUpgrade, RouteError, sendError } from "./http.ts";
 import { applyAgentEdit } from "./agent-edit.ts";
@@ -133,8 +134,6 @@ const BOARD_LISTS_PER_MINUTE = 60;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
 const PICTURE_ADDS_PER_MINUTE = 60;
 const PICTURE_READS_PER_MINUTE = 1200;
-/** About what one note adds to a list beside its text. */
-const NOTE_WEIGHT_BYTES = 150;
 
 /** Where board states rest between loads: PostgreSQL, or a map in this process. */
 type BoardStates = Pick<BoardStore, "fetch" | "store" | "reset" | "summaries">;
@@ -462,24 +461,25 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
 
   /** Board reads and edits for the agent routes (ADR-0023). */
   const boardAccess: BoardAccess = {
-    async read(documentName, agent) {
+    async read(documentName, agent, view, weigh) {
       checkBytes(agent);
       const { ownerId } = agent.record;
       const loaded = hocuspocus.hocuspocus.documents.get(documentName);
       if (loaded) {
-        const notes = listNotes(loaded);
-        ownerBytes.charge(ownerId, notes.reduce((bytes, note) => bytes + note.text.length + NOTE_WEIGHT_BYTES, 0));
-        return notes;
+        const value = view(loaded);
+        ownerBytes.charge(ownerId, weigh(value));
+        return value;
       }
       const state = await boards.fetch(documentName);
-      if (!state) return [] as Note[];
-      // Parallel reads all pass the first check while the store answers.
-      checkBytes(agent);
-      ownerBytes.charge(ownerId, state.byteLength);
+      if (state) {
+        // Parallel reads all pass the first check while the store answers.
+        checkBytes(agent);
+        ownerBytes.charge(ownerId, state.byteLength);
+      }
       const doc = new Y.Doc();
       try {
-        Y.applyUpdate(doc, state);
-        return listNotes(doc);
+        if (state) Y.applyUpdate(doc, state);
+        return view(doc);
       } finally {
         doc.destroy();
       }
@@ -663,6 +663,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       };
       if (await handleSpaceTicketRoute(request, response, ticketRoute)) return responseSent();
       if (await handleBoardRoute(request, response, boardRoutes)) return responseSent();
+      if (await handleItemRoute(request, response, boardRoutes)) return responseSent();
       // No route took the path. Under /api/, a client gets JSON, not the Hocuspocus welcome text.
       if (path === API_PREFIX.slice(0, -1) || path.startsWith(API_PREFIX)) {
         sendError(response, new RouteError(404, "not-found"));

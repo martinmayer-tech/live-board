@@ -1,11 +1,14 @@
-import { cutText, noteItem, type BoardItem } from "board-model";
+import { cutText, isDiagramText, noteItem, type BoardItem } from "board-model";
+import { diagramItems } from "./diagram-items.ts";
 
 const MAX_LINES = 200;
 const SHORT_LINE = 80;
 const COLUMNS = 5;
 
-/** Plain text as board items. A list of short lines becomes one note per line, and other text one text block. */
+/** Plain text as board items. A Mermaid flowchart becomes a diagram, a list of short lines becomes one note per line, and other text one text block. */
 export function itemsFromText(text: string): BoardItem[] {
+  const diagram = isDiagramText(text) ? diagramItems(text) : undefined;
+  if (diagram && "items" in diagram) return diagram.items;
   const lines = text.split(/\r\n|\r|\n/).map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter((line) => line !== "");
   if (lines.length === 0) return [];
   if (lines.length === 1 || lines.length > MAX_LINES || lines.some((line) => line.length > SHORT_LINE)) {

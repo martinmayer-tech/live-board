@@ -87,6 +87,19 @@ Agents read and edit notes with an agent token as a bearer token (ADR-0023). A p
 - A socket error closes only its own stream and logs `agent stream error` at `warn`.
 - A revoke closes the token's streams with code 4401 and reason `token-revoked`.
 
+### Objects and comments
+
+These routes make the same checks as the note routes, and share their limits (ADR-0122).
+
+- `GET /items` gives the title and every object, from back to front. The list leaves out each field at its default.
+- `POST /items` takes `{ items }` with 1 to 1,000 objects, in at most 512 KiB. An `id` names an object for the `from`, `to`, and `link` of others in the call. The answer holds the real ids in the same order.
+- `PATCH /items` takes `{ changes }`, each with an `id` and new fields. `DELETE /items?ids=a,b` takes up to 200 ids.
+- Each call lands whole or not at all. A bad object gets 400 `invalid-request` with a `detail` that names it. A locked object changes only when the change sets `locked`.
+- No agent adds an `image`, or sets `z` or `by`.
+- `GET /comments` gives the threads. A message holds the name of its writer, never their id.
+- `POST /comments` takes `text` with `thread`, `on`, or `x` and `y`. `PATCH /comments/{thread}` takes `{ resolved }`.
+- While people write in private, no agent route gives the objects of that round. An agent on the WebSocket still gets the whole document.
+
 ## Agent tokens
 
 People issue agent tokens through the routes above, with their Keycloak access token as a bearer token (ADR-0022). A token name holds visible text only (ADR-0052).

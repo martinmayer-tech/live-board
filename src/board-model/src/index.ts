@@ -48,3 +48,7 @@ export {
 export type { Author, Message, Pin, Thread } from "./comments.ts";
 export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";
+export { AGENT_KINDS, addFacts, changeFacts, factsOf, fieldsOfKind, listFacts, listOpenNotes } from "./facts.ts";
+export type { FactsChange, ItemFacts } from "./facts.ts";
+export { MAX_DIAGRAM_TEXT, diagramFromText, isDiagramText } from "./diagram.ts";
+export type { Diagram } from "./diagram.ts";

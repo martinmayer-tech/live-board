@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { BoardModelError, createNote, deleteNote, listNotes, moveNote, setNoteText, type Note } from "board-model";
+import { BoardModelError, createNote, deleteNote, listNotes, listOpenNotes, moveNote, setNoteText, type Note } from "board-model";
 import type { Logger } from "pino";
 import type * as Y from "yjs";
 import type { AgentTokenRecord } from "./agent-tokens.ts";
@@ -19,8 +19,8 @@ export interface AgentIdentity {
 
 /** How the routes reach boards. `server.ts` supplies them, so this module holds no Hocuspocus code. */
 export interface BoardAccess {
-  /** Throws 429 once the owner's byte budget is spent (ADR-0096). */
-  read(documentName: string, agent: AgentIdentity): Promise<Note[]>;
+  /** Reads the board through `view`, and charges what `weigh` says. Throws 429 once the owner's byte budget is spent (ADR-0096). */
+  read<T>(documentName: string, agent: AgentIdentity, view: (doc: Y.Doc) => T, weigh: (value: T) => number): Promise<T>;
   /** Runs `change` on a copy, checks the size cap, then applies it. Throws 413 `board-too-large`, or 429 as `read` does. */
   edit<T>(documentName: string, agent: AgentIdentity, change: (doc: Y.Doc) => T): Promise<T>;
 }
@@ -62,12 +62,12 @@ function withAccess(agent: AgentIdentity, mayWrite: boolean): AgentIdentity {
   return mayWrite ? agent : { ...agent, record: { ...agent.record, access: "read" } };
 }
 
-function needsWrite(agent: AgentIdentity): void {
+export function needsWrite(agent: AgentIdentity): void {
   if (agent.record.access !== "write") throw new RouteError(403, "read-only");
 }
 
-async function parse<T>(request: IncomingMessage, schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } }): Promise<T> {
-  const parsed = schema.safeParse(await readJson(request, MAX_NOTE_BODY_BYTES));
+export async function parse<T>(request: IncomingMessage, schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } }, maxBytes = MAX_NOTE_BODY_BYTES): Promise<T> {
+  const parsed = schema.safeParse(await readJson(request, maxBytes));
   if (!parsed.success) throw new RouteError(400, "invalid-request");
   return parsed.data;
 }
@@ -77,6 +77,10 @@ export async function recheckAgent(request: IncomingMessage, documentName: strin
   const agent = await options.identify(bearer(request) ?? "");
   return withAccess(agent, await options.checkOwner(agent, documentName));
 }
+
+/** What one note weighs in the byte budget beside its text: its id, place, size, and colour. */
+const NOTE_WEIGHT_BYTES = 150;
+const weighNotes = (notes: readonly Note[]): number => notes.reduce((bytes, note) => bytes + note.text.length + NOTE_WEIGHT_BYTES, 0);
 
 function noteIn(doc: Y.Doc, id: string): Note {
   const note = listNotes(doc).find((item) => item.id === id);
@@ -100,7 +104,7 @@ export async function handleBoardRoute(
       options.logger.info({ tokenId: agent.record.id, documentName, action }, "agent edit");
 
     if (route.kind === "notes" && request.method === "GET") {
-      send(response, 200, { notes: await options.boards.read(documentName, agent) });
+      send(response, 200, { notes: await options.boards.read(documentName, agent, listOpenNotes, weighNotes) });
     } else if (route.kind === "notes" && request.method === "POST") {
       needsWrite(agent);
       const input = await parse(request, newNoteRequest);
@@ -131,12 +135,15 @@ export async function handleBoardRoute(
       throw new RouteError(405, "method-not-allowed");
     }
   } catch (err) {
-    if (err instanceof RouteError) sendError(response, err);
-    else if (err instanceof BoardModelError) sendError(response, new RouteError(400, "invalid-request"));
-    else {
-      options.logger.error({ err }, "agent route failed");
-      send(response, 500, { error: "internal" });
-    }
+    refuseRoute(response, err, options.logger);
   }
   return true;
+}
+
+/** Answers a failed agent call. A refusal of the board model says what is wrong. */
+export function refuseRoute(response: ServerResponse, err: unknown, logger: Logger): void {
+  if (err instanceof RouteError) return sendError(response, err);
+  if (err instanceof BoardModelError) return sendError(response, new RouteError(400, "invalid-request", err.message));
+  logger.error({ err }, "agent route failed");
+  send(response, 500, { error: "internal" });
 }

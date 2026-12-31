@@ -104,6 +104,12 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - The `meta` map holds `title`. `readTitle(doc)` returns at most 100 visible characters, or `""`.
 - `setTitle(doc, title)` cleans the title, and writes nothing when it stays the same.
 
+## Facts and diagrams (ADR-0122)
+
+- `listFacts(doc)` gives every object that an agent may read, without fields at their default.
+- `addFacts(doc, inputs)` adds objects that name each other, and returns their ids. `changeFacts(doc, changes)` changes objects. Both throw a `BoardModelError` that names the bad object. They may leave a part behind, so run them on a copy.
+- `diagramFromText(text)` gives `{ items, w, h }` for `addFacts`, or `{ problem }`. A text holds at most 20,000 characters, 200 boxes, and 500 links.
+
 ## Ink (ADR-0116)
 
 - `points` is a string of pairs, such as `0,0 5000,10000`. Each number is a share of the box, from 0 to 10,000.

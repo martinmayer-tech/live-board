@@ -34,7 +34,7 @@ export function Preview({ template }: { template: Template }) {
 }
 
 /** Every template, by group, with a search. The browser gives a modal dialog its focus trap and its Escape key. */
-export function TemplateGallery({ onPick, onClose }: { onPick: (template: Template) => void; onClose: () => void }) {
+export function TemplateGallery({ onPick, onClose, onDiagram }: { onPick: (template: Template) => void; onClose: () => void; onDiagram?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   useEffect(() => dialog.current?.showModal(), []);
@@ -49,6 +49,7 @@ export function TemplateGallery({ onPick, onClose }: { onPick: (template: Templa
         <header>
           <h2>Templates</h2>
           <input type="search" autoFocus placeholder="Search templates" aria-label="Search templates" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {onDiagram && <button type="button" className="text-button strong" data-testid="diagram-open" onClick={onDiagram}>Diagram from text</button>}
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>

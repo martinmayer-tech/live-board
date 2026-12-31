@@ -52,3 +52,5 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-comments.test.ts`: threads, their places, and broken values (0000137).
 - `test/test-req-001-pictures.test.ts`: the picture element, and pictures in a board file (0000138).
 - `test/test-req-001-title.test.ts`: the title, its limits, and a history reset (0000139).
+- `test/test-req-001-facts.test.ts`: batches of objects for agents (0000140).
+- `test/test-req-002-diagram.test.ts` and `test/test-req-002-diagram-routes.test.ts`: flowcharts from text (0000140).

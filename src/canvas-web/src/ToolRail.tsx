@@ -13,6 +13,7 @@ import { FONT } from "./item-text.ts";
 import { SvgItems } from "./SvgItems.tsx";
 import { partItems, templateItems } from "./templates.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
+import { DiagramDialog } from "./DiagramDialog.tsx";
 
 const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "select" }, label: "Select", keys: "V", icon: "select" },
@@ -80,7 +81,8 @@ function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
 export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: BoardPictures }) {
   const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
-  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [dialog, setDialog] = useState<"gallery" | "diagram" | null>(null);
+  const close = () => setDialog(null);
   const choose = (next: Tool) => {
     setOpen(null);
     editor.setTool(next);
@@ -112,10 +114,11 @@ export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: 
         <Icon name="wireframe" />
       </button>
       <span className="bar-line across" />
-      <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setGalleryOpen(true)}>
+      <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setDialog("gallery")}>
         <Icon name="templates" />
       </button>
-      {galleryOpen && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={() => setGalleryOpen(false)} />}
+      {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => setDialog("diagram")} />}
+      {dialog === "diagram" && <DiagramDialog onAdd={(items) => editor.insertTemplate(items)} onClose={close} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}
       {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}
       {open === "parts" && !drawing && <PartsPanel onPick={(part) => choose({ name: "part", part })} />}

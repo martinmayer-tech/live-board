@@ -8,10 +8,13 @@ import { BoardRefused } from "./membership.ts";
 export class RouteError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string) {
+  /** What is wrong with a request, in words that help its writer. */
+  readonly detail: string | undefined;
+  constructor(status: number, code: string, detail?: string) {
     super(code);
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -36,7 +39,7 @@ export function send(response: ServerResponse, status: number, body?: unknown): 
 }
 
 export function sendError(response: ServerResponse, err: RouteError): void {
-  send(response, err.status, { error: err.code });
+  send(response, err.status, { error: err.code, ...(err.detail === undefined ? {} : { detail: err.detail }) });
 }
 
 /** Refuses a page from another origin, and lets an allowed page read the answers (ADR-0061). */

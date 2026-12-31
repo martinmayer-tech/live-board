@@ -12,7 +12,7 @@ The system is an infinite board in the browser. Each board is one live Yjs docum
 |-----------|------|---------|--------|
 | `board-model` | component-pack | Defines the `notes` and `elements` roots (ADR-0112), presence, and user colours (ADR-0051). Merges and repairs edits, and bounds peer values (ADR-0026, ADR-0033, ADR-0043, ADR-0084) | active |
 | `sync-server` | microservice | Hosts and stores boards over a Hocuspocus WebSocket (ADR-0038). Checks tokens, outages, and settings (ADR-0035, ADR-0041, ADR-0052), serves agents (ADR-0022, ADR-0023, ADR-0096, ADR-0053, ADR-0054, ADR-0029, ADR-0042), and stamps presence (ADR-0031). Gives members voice tickets (ADR-0103). Closes expired sockets (ADR-0083) | active |
-| `agent-mcp` | microservice | Gives MCP clients four stdio note tools over `sync-server` routes (ADR-0024, ADR-0034, ADR-0044, ADR-0084) | active |
+| `agent-mcp` | microservice | Gives MCP clients stdio tools for notes, objects, comments, and diagrams over `sync-server` routes (ADR-0122, ADR-0024, ADR-0034, ADR-0044, ADR-0084) | active |
 | `canvas-web` | microfrontend | Signs people in. Renders with PixiJS, zooming on any wheel (ADR-0058). Edits notes, shapes, and text in one editor (ADR-0036, ADR-0055, ADR-0113), draws cursors over overlays (ADR-0057), and keeps an offline copy per account (ADR-0049). Places each voice at its cursor through `proximity-client` (ADR-0103). Sharpens note text (ADR-0014, ADR-0059, ADR-0060). | active |
 
 ## Communication patterns

@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { listNotes } from "board-model";
 import { afterEach, describe, expect, it } from "vitest";
+import { TOOLS } from "./tool-names.ts";
 import { startAgentHarness, waitFor, type AgentHarness } from "../../sync-server/test/agent-harness.ts";
 import { createBoardClient, type BoardClient } from "../src/board-client.ts";
 import { createBoardMcpServer } from "../src/tools.ts";
@@ -51,7 +52,7 @@ describe("req-002-note-tools: MCP tools work on boards through the API", () => {
     const client = await connect(board);
 
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
-    expect(names).toEqual(["add_note", "delete_note", "list_notes", "update_note"]);
+    expect(names).toEqual(TOOLS);
 
     const added = await use(client, "add_note", { boardId: "alpha", x: 10, y: 20, text: "hello" });
     expect(added.isError).toBe(false);
@@ -111,7 +112,12 @@ describe("req-002-note-tools: MCP tools work on boards through the API", () => {
 
   it("AC-3: bad input stops at the tool and never reaches the API", async () => {
     let calls = 0;
+    const other = () => {
+      calls += 1;
+      return Promise.reject(new Error("unexpected call"));
+    };
     const spy: BoardClient = {
+      listItems: other, addItems: other, changeItems: other, deleteItems: other, listThreads: other, addComment: other, resolveThread: other,
       listNotes: () => {
         calls += 1;
         return Promise.resolve([]);

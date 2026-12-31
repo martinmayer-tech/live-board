@@ -13,7 +13,7 @@ export type BoardItem = BoxItem | ConnectorItem;
 export type ItemKind = BoardItem["kind"];
 export type ItemPatch = Record<string, unknown>;
 
-const NOTE_FIELDS: ReadonlyMap<string, Rule<unknown>> = new Map<string, Rule<unknown>>([
+export const NOTE_FIELDS: ReadonlyMap<string, Rule<unknown>> = new Map<string, Rule<unknown>>([
   ...Object.entries(NOTE_RULES),
   ...Object.entries(ARRANGE),
   ["text", KINDS.text.text],

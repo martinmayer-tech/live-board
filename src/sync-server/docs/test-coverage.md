@@ -124,3 +124,5 @@ For 0000121, `test/test-req-001-proximity-client.test.ts` holds 29 tests for the
 For 0000138, `test/test-req-001-pictures.test.ts` holds 11 tests for the type check, both stores, and the routes.
 
 For 0000139, `test/test-req-002-view-only.test.ts` holds 10 tests for viewers, changes of role, and the board list.
+
+For 0000140, `test/test-req-001-item-routes.test.ts` holds 7 tests for objects, comments, and private writing.

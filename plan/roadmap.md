@@ -117,8 +117,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 103 | 0000136-prototypes | Prototypes | People build screens from a wireframe kit, link objects to frames, and play the result. | shipped | [#16](https://github.com/martinmayer-tech/live-board/pull/16) |
 | 104 | 0000137-comments | Comments | People pin a comment thread to a place on the board, reply, and resolve it. | shipped | [#17](https://github.com/martinmayer-tech/live-board/pull/17) |
 | 105 | 0000138-pictures-and-export | Pictures and export | People add pictures, and take a board out as PNG, SVG, or JSON and back in from JSON. | shipped | [#18](https://github.com/martinmayer-tech/live-board/pull/18) |
-| 106 | 0000139-board-home-and-roles | Board home and roles | People find their boards on a home page, name them, and give view-only access. | active | pending |
-| 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | planned | pending |
+| 106 | 0000139-board-home-and-roles | Board home and roles | People find their boards on a home page, name them, and give view-only access. | shipped | [#20](https://github.com/martinmayer-tech/live-board/pull/20) |
+| 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | active | pending |
 | 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | planned | pending |
 
 ## Change log
@@ -350,3 +350,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T10:34:30Z: 0000138-pictures-and-export set to active (first planned row).
 - 2026-12-31T11:45:50Z: 0000138-pictures-and-export set to shipped (PR 18).
 - 2026-12-31T11:46:10Z: 0000139-board-home-and-roles set to active (first planned row).
+- 2026-12-31T15:15:08Z: 0000139-board-home-and-roles set to shipped (PR 20).
+- 2026-12-31T15:15:17Z: 0000140-agent-parity set to active (first planned row).

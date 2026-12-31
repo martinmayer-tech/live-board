@@ -9,6 +9,7 @@ summary: "The work agent-mcp covers, and the work it excludes."
 - The settings check and the board client (0000032 REQ-001).
 - Four note tools with zod input shapes (0000032 REQ-002).
 - The stdio entry point (0000032 REQ-003).
+- Seven tools for objects, comments, and diagrams (0000140).
 
 ## Out of scope
 

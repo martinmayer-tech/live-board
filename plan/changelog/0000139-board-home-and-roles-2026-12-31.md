@@ -2,7 +2,7 @@
 
 **Feature:** Board home and roles
 **Version:** 0.100.0
-**PR:** pending
+**PR:** [#20](https://github.com/martinmayer-tech/live-board/pull/20)
 
 ## What changed
 

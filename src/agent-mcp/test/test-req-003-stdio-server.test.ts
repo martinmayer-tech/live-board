@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { startAgentHarness, type AgentHarness } from "../../sync-server/test/agent-harness.ts";
+import { TOOLS } from "./tool-names.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const NODE_ARGS = ["--experimental-strip-types", "--no-warnings", MAIN];
@@ -64,7 +65,7 @@ describe("req-003-stdio-server: the MCP server runs over stdio", () => {
     try {
       expect(client.getServerVersion()?.name).toBe("agent-mcp");
       const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
-      expect(names).toEqual(["add_note", "delete_note", "list_notes", "update_note"]);
+      expect(names).toEqual(TOOLS);
       const result = (await client.callTool({ name: "list_notes", arguments: { boardId: "alpha" } })) as {
         content: Array<{ text: string }>;
       };

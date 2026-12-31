@@ -19,6 +19,7 @@ canvas-web does these things:
 - Pins comment threads to the board.
 - Shows pictures, and saves a board as a file.
 - Lists the boards of a person on a home page, and names each board.
+- Turns a flowchart in text into boxes and links.
 - Fills a board from a template, and divides it into frames.
 - Joins objects with connectors that follow them.
 - Undoes and redoes the person's own changes.
