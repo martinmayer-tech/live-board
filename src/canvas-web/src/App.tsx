@@ -7,7 +7,7 @@ import { authConfig, createUserManager, displayName, useAuth, type AuthConfig } 
 import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, newBoardHash } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
-import { BoardView } from "./board-view.ts";
+import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
 import { SessionBar } from "./SessionBar.tsx";
 import { VoteLayer } from "./vote-layer.ts";
@@ -70,10 +70,15 @@ function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; rese
     if (!host || !overlay) return;
     let cancelled = false;
     let view: BoardView | undefined;
-    const start = BoardView.create(host, overlay, sync.doc, (_, items) => {
+    const onItems = (_: unknown, items: readonly BoardItem[]) => {
       setItemCount(items.length);
       session.setItems(items);
       drawVotes();
+    };
+    // PixiJS comes in chunks of its own, so the page's code stays small and shows first (ADR-0021).
+    const start = import("./board-view.ts").then((drawing) => {
+      if (cancelled) throw new Error("The board closed before it could draw");
+      return drawing.BoardView.create(host, overlay, sync.doc, onItems);
     });
     // A start past the limit shows the message, and a late success still shows the board (ADR-0020).
     const onLate = () => {

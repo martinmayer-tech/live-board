@@ -59,7 +59,8 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 - `react` holds `react`, `react-dom`, and `scheduler`.
 - `sync` holds `yjs`, `y-indexeddb`, `y-protocols`, `lib0`, and `@hocuspocus/*`.
 - `auth` holds `oidc-client-ts`.
-- The `drawing` group splits PixiJS by the chunks that need each part, so its renderers load on demand.
+- PixiJS stays out of the groups, so its renderer chunks load on demand.
+- `App.tsx` imports `board-view.ts` on demand, which keeps the drawing code out of the page's own chunk.
 - LiveKit is one chunk of 613 084 bytes, which the page fetches only on a voice join. It has its own limit of 650 000 bytes (ADR-0103).
 - `bundle-report.ts` exports `CHUNK_LIMIT_BYTES` (500 000), `LIVEKIT_LIMIT_BYTES`, `oversizeChunks(chunks)`, `firstLoad(html)`, `staticImports(script)`, and `rendererPreloads(html)`. The build tests use them.
 

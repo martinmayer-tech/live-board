@@ -17,8 +17,7 @@ export function oversizeChunks(chunks: readonly Chunk[]): string[] {
   return chunks.filter(({ name, bytes }) => bytes > (LIVEKIT.test(name) ? LIVEKIT_LIMIT_BYTES : CHUNK_LIMIT_BYTES)).map(({ name }) => name);
 }
 
-/** A name with more parts is code that several chunks share. */
-const RENDERER = /^(?:drawing~)?(WebGLRenderer|WebGPURenderer|CanvasRenderer)-/;
+const RENDERER = /^(WebGLRenderer|WebGPURenderer|CanvasRenderer)-/;
 
 /** Each chunk that a page loads at once, through a script tag or a module preload. */
 export function firstLoad(html: string): string[] {

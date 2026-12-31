@@ -17,11 +17,9 @@ describe("req-002-renderers-on-demand: the page preloads no PixiJS renderer", ()
     const html = [
       '<script type="module" src="/assets/index-a.js"></script>',
       '<link rel="modulepreload" href="/assets/WebGLRenderer-x.js">',
-      '<link rel="modulepreload" href="/assets/drawing~CanvasRenderer-x.js">',
-      '<link rel="modulepreload" href="/assets/drawing~index~CanvasRenderer~WebGLRenderer-x.js">',
       '<link rel="modulepreload" href="/assets/react-x.js">',
     ].join("\n");
-    expect(rendererPreloads(html)).toEqual(["WebGLRenderer-x.js", "drawing~CanvasRenderer-x.js"]);
+    expect(rendererPreloads(html)).toEqual(["WebGLRenderer-x.js"]);
   });
 
   it("AC-2: the built page preloads no renderer, and the renderer chunks exist", () => {
@@ -29,7 +27,7 @@ describe("req-002-renderers-on-demand: the page preloads no PixiJS renderer", ()
     expect(html).toContain('rel="modulepreload"');
     expect(rendererPreloads(html)).toEqual([]);
     const names = builtChunks(outDir).map((chunk) => chunk.name);
-    expect(names.some((name) => /^(?:drawing~)?WebGLRenderer-/.test(name))).toBe(true);
-    expect(names.some((name) => /^(?:drawing~)?CanvasRenderer-/.test(name))).toBe(true);
+    expect(names.some((name) => name.startsWith("WebGLRenderer-"))).toBe(true);
+    expect(names.some((name) => name.startsWith("CanvasRenderer-"))).toBe(true);
   });
 });

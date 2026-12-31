@@ -26,4 +26,4 @@ summary: "Each acceptance criterion checked by running the software."
 
 - Two people who followed each other would have zoomed out without end. A follower now shares no view.
 - Two quick presses during a vote would have opened the note. They now count as two votes.
-- The page's own chunk neared its limit of 500 kB. PixiJS now has chunks of its own, and the page chunk is about half as large.
+- The page's own chunk neared its limit of 500 kB. The page now loads the drawing code on demand, and its own chunk is about half as large.
