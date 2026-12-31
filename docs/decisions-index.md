@@ -134,6 +134,8 @@
 | [ADR-0126](adr/0126-mutation-run-in-parts.md) | The mutation run of the page in parts | accepted |
 | [ADR-0127](adr/0127-backlog-in-four-bundles.md) | The backlog in four bundles | accepted |
 | [ADR-0128](adr/0128-server-mutation-run-in-parts.md) | The mutation run of the server in parts | accepted |
+| [ADR-0129](adr/0129-a-working-copy-for-agent-edits.md) | A working copy for agent edits | accepted |
+| [ADR-0130](adr/0130-limits-on-streams-and-update-bytes.md) | Limits on streams and update bytes | accepted |
 
 ## Status key
 

@@ -1,7 +1,7 @@
 import { createNote, listNotes } from "board-model";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { applyAgentEdit } from "../src/agent-edit.ts";
+import { applyAgentEdit, createBoardCopies } from "../src/agent-edit.ts";
 import { RouteError } from "../src/http.ts";
 import { createSizeCap } from "../src/limits.ts";
 
@@ -16,7 +16,7 @@ describe("req-001-acknowledged-edits: an agent edit lands or gets 409", () => {
     const document = new Y.Doc();
     let resetting = false;
     const transact = transactOn(document);
-    const edit = applyAgentEdit(document, (copy) => createNote(copy, { x: 1, y: 2, text: "late" }), {
+    const edit = applyAgentEdit(createBoardCopies(), (copy) => createNote(copy, { x: 1, y: 2, text: "late" }), {
       isResetting: () => resetting,
       allowsSize: createSizeCap(1_000_000),
       // The reset starts in the gap between opening the connection and the write.
@@ -32,7 +32,7 @@ describe("req-001-acknowledged-edits: an agent edit lands or gets 409", () => {
 
   it("AC-1: with no reset, the edit lands and returns the change's result", async () => {
     const document = new Y.Doc();
-    const id = await applyAgentEdit(document, (copy) => createNote(copy, { x: 1, y: 2, text: "kept" }), {
+    const id = await applyAgentEdit(createBoardCopies(), (copy) => createNote(copy, { x: 1, y: 2, text: "kept" }), {
       isResetting: () => false,
       allowsSize: createSizeCap(1_000_000),
       transact: transactOn(document),
@@ -50,7 +50,7 @@ describe("req-001-acknowledged-edits: an agent edit lands or gets 409", () => {
     };
     let resetting = true;
     await expect(
-      applyAgentEdit(document, (copy) => createNote(copy, { x: 1, y: 2, text: "refused" }), {
+      applyAgentEdit(createBoardCopies(), (copy) => createNote(copy, { x: 1, y: 2, text: "refused" }), {
         isResetting: () => resetting,
         allowsSize,
         transact: transactOn(document),
@@ -58,7 +58,7 @@ describe("req-001-acknowledged-edits: an agent edit lands or gets 409", () => {
     ).rejects.toMatchObject({ status: 409 });
     expect(seen).toEqual([]);
     resetting = false;
-    await applyAgentEdit(document, (copy) => createNote(copy, { x: 3, y: 4, text: "next" }), {
+    await applyAgentEdit(createBoardCopies(), (copy) => createNote(copy, { x: 3, y: 4, text: "next" }), {
       isResetting: () => resetting,
       allowsSize,
       transact: transactOn(document),
@@ -69,7 +69,7 @@ describe("req-001-acknowledged-edits: an agent edit lands or gets 409", () => {
   it("AC-2: an edit past the size cap gets 413 and leaves the board alone", async () => {
     const document = new Y.Doc();
     await expect(
-      applyAgentEdit(document, (copy) => createNote(copy, { x: 1, y: 2, text: "x".repeat(500) }), {
+      applyAgentEdit(createBoardCopies(), (copy) => createNote(copy, { x: 1, y: 2, text: "x".repeat(500) }), {
         isResetting: () => false,
         allowsSize: () => false,
         transact: transactOn(document),

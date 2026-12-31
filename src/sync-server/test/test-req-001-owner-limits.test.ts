@@ -95,20 +95,23 @@ describe("req-001-owner-limits: agent calls of one owner", () => {
     expect(replies.every((reply) => reply.status === 200)).toBe(true);
   });
 
-  it("AC-2 and AC-3: parallel edits of a 3 MiB board share 8 MiB, and another owner still edits", async () => {
+  it("AC-2 and AC-3: a read of a 3 MiB board and its edits share 8 MiB, and another owner still edits", async () => {
     harness = await startAgentHarness({ store: bigStore() });
     const ada = await harness.issuer.token("ada");
     const tokens = await tokensOf(ada, 3);
     const [other = ""] = await tokensOf(await harness.issuer.token("bo"), 1);
     const watcher = await harness.join("alpha", ada);
+    const edits = () => Promise.all(tokens.flatMap((token) => [1, 2, 3].map((x) => call(token, "POST", { x, y: 1, text: "agent" }))));
 
-    const replies = await Promise.all(tokens.flatMap((token) => [1, 2, 3].map((x) => call(token, "POST", { x, y: 1, text: "agent" }))));
-    expect(replies.filter((reply) => reply.status === 201)).toHaveLength(3);
-    expect(replies.filter((reply) => reply.status === 429 && reply.body.error === "too-many-requests")).toHaveLength(6);
+    // The first edit pays for the working copy, and the others for their own size (ADR-0129).
+    expect((await edits()).every((reply) => reply.status === 201)).toBe(true);
+    expect((await call(tokens[0] ?? "")).status).toBe(200);
+    expect((await call(tokens[0] ?? "")).status).toBe(200);
+    expect((await edits()).every((reply) => reply.status === 429 && reply.body.error === "too-many-requests")).toBe(true);
 
     expect((await call(other, "POST", { x: 0, y: 2, text: "other" })).status).toBe(201);
     await vi.waitFor(() => expect(listNotes(watcher).some((note) => note.text === "other")).toBe(true), 10_000);
-    expect(listNotes(watcher).filter((note) => note.text === "agent")).toHaveLength(3);
+    expect(listNotes(watcher).filter((note) => note.text === "agent")).toHaveLength(9);
   }, 30_000);
 
   it("AC-2: reads count too, from memory and from the store", async () => {

@@ -37,7 +37,7 @@ describe("req-001-idle-unload: a board that nobody uses leaves memory", () => {
   });
 
   it("AC-1: it unloads after an agent call, and after the last event stream", async () => {
-    harness = await startAgentHarness({ store: createFlakyStore().store });
+    harness = await startAgentHarness({ store: createFlakyStore().store, storeDebounceMs: 300 });
     const { token } = await harness.issue(await harness.issuer.token("ada"), "write");
     const reply = await fetch(`${harness.base}/api/v1/boards/alpha/notes`, {
       method: "POST",
@@ -45,7 +45,8 @@ describe("req-001-idle-unload: a board that nobody uses leaves memory", () => {
       body: JSON.stringify({ x: 1, y: 1, text: "agent" }),
     });
     expect(reply.status).toBe(201);
-    await loaded(0);
+    // The board waits for the store of the edit (ADR-0129).
+    await loaded(0, 3000);
 
     const stream = openStream(harness, token);
     await stream.opened;

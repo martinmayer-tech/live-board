@@ -38,3 +38,5 @@ ADR-0023 caps each agent token at 20 calls a second, and one person may hold 50 
 **Negative:** on a board near 4 MiB, the agents of one person get 2 or 3 edits a second.
 
 **Risks:** event streams still send every note to every stream. Entry 0000111 holds that work.
+
+**Note (2026-12-31):** ADR-0129 keeps a working copy, so only the first agent edit counts the whole board.

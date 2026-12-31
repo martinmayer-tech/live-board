@@ -10,6 +10,7 @@ import { closeAtExpiry } from "./expiry.ts";
 import { BoardRefused } from "./membership.ts";
 import { authoriseAgent, recheckAgent, type AgentIdentity, type BoardRouteOptions } from "./board-routes.ts";
 import { pathOf, refuseUpgrade, RouteError } from "./http.ts";
+import { ANONYMOUS_ID, createConnectionCount } from "./limits.ts";
 
 /** At most 10 stream messages per second. The last change in a window always goes out (ADR-0023). */
 export const STREAM_INTERVAL_MS = 100;
@@ -17,6 +18,70 @@ export const STREAM_INTERVAL_MS = 100;
 const MAX_INBOUND_BYTES = 1024;
 /** Open streams one agent token may hold (ADR-0029). */
 export const MAX_STREAMS_PER_TOKEN = 5;
+
+/** Open streams that all agent tokens of one person may hold (ADR-0130). */
+export const MAX_STREAMS_PER_OWNER = 25;
+/** A reader that leaves this much unread gets no more lists until it catches up (ADR-0130). */
+export const MAX_UNREAD_BYTES = 1024 * 1024;
+
+/** The part of a socket that a feed needs. */
+export interface FeedSocket {
+  readonly bufferedAmount: number;
+  send(data: string): void;
+}
+
+export interface BoardFeed {
+  /** Sends the list to a new stream at once, and each later one with the others. */
+  join(socket: FeedSocket): void;
+  /** True once no stream is left. */
+  leave(socket: FeedSocket): boolean;
+}
+
+/** Builds the message of a board once in each window, for every stream on it (ADR-0130). */
+export function createBoardFeed(doc: Y.Doc, build: (doc: Y.Doc) => string): BoardFeed {
+  const sockets = new Set<FeedSocket>();
+  /** The streams that lack the latest list. */
+  const behind = new Set<FeedSocket>();
+  let message: string | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastSent = 0;
+  const schedule = (): void => {
+    timer ??= setTimeout(send, Math.max(0, lastSent + STREAM_INTERVAL_MS - Date.now()));
+  };
+  function send(): void {
+    timer = undefined;
+    lastSent = Date.now();
+    for (const socket of behind) {
+      if (socket.bufferedAmount > MAX_UNREAD_BYTES) continue;
+      behind.delete(socket);
+      socket.send((message ??= build(doc)));
+    }
+    // A slow reader gets the latest list once it has read the older ones.
+    if (behind.size > 0) schedule();
+  }
+  const onUpdate = (): void => {
+    message = undefined;
+    for (const socket of sockets) behind.add(socket);
+    schedule();
+  };
+  return {
+    join(socket) {
+      if (sockets.size === 0) doc.on("update", onUpdate);
+      sockets.add(socket);
+      socket.send((message ??= build(doc)));
+    },
+    leave(socket) {
+      sockets.delete(socket);
+      behind.delete(socket);
+      if (sockets.size > 0) return false;
+      doc.off("update", onUpdate);
+      message = undefined;
+      clearTimeout(timer);
+      timer = undefined;
+      return true;
+    },
+  };
+}
 
 /** Keeps a board loaded while a stream follows it. */
 export interface BoardFollow {
@@ -63,8 +128,11 @@ export function createEventStreams(options: EventStreamOptions): EventStreams {
   const byToken = new Map<string, Set<WebSocket>>();
   // Each stream of a board, with the record of its token.
   const byBoard = new Map<string, Map<WebSocket, AgentIdentity["record"]>>();
-  // Upgrades past the checks but not yet open, so parallel upgrades count towards the cap.
-  const pending = new Map<string, number>();
+  // Streams per token and per person. An upgrade past the checks counts at once, so parallel upgrades can't pass the caps.
+  const perToken = createConnectionCount(MAX_STREAMS_PER_TOKEN);
+  const perOwner = createConnectionCount(MAX_STREAMS_PER_OWNER);
+  // One feed for each document, since a board that resets gets a new one.
+  const feeds = new Map<Y.Doc, BoardFeed>();
 
   function start(socket: WebSocket, agent: AgentIdentity, documentName: string): void {
     const tokenId = agent.record.id;
@@ -77,18 +145,6 @@ export function createEventStreams(options: EventStreamOptions): EventStreams {
     options.logger.info({ tokenId, documentName }, "agent stream open");
 
     let follow: BoardFollow | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let lastSent = 0;
-    const sendNotes = () => {
-      timer = undefined;
-      lastSent = Date.now();
-      if (follow && socket.readyState === socket.OPEN) socket.send(JSON.stringify({ type: "notes", notes: listOpenNotes(follow.doc) }));
-    };
-    const onUpdate = () => {
-      if (timer) return;
-      timer = setTimeout(sendNotes, Math.max(0, lastSent + STREAM_INTERVAL_MS - Date.now()));
-    };
-
     let closed = false;
     // A bad frame raises an error on this socket alone. Without a listener it would stop the process.
     socket.on("error", (err) => {
@@ -105,8 +161,7 @@ export function createEventStreams(options: EventStreamOptions): EventStreams {
       if (sockets.size === 0) byToken.delete(tokenId);
       boardSockets.delete(socket);
       if (boardSockets.size === 0) byBoard.delete(documentName);
-      if (timer) clearTimeout(timer);
-      follow?.doc.off("update", onUpdate);
+      if (follow && feeds.get(follow.doc)?.leave(socket)) feeds.delete(follow.doc);
       void follow?.close();
       options.logger.info({ tokenId, documentName }, "agent stream closed");
     });
@@ -116,8 +171,9 @@ export function createEventStreams(options: EventStreamOptions): EventStreams {
       .then((opened) => {
         if (closed) return opened.close();
         follow = opened;
-        opened.doc.on("update", onUpdate);
-        sendNotes();
+        const feed = feeds.get(opened.doc) ?? createBoardFeed(opened.doc, (doc) => JSON.stringify({ type: "notes", notes: listOpenNotes(doc) }));
+        feeds.set(opened.doc, feed);
+        feed.join(socket);
       })
       .catch((err: unknown) => {
         if (err instanceof RouteError) return socket.close(4000 + err.status, err.code);
@@ -139,25 +195,23 @@ export function createEventStreams(options: EventStreamOptions): EventStreams {
         refuseUpgrade(socket, err instanceof RouteError ? err : new RouteError(500, "internal"));
         return true;
       }
-      const tokenId = agent.record.id;
-      const held = (byToken.get(tokenId)?.size ?? 0) + (pending.get(tokenId) ?? 0);
-      if (held >= MAX_STREAMS_PER_TOKEN) {
+      const { id: tokenId, ownerId } = agent.record;
+      // A client that left during the checks never closes again, so its place would never come back.
+      if (socket.destroyed) return true;
+      // A failed handshake never opens a stream, so the close of the raw socket frees the place in every case.
+      const tokenFits = perToken.open(tokenId);
+      const ownerFits = ownerId === ANONYMOUS_ID || perOwner.open(ownerId);
+      const release = () => {
+        perToken.close(tokenId);
+        if (ownerId !== ANONYMOUS_ID) perOwner.close(ownerId);
+      };
+      if (!tokenFits || !ownerFits) {
+        release();
         refuseUpgrade(socket, new RouteError(429, "too-many-streams"));
         return true;
       }
-      pending.set(tokenId, (pending.get(tokenId) ?? 0) + 1);
-      // A failed handshake never calls back, so a socket close also releases the slot. Each runs once.
-      let released = false;
-      const release = () => {
-        if (released) return;
-        released = true;
-        const left = (pending.get(tokenId) ?? 1) - 1;
-        if (left > 0) pending.set(tokenId, left);
-        else pending.delete(tokenId);
-      };
       socket.once("close", release);
       server.handleUpgrade(request, socket, head, (ws) => {
-        release();
         start(ws, agent, `board:${route.boardId}`);
         // A revoke or removal between the first check and the registration closed nothing, so check again (ADR-0053).
         recheckAgent(request, `board:${route.boardId}`, options.routes).catch((err: unknown) => {

@@ -13,7 +13,7 @@ import { createHistoryReset, DEFAULT_HISTORY, type HistorySettings } from "./his
 import { handleItemRoute } from "./item-routes.ts";
 import { handleBoardRoute, tooManyRequests, type AgentIdentity, type BoardAccess, type BoardRouteOptions } from "./board-routes.ts";
 import { pathOf, refuseUpgrade, RouteError, sendError } from "./http.ts";
-import { applyAgentEdit } from "./agent-edit.ts";
+import { applyAgentEdit, createBoardCopies } from "./agent-edit.ts";
 import { ANONYMOUS, AuthUnavailable, createTokenCheck, Unauthorised, type AuthSettings, type ConnectionUser } from "./auth.ts";
 import { createByteBudget, createConnectionCount, createSizeCap, createSyncRequestCheck, createWarnOnce, MAX_BOARD_BYTES } from "./limits.ts";
 import { BoardRefused, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
@@ -59,6 +59,8 @@ export interface SyncServerOptions {
   storeRetryMs?: number;
   /** How long a board rests before a store. Defaults to DEBOUNCE_MS. Tests set a short wait. */
   storeDebounceMs?: number;
+  /** Update bytes per person in each window. Defaults to SYNC_BYTES_PER_PERSON. Tests set a small number. */
+  syncBytes?: number;
   /** When a board history is rebuilt (ADR-0078). Unset fields take the defaults. */
   history?: Partial<HistorySettings>;
 }
@@ -80,6 +82,8 @@ const SYNC_UPDATE = 2;
 /** Sync requests per socket, and per person across sockets, in each 10-second window (ADR-0090). */
 const SYNC_REQUESTS_PER_SOCKET = 10;
 const SYNC_REQUESTS_PER_PERSON = 30;
+/** Update bytes per person in the same window. Eight boards at the size cap fit (ADR-0130). */
+const SYNC_BYTES_PER_PERSON = 32 * 1024 * 1024;
 const SYNC_REQUEST_WINDOW_MS = 10_000;
 /** Board connections per socket and per person (ADR-0090). */
 const MAX_CONNECTIONS_PER_SOCKET = 8;
@@ -222,6 +226,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
+  const syncBytes = createByteBudget(options.syncBytes ?? SYNC_BYTES_PER_PERSON, SYNC_REQUEST_WINDOW_MS);
+  const copies = createBoardCopies();
   // With auth off, everyone shares one id, so the owner limits stay out (ADR-0090).
   const checkBytes = ({ record }: AgentIdentity): void => {
     if (record.ownerId !== ANONYMOUS.userId && !ownerBytes.open(record.ownerId)) throw tooManyRequests();
@@ -495,18 +501,17 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       checkBytes(agent);
       const connection = await hocuspocus.hocuspocus.openDirectConnection(documentName, { user: agentUser(agent) });
       try {
-        const document = connection.document;
-        if (!document) throw new Error("direct connection closed");
-        return await applyAgentEdit(document, change, {
+        return await applyAgentEdit(copies, change, {
           isResetting: () => history.resetting.has(documentName),
           beforeCopy: () => checkBytes(agent),
-          onCopy: (bytes) => ownerBytes.charge(agent.record.ownerId, bytes),
+          onCost: (bytes) => ownerBytes.charge(agent.record.ownerId, bytes),
           allowsSize,
           transact: (apply) => connection.transact(apply),
           onTooLarge: () => logger.warn({ documentName, reason: BOARD_TOO_LARGE.reason }, "refused"),
         });
       } finally {
-        await connection.disconnect();
+        // The board stays loaded until its store ran, as after a person's edit. More edits then share one store (ADR-0129).
+        await connection.disconnect({ unloadImmediately: false });
       }
     },
   };
@@ -727,6 +732,16 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         return Promise.reject(new Refusal({ code: RATE_LIMITED_CODE, reason }));
       }
       if (type !== SYNC_STEP_2 && type !== SYNC_UPDATE) return Promise.resolve();
+      // Each update costs time even when the board refuses it or holds it already (ADR-0130).
+      const sender = (context as { user?: ConnectionUser } | undefined)?.user ?? ANONYMOUS;
+      const senderId = sender.ownerId ?? sender.userId;
+      if (senderId !== ANONYMOUS.userId) {
+        if (!syncBytes.open(senderId)) {
+          warnOnce(connection, "refused", { documentName, reason: "sync-rate-limited" });
+          return Promise.reject(new Refusal({ code: RATE_LIMITED_CODE, reason: "sync-rate-limited" }));
+        }
+        syncBytes.charge(senderId, payload.byteLength);
+      }
       if (history.resetting.has(documentName)) {
         warnOnce(connection, "refused", { documentName, reason: BOARD_RESET.reason });
         return Promise.reject(new Refusal(BOARD_RESET));

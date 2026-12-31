@@ -30,7 +30,7 @@ export function createRateCap(limit: number, windowMs = 1000, now: () => number 
 }
 
 /** The id every client shares with auth off. It skips the person caps, so a local stack keeps working. */
-const ANONYMOUS_ID = "anonymous";
+export const ANONYMOUS_ID = "anonymous";
 
 /** Why a sync request gets no reply (ADR-0090). */
 export type SyncRefusal = "sync-rate-limited" | "slow-reader";
