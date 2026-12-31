@@ -7,6 +7,7 @@ import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type Board
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import type { AgentTokenStore } from "./token-store.ts";
+import { expiredVersions, MAX_NAMED_VERSIONS, VERSION_EVERY_MS, type BoardVersion, type VersionStore } from "./versions.ts";
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations/", import.meta.url));
 const MIGRATION_FILE = /^(\d{4})-[a-z0-9-]+\.sql$/;
@@ -34,6 +35,8 @@ export interface BoardStore {
   members: MembershipStore;
   /** The pictures of each board (ADR-0120). Optional for stores that predate them. */
   pictures?: PictureStore;
+  /** Older states of each board (ADR-0133). Optional for stores that predate them. */
+  versions?: VersionStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -304,6 +307,70 @@ function postgresPictures(pool: pg.Pool): PictureStore {
   };
 }
 
+interface VersionRow {
+  id: string;
+  name: string;
+  author_id: string | null;
+  author: string;
+  created_at: Date;
+}
+
+const VERSION_COLUMNS = "id, name, author_id, author, created_at";
+const versionOf = ({ id, name, author_id, author, created_at }: VersionRow): BoardVersion => ({ id, name, authorId: author_id, author, createdAt: created_at });
+
+/** Deletes the automatic versions of a board that no rule keeps. */
+async function trimVersions(client: Pick<pg.PoolClient, "query">, board: string): Promise<void> {
+  const { rows } = await client.query<{ id: string; created_at: Date }>("SELECT id, created_at FROM board_versions WHERE board = $1 AND name = ''", [board]);
+  const expired = expiredVersions(rows.map(({ id, created_at }) => ({ id, createdAt: created_at })));
+  // Someone may name a version meanwhile, which keeps it.
+  if (expired.length) await client.query("DELETE FROM board_versions WHERE id = ANY($1) AND name = ''", [expired]);
+}
+
+function postgresVersions(pool: pg.Pool): VersionStore {
+  /** Runs `work` alone for the board, with room for one more name or not. */
+  const underCap = <T>(board: string, work: (client: pg.PoolClient, isFull: boolean) => Promise<T>) =>
+    transact(pool, async (client) => {
+      await lockKey(client, `versions:${board}`);
+      const named = await client.query<{ count: string }>("SELECT count(*) FROM board_versions WHERE board = $1 AND name <> ''", [board]);
+      return { commit: true, result: await work(client, Number(named.rows[0]?.count) >= MAX_NAMED_VERSIONS) };
+    });
+  return {
+    async list(board) {
+      const { rows } = await pool.query<VersionRow>(`SELECT ${VERSION_COLUMNS} FROM board_versions WHERE board = $1 ORDER BY created_at DESC, id`, [board]);
+      return rows.map(versionOf);
+    },
+    async state(board, id) {
+      const { rows } = await pool.query<{ state: Buffer }>("SELECT state FROM board_versions WHERE board = $1 AND id = $2", [board, id]);
+      return rows[0]?.state ?? null;
+    },
+    add: (board, state, name, author) =>
+      underCap<BoardVersion | "full">(board, async (client, isFull) => {
+        if (name && isFull) return "full";
+        const { rows } = await client.query<VersionRow>(`INSERT INTO board_versions (board, name, author_id, author, state) VALUES ($1, $2, $3, $4, $5) RETURNING ${VERSION_COLUMNS}`, [
+          board,
+          name,
+          author.userId,
+          memberName(author.name),
+          Buffer.from(state),
+        ]);
+        await trimVersions(client, board);
+        return versionOf(rows[0] as VersionRow);
+      }),
+    rename: (board, id, name, author) =>
+      underCap<"done" | "full" | "not-found">(board, async (client, isFull) => {
+        const { rows } = await client.query<{ name: string }>("SELECT name FROM board_versions WHERE board = $1 AND id = $2", [board, id]);
+        if (!rows[0]) return "not-found";
+        if (!rows[0].name && isFull) return "full";
+        await client.query("UPDATE board_versions SET name = $2, author_id = $3, author = $4 WHERE id = $1", [id, name, author.userId, memberName(author.name)]);
+        return "done";
+      }),
+    async remove(board, id, authorId) {
+      const result = await pool.query("DELETE FROM board_versions WHERE board = $1 AND id = $2 AND name <> '' AND ($3::text IS NULL OR author_id = $3)", [board, id, authorId ?? null]);
+      return result.rowCount === 1;
+    },
+  };
+}
+
 async function migrate(pool: pg.Pool, logger: Logger): Promise<void> {
   const files = (await readdir(MIGRATIONS_DIR)).filter((file) => MIGRATION_FILE.test(file)).sort();
   const client = await pool.connect();
@@ -362,6 +429,14 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
   }
   const storeSql = `INSERT INTO board_documents (name, state, updated_at, title) VALUES ($1, $2, now(), COALESCE($3::text, ''))
          ON CONFLICT (name) DO UPDATE SET state = EXCLUDED.state, updated_at = now(), title = COALESCE($3::text, board_documents.title)`;
+  // One statement sees the row as it was before, so the version holds what this store replaces (ADR-0133).
+  const storeAndKeepSql = `WITH kept AS (
+      INSERT INTO board_versions (board, state, created_at)
+      SELECT name, state, updated_at FROM board_documents AS d
+      WHERE name = $1 AND NOT EXISTS (
+        SELECT 1 FROM board_versions WHERE board = $1 AND name = '' AND created_at > d.updated_at - $4 * interval '1 millisecond'
+      ) RETURNING id
+    ) ${storeSql} RETURNING (SELECT count(*) FROM kept) AS kept`;
   return {
     async fetch(name) {
       const result = await pool.query<{ state: Buffer }>("SELECT state FROM board_documents WHERE name = $1", [name]);
@@ -369,7 +444,9 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
       return row ? new Uint8Array(row.state) : null;
     },
     async store(name, state, title) {
-      await pool.query(storeSql, [name, Buffer.from(state), title ?? null]);
+      const { rows } = await pool.query<{ kept: string }>(storeAndKeepSql, [name, Buffer.from(state), title ?? null, VERSION_EVERY_MS]);
+      // The board is safe by now. Versions that stay too long go with the next one.
+      if (rows[0]?.kept === "1") await trimVersions(pool, name).catch((err: unknown) => logger.warn({ err, documentName: name }, "old versions stay"));
     },
     async summaries(names) {
       const result = await pool.query<{ name: string; title: string; updated_at: Date }>("SELECT name, title, updated_at FROM board_documents WHERE name = ANY($1)", [names]);
@@ -398,6 +475,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("DELETE FROM board_documents WHERE name = ANY($1)", [boards]);
         await client.query("DELETE FROM board_history_archive WHERE name = ANY($1)", [boards]);
         await client.query("DELETE FROM board_pictures WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_versions WHERE board = ANY($1)", [boards]);
         return { commit: true, result: boards };
       });
       return names.length;
@@ -405,6 +483,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     agentTokens: postgresTokenStore(pool),
     members: postgresMembership(pool),
     pictures: postgresPictures(pool),
+    versions: postgresVersions(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

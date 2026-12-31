@@ -233,6 +233,8 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `find-bar`, `find-words`, `find-count`, `find-next` | Search on the board | The person opened the search |
 | `talk-bar`, `talk-words`, `talk-send`, `my-words` | Words and reactions | The person opened the bar |
 | `find`, `talk`, `map` | Buttons for search, talk, and the small map | Always |
+| `history` | Button for the version history | Always |
+| `versions`, `version-stage`, `version`, `version-back`, `version-copy`, `versions-close` | The window of the history | The person opened it |
 | `small-map` | Map of the whole board | The person turned it on |
 | `remote-area` | Frame around the selection of another person | A peer has a selection |
 | `reaction` | Rising emoji | A person reacted in the last 2 seconds |

@@ -1232,3 +1232,138 @@ textarea:focus-visible {
     display: none;
   }
 }
+
+/* The history covers the window: the chosen version at the left, and the list at the right. */
+.versions {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.versions[open] {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  grid-template-rows: 100%;
+}
+
+.version-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.versions aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.versions header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.versions h2,
+.versions h3,
+.versions p,
+.versions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.versions h2 {
+  font-size: 16px;
+}
+
+.versions h3 {
+  padding: 10px 8px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.versions p {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.versions p[role="alert"] {
+  color: var(--danger);
+}
+
+.name-form {
+  display: flex;
+  gap: 6px;
+}
+
+.name-form input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.version-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.version {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.version:hover {
+  background: var(--surface-sunken);
+}
+
+.version[aria-current="true"] {
+  background: var(--accent-tint);
+}
+
+.version span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.versions footer {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .versions[open] {
+    grid-template-columns: 100%;
+    grid-template-rows: 40% 60%;
+  }
+
+  .versions aside {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}

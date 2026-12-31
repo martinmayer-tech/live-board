@@ -6,6 +6,9 @@ import { apiBaseFrom } from "./agent-tokens.ts";
 import { authConfig, createUserManager, displayName, useAuth, type AuthConfig } from "./auth.ts";
 import { readBoardFile } from "./board-export.ts";
 import { createBoardList, createBoardRemoval, forgetBoard, recentBoards, rememberBoard, type BoardEntry } from "./board-list.ts";
+import { BoardVersions } from "./board-versions.ts";
+import { VersionHistory } from "./VersionHistory.tsx";
+import { Icon } from "./Icon.tsx";
 import { BoardTitle } from "./BoardTitle.tsx";
 import { HomePage } from "./HomePage.tsx";
 import { startCopy, startNewBoard, takeCopy, takeTemplate } from "./new-board.ts";
@@ -78,11 +81,13 @@ interface BoardProps {
   me: Author;
   pictures: BoardPictures;
   boardName: string;
+  /** The sign-in token, for the routes of the board. Missing with sign-in off. */
+  token: SyncAuth["token"] | undefined;
   /** Runs with the name of the board, now and after each change of it. */
   onTitle: ((title: string) => void) | undefined;
 }
 
-function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardProps) {
+function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: BoardProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
@@ -93,6 +98,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
   const notice = connectionNotice(status, refusal, location.origin);
   const reapplied = useSyncExternalStore(sync.subscribeReapplied, sync.reapplied);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [versions, setVersions] = useState<BoardVersions | null>(null);
+  const openVersions = () => setVersions(new BoardVersions(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), boardName, me, token));
+  useEffect(() => () => versions?.destroy(), [versions]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -294,8 +302,15 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
           <SmallMap editor={tools.editor} peers={tools.peers} />
           <Comments comments={tools.comments} editor={tools.editor} />
           <SessionBar session={tools.session} editor={tools.editor}>
-            <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle} />
+            <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle}>
+              <button type="button" className="icon-button" data-testid="history" aria-label="Version history" title="Version history" onClick={openVersions}>
+                <Icon name="history" />
+              </button>
+            </BoardTitle>
           </SessionBar>
+          {versions && (
+            <VersionHistory versions={versions} editor={tools.editor} pictures={pictures} readOnly={viewOnly} onClose={() => setVersions(null)} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
+          )}
         </>
       )}
       <VoiceBar voice={voice} awareness={sync.provider.awareness} />
@@ -402,7 +417,7 @@ function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
       created.destroy();
     };
   }, [boardName, auth, onOpened, voice, reset?.generation, reset?.pending]);
-  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} onTitle={onTitle} /> : null;
+  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} token={auth?.token} onTitle={onTitle} /> : null;
 }
 
 /** Sends the view of a page whose pointer is elsewhere, well inside the limit of the server (ADR-0009). */

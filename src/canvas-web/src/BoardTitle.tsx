@@ -1,10 +1,10 @@
 import { MAX_TITLE_LENGTH, META_ROOT, readTitle, setTitle } from "board-model";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { Icon } from "./Icon.tsx";
 
-/** The way home, and the name of the board, which everyone but a viewer can change. */
-export function BoardTitle({ doc, readOnly, onTitle }: { doc: Y.Doc; readOnly: boolean; onTitle: ((title: string) => void) | undefined }) {
+/** The way home, and the name of the board, which everyone but a viewer can change. `children` follow the name. */
+export function BoardTitle({ doc, readOnly, onTitle, children }: { doc: Y.Doc; readOnly: boolean; onTitle: ((title: string) => void) | undefined; children?: ReactNode }) {
   const subscribe = useCallback((listener: () => void) => {
     const meta = doc.getMap(META_ROOT);
     meta.observe(listener);
@@ -39,6 +39,7 @@ export function BoardTitle({ doc, readOnly, onTitle }: { doc: Y.Doc; readOnly: b
           }}
         />
       )}
+      {children}
     </div>
   );
 }

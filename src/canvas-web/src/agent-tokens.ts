@@ -42,10 +42,10 @@ async function refusal(response: Response): Promise<TokenApiError> {
 
 const browserFetch: FetchFn = (url, init) => fetch(url, init);
 
-/** Builds a call to the `sync-server` routes with the person's sign-in token. A refusal throws TokenApiError. */
-export function createApiCall(base: string, accessToken: () => Promise<string>, fetchFn: FetchFn = browserFetch) {
+/** Builds a call to the `sync-server` routes with the person's sign-in token, if there is one. A refusal throws TokenApiError. */
+export function createApiCall(base: string, accessToken: (() => Promise<string>) | undefined, fetchFn: FetchFn = browserFetch) {
   return async (path: string, method: string, body?: unknown): Promise<Response> => {
-    const headers: Record<string, string> = { Authorization: `Bearer ${await accessToken()}` };
+    const headers: Record<string, string> = accessToken ? { Authorization: `Bearer ${await accessToken()}` } : {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const response = await fetchFn(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!response.ok) throw await refusal(response);

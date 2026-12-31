@@ -138,6 +138,7 @@
 | [ADR-0130](adr/0130-limits-on-streams-and-update-bytes.md) | Limits on streams and update bytes | accepted |
 | [ADR-0131](adr/0131-what-people-need-first.md) | What people need first | accepted |
 | [ADR-0132](adr/0132-search-map-and-short-words.md) | Search, a small map, and short words | accepted |
+| [ADR-0133](adr/0133-versions-that-the-server-keeps.md) | Versions that the server keeps by itself | accepted |
 
 ## Status key
 

@@ -23,6 +23,8 @@ import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
 import { createPresenceStamp } from "./presence.ts";
 import type { ProximityClient } from "./proximity.ts";
+import { handleVersionRoute } from "./version-routes.ts";
+import { createMemoryVersions, type MemoryVersions } from "./versions.ts";
 import { handleSpaceTicketRoute } from "./space-ticket-route.ts";
 import type { BoardStore, BoardSummary } from "./storage.ts";
 import { handleTokenRoute } from "./token-routes.ts";
@@ -143,11 +145,13 @@ const BOARD_LISTS_PER_MINUTE = 60;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
 const PICTURE_ADDS_PER_MINUTE = 60;
 const PICTURE_READS_PER_MINUTE = 1200;
+/** Each read of a version can carry a board at its cap (ADR-0133). */
+const VERSION_REQUESTS_PER_MINUTE = 60;
 
 /** Where board states rest between loads: PostgreSQL, or a map in this process. */
 type BoardStates = Pick<BoardStore, "fetch" | "store" | "reset" | "summaries">;
 
-function createMemoryBoardStates(): BoardStates {
+function createMemoryBoardStates(versions: MemoryVersions): BoardStates {
   const states = new Map<string, Uint8Array>();
   const summaries = new Map<string, BoardSummary>();
   return {
@@ -155,6 +159,8 @@ function createMemoryBoardStates(): BoardStates {
       return Promise.resolve(states.get(name) ?? null);
     },
     store(name, state, title = "") {
+      const [before, at] = [states.get(name), summaries.get(name)?.updatedAt];
+      if (before && at) versions.keep(name, before, at);
       states.set(name, state);
       summaries.set(name, { title, updatedAt: new Date() });
       return Promise.resolve();
@@ -201,7 +207,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   // With auth off, every client is one anonymous user, so nobody owns a board (ADR-0093).
   const members = "disabled" in options.auth ? undefined : (options.members ?? store?.members ?? createMemoryMembership());
   // Without PostgreSQL, board states live in a map until the process ends (ADR-0027).
-  const boards: BoardStates = store ?? createMemoryBoardStates();
+  const memoryVersions = createMemoryVersions();
+  const boards: BoardStates = store ?? createMemoryBoardStates(memoryVersions);
+  const versions = store ? store.versions : memoryVersions;
   // Boards whose last store failed. They stay loaded until a store works (ADR-0038).
   const unstored = new Set<string>();
   let stopping = false;
@@ -223,6 +231,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const pictures = store?.pictures ?? createMemoryPictures();
   const allowPictureAdd = createKeyRateCap(PICTURE_ADDS_PER_MINUTE, 60_000);
   const allowPictureRead = createKeyRateCap(PICTURE_READS_PER_MINUTE, 60_000);
+  const allowVersionRequest = createKeyRateCap(VERSION_REQUESTS_PER_MINUTE, 60_000);
   const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
@@ -663,6 +672,20 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         logger,
       };
       if (await handlePictureRoute(request, response, pictureRoutes)) return responseSent();
+      const versionRoutes = {
+        versions,
+        members,
+        checkPerson: checkToken,
+        allowedOrigins,
+        allowRequest: allowVersionRequest,
+        // An open board holds more than its last store.
+        current: async (documentName: string) => {
+          const document = hocuspocus.hocuspocus.documents.get(documentName);
+          return document ? Y.encodeStateAsUpdate(document) : boards.fetch(documentName);
+        },
+        logger,
+      };
+      if (await handleVersionRoute(request, response, versionRoutes)) return responseSent();
       const ticketRoute = {
         proximity: options.proximity,
         members,

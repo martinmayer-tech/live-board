@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { elementsRoot, isElementKind, readElement, rulesOf, writeFields, createElement } from "./elements.ts";
+import { ELEMENTS_ROOT, elementsRoot, isElementKind, readElement, rulesOf, writeFields, createElement } from "./elements.ts";
 import type { BoardElement } from "./elements.ts";
 import { copyComments } from "./comments.ts";
 import { META_ROOT, readTitle, setTitle } from "./title.ts";
@@ -20,6 +20,21 @@ function copyText(source: Y.Text, target: Y.Text): void {
     delta.push({ insert, attributes: Object.fromEntries(marks) });
   }
   target.applyDelta(delta);
+}
+
+/** Copies the known fields of a note that a page can draw. */
+function copyNote(id: string, source: unknown, target: Y.Map<Y.Map<unknown>>): void {
+  if (!(source instanceof Y.Map)) return;
+  const note = readNote(id, source as Y.Map<unknown>);
+  if (!note) return;
+  const copy = new Y.Map<unknown>();
+  target.set(id, copy);
+  for (const key of PLAIN_FIELDS) copy.set(key, note[key]);
+  for (const key of EXTRA_FIELDS) if (note[key] !== undefined) copy.set(key, note[key]);
+  const text = new Y.Text();
+  copy.set("text", text);
+  // The copy reads the stored text, because `readNote` cuts a text past the limit.
+  copyText(source.get("text") as Y.Text, text);
 }
 
 /** Copies the known fields of an element that a page can draw. Text keeps its format marks (ADR-0112). */
@@ -49,19 +64,7 @@ export function rebuildBoard(doc: Y.Doc): Y.Doc {
   next.transact(() => {
     const source = doc.getMap<Y.Map<unknown>>(NOTES_ROOT);
     const target = next.getMap<Y.Map<unknown>>(NOTES_ROOT);
-    source.forEach((value, id) => {
-      if (!(value instanceof Y.Map)) return;
-      const note = readNote(id, value);
-      if (!note) return;
-      const copy = new Y.Map<unknown>();
-      target.set(id, copy);
-      for (const key of PLAIN_FIELDS) copy.set(key, note[key]);
-      for (const key of EXTRA_FIELDS) if (note[key] !== undefined) copy.set(key, note[key]);
-      const text = new Y.Text();
-      copy.set("text", text);
-      // The copy reads the stored text, because `readNote` cuts a text past the limit.
-      copyText(value.get("text") as Y.Text, text);
-    });
+    source.forEach((value, id) => copyNote(id, value, target));
 
     elementsRoot(doc).forEach((value, id) => copyElement(id, value, elementsRoot(next)));
 
@@ -75,6 +78,41 @@ export function rebuildBoard(doc: Y.Doc): Y.Doc {
     next.getMap(META_ROOT).set(RETIRED_KEY, Y.encodeStateVector(clocks));
   });
   return next;
+}
+
+/** What one stored object holds, with the marks in its text. Two objects with the same words look the same. */
+function contentOf(value: unknown): string {
+  if (!(value instanceof Y.Map)) return "";
+  const fields = [...(value as Y.Map<unknown>).entries()].map(([key, field]) => [key, isNoteText(field) ? (field.toDelta() as unknown) : field] as const);
+  return JSON.stringify(fields.sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Makes the objects of `target` those of `source`, and returns how many it changed (ADR-0133). An object that is
+ * the same in both stays untouched, so the edits of others on it stay too. The board name, the comments, and the
+ * session are no objects, so they stay as they are. One transaction holds all of it, so one undo takes it back.
+ */
+export function restoreItems(target: Y.Doc, source: Y.Doc): number {
+  let count = 0;
+  // The rebuilt copy holds only what a page can draw.
+  const wanted = rebuildBoard(source);
+  target.transact(() => {
+    for (const [root, copy] of [[NOTES_ROOT, copyNote], [ELEMENTS_ROOT, copyElement]] as const) {
+      const [now, then] = [target.getMap<Y.Map<unknown>>(root), wanted.getMap<Y.Map<unknown>>(root)];
+      for (const id of [...now.keys()]) {
+        if (then.has(id)) continue;
+        now.delete(id);
+        count++;
+      }
+      then.forEach((value, id) => {
+        if (contentOf(now.get(id)) === contentOf(value)) return;
+        copy(id, value, now);
+        count++;
+      });
+    }
+  });
+  wanted.destroy();
+  return count;
 }
 
 /**
