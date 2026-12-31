@@ -18,6 +18,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Hold the hash, place, and words of a picture, and carry pictures in a board file (0000138).
 - Hold the title of a board (0000139).
 - Give agents objects as plain facts, and turn Mermaid flowcharts into objects (0000140).
+- Read only the objects that changed since the last read (0000141).
 - Validate note input and reject invalid values.
 - List notes and skip malformed entries.
 - Delete a note (0000027 REQ-001).

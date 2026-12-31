@@ -17,6 +17,7 @@ export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteN
 export {
   addItem, byDepth, deleteItems, groupItems, hasText, listItems, movePatch, noteItem, pasteItems, reorderItems, topZ, ungroupItems, updateItems, withGroups,
 } from "./items.ts";
+export { ItemReader } from "./item-reader.ts";
 export type { BoardItem, BoxItem, DepthMove, ItemKind, ItemPatch, NewItem, NoteItem, TextItem } from "./items.ts";
 export {
   CURSOR_LIMIT,

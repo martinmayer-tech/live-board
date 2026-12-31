@@ -118,8 +118,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 104 | 0000137-comments | Comments | People pin a comment thread to a place on the board, reply, and resolve it. | shipped | [#17](https://github.com/martinmayer-tech/live-board/pull/17) |
 | 105 | 0000138-pictures-and-export | Pictures and export | People add pictures, and take a board out as PNG, SVG, or JSON and back in from JSON. | shipped | [#18](https://github.com/martinmayer-tech/live-board/pull/18) |
 | 106 | 0000139-board-home-and-roles | Board home and roles | People find their boards on a home page, name them, and give view-only access. | shipped | [#20](https://github.com/martinmayer-tech/live-board/pull/20) |
-| 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | active | pending |
-| 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | planned | pending |
+| 107 | 0000140-agent-parity | Agent parity | Agents read and write every object through the API and the MCP server. A diagram can come from text. | shipped | [#21](https://github.com/martinmayer-tech/live-board/pull/21) |
+| 108 | 0000141-scale-and-access | Scale and access | A test holds 2,000 objects within a frame budget, and axe-core and keyboard tests cover the board. | active | pending |
 
 ## Change log
 
@@ -352,3 +352,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2026-12-31T11:46:10Z: 0000139-board-home-and-roles set to active (first planned row).
 - 2026-12-31T15:15:08Z: 0000139-board-home-and-roles set to shipped (PR 20).
 - 2026-12-31T15:15:17Z: 0000140-agent-parity set to active (first planned row).
+- 2026-12-31T15:36:46Z: 0000140-agent-parity set to shipped (PR 21).
+- 2026-12-31T15:37:00Z: 0000141-scale-and-access set to active (first planned row).

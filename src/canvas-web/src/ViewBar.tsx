@@ -39,6 +39,9 @@ export function ViewBar({ editor, pictures, snapshot, name }: ShareProps) {
           <Icon name="play" />
         </button>
       )}
+      <button type="button" className="icon-button" data-testid="keys" aria-label="Keys" aria-haspopup="dialog" aria-keyshortcuts="?" title="Keys (?)" onClick={() => editor.showHelp(true)}>
+        <Icon name="keyboard" />
+      </button>
       <ShareMenu editor={editor} pictures={pictures} snapshot={snapshot} name={name} />
       {playing && <Player editor={editor} pictures={pictures} onClose={() => setPlaying(false)} />}
     </div>

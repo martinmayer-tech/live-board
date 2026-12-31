@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text, type TextStyleOptions, type Texture } from "pixi.js";
 import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
+import { mostTextHeight } from "./board-sight.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk, type InkItem } from "./ink-line.ts";
 import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
@@ -84,10 +85,13 @@ function drawNote(note: NoteItem, resolution: number): Container[] {
     y: NOTE_PADDING,
     resolution,
   });
+  const body = card().fill(note.colour).stroke({ width: 1, color: 0x1a1a1a, alpha: 0.12, alignment: 1 });
+  // Each mask stops the renderer from drawing objects together, so text that surely fits goes without (ADR-0123).
+  if (mostTextHeight(note.text, note.fontSize, note.w - 2 * NOTE_PADDING) <= note.h - NOTE_PADDING) return [body, text];
   // The mask keeps long text inside the note (ADR-0059). The editor shows the full text.
   const mask = card().fill(0xffffff);
   text.mask = mask;
-  return [card().fill(note.colour).stroke({ width: 1, color: 0x1a1a1a, alpha: 0.12, alignment: 1 }), text, mask];
+  return [body, text, mask];
 }
 
 export function labelStyle(item: Labelled): TextStyleOptions {

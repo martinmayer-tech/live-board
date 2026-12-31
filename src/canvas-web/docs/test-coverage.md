@@ -115,3 +115,5 @@ For 0000138, `src/test-req-001-pictures.test.ts` covers uploads, retries, drops,
 For 0000139, `src/test-req-001-home-page.test.ts` and `src/test-req-002-view-only.test.ts` cover the list, the recent boards, and every command of a viewer. `e2e/test-req-001-home-page.spec.ts` holds 2 tests. One test in `e2e-auth/test-req-004-board-members.spec.ts` changes a role. `src/test-req-001-home-and-session-controls.test.ts` presses the buttons of the home page, the comments, and the session bar.
 
 For 0000140, `src/test-req-002-diagram-page.test.ts` holds 2 tests for the dialog and the paste. `e2e/test-req-002-diagram-page.spec.ts` holds 1 test.
+
+For 0000141, `src/test-req-001-board-sight.test.ts` holds 5 tests, `src/test-req-002-keyboard-only.test.ts` holds 10, and `src/test-req-003-smooth-board-view.test.ts` holds 7 more. `e2e/test-req-001-large-board.spec.ts` holds 1 test, and `e2e/test-req-003-axe.spec.ts` holds 2.

@@ -8,6 +8,8 @@ export type KeyCommand =
   | { do: "tool"; tool: Tool }
   | { do: "order"; move: DepthMove }
   | { do: "nudge"; dx: number; dy: number }
+  | { do: "size"; dw: number; dh: number }
+  | { do: "help" }
   | { do: "cycle"; by: 1 | -1 }
   | { do: "grow"; side: Side };
 
@@ -39,6 +41,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
 
 const ARROWS: Readonly<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const FAST_NUDGE = 10;
+const SIZE_STEP = 10;
 const GROW: Readonly<Record<string, Side>> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" };
 
 function withControl(key: string, shift: boolean): KeyCommand | null {
@@ -59,6 +62,7 @@ function alone(key: string): KeyCommand | null {
   if (key === "-") return { do: "zoomOut" };
   if (key === "0") return { do: "zoomReset" };
   if (key === "1") return { do: "zoomFit" };
+  if (key === "?") return { do: "help" };
   const tool = TOOL_KEYS[key];
   return tool ? { do: "tool", tool } : null;
 }
@@ -81,10 +85,30 @@ function onSelection(key: string, press: KeyPress): KeyCommand | null {
 export function keyCommand(press: KeyPress, selected: number): KeyCommand | null {
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
   if (press.ctrlKey || press.metaKey) return withControl(key, press.shiftKey === true);
-  if (press.altKey) return null;
+  if (press.altKey) {
+    const arrow = selected ? ARROWS[key] : undefined;
+    return arrow ? { do: "size", dw: arrow[0] * SIZE_STEP, dh: arrow[1] * SIZE_STEP } : null;
+  }
   const action = selectionKey(key, selected);
   if (action) return { do: action };
   if (key === "Escape") return { do: "tool", tool: { name: "select" } };
   if (key === "Enter") return { do: selected ? "edit" : "cycle", ...(selected ? {} : { by: 1 }) } as KeyCommand;
   return (selected ? onSelection(key, press) : null) ?? alone(key);
 }
+
+/** The help page of the keys. A Mac uses Command in place of Ctrl. */
+export const keyHelp = (): readonly { title: string; keys: readonly (readonly [keys: string, does: string])[] }[] => [
+  {
+    title: "Tools",
+    keys: [["V", "Select"], ["H", "Move around"], ["N", "Sticky note"], ["T", "Text"], ["R", "Rectangle"], ["O", "Ellipse"], ["D", "Diamond"], ["L", "Connector"], ["F", "Frame"], ["C", "Comment"], ["P", "Pen"], ["M", "Highlighter"], ["E", "Eraser"], ["S", "Stamp"], ["Enter", "Place the object of the tool in the middle"]],
+  },
+  {
+    title: "Find and select",
+    keys: [["Enter", "Select the nearest object"], ["Tab", "Next object"], ["Shift + Tab", "Previous object"], ["Ctrl + A", "Select everything"], ["Escape", "Select nothing"]],
+  },
+  {
+    title: "Change",
+    keys: [["Enter", "Write in the object"], ["Arrows", "Move"], ["Shift + arrows", "Move ten times as far"], ["Alt + arrows", "Change the size"], ["Ctrl + arrows", "Add a connected copy"], ["Ctrl + D", "Duplicate"], ["Ctrl + G", "Group"], ["Ctrl + Shift + G", "Ungroup"], ["] or [", "To the front or the back"], ["Delete", "Delete"], ["Ctrl + Z", "Undo"], ["Ctrl + Shift + Z", "Redo"]],
+  },
+  { title: "View", keys: [["+ or -", "Zoom in or out"], ["0", "Back to 100%"], ["1", "Show the whole board"], ["2", "Show the selection"], ["?", "Show these keys"]] },
+];

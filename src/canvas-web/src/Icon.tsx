@@ -27,6 +27,7 @@ const PATHS = {
   curved: "M4 19C14 19 10 5 20 5",
   shapes: "M3 3h10v10H3zM21 15.5a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z",
   picture: "M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8.5 9.5v.01",
+  keyboard: "M3 6h18v12H3zM7 10v.01M11 10v.01M15 10v.01M17 14v.01M7 14v.01M10 14h4",
   share: "M12 15V3M7 8l5-5 5 5M4 14v7h16v-7",
   describe: "M4 5h16M4 10h16M4 15h10M4 20h6",
   undo: "M4 9h10a6 6 0 010 12h-3M4 9l5-5M4 9l5 5",
