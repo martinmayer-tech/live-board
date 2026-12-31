@@ -4,6 +4,8 @@ import {
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
+import { partItems } from "./templates.ts";
+import { PARTS } from "./wireframes.ts";
 import { keyCommand, type KeyCommand } from "./board-keys.ts";
 import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
 import {
@@ -92,6 +94,8 @@ export class BoardEditor {
   /** Takes a press on an item in place of the selection, such as a vote. Returns false to leave it. */
   onPick: ((item: BoardItem) => boolean) | null = null;
   private picked = false;
+  /** The items as this page shows them. */
+  readonly shown = new Store<{ items: readonly BoardItem[] }>({ items: [] });
   readonly state = new Store<BoardState>(START_STATE);
   private selected: ReadonlySet<string> = new Set();
   private gesture: { pointerId: number; run: Gesture } | null = null;
@@ -130,11 +134,6 @@ export class BoardEditor {
     if (e.detail > 0 && !this.text) this.focus();
   };
 
-  /** The items as this page shows them. */
-  get itemsShown(): readonly BoardItem[] {
-    return this.surface.items;
-  }
-
   get isWriting(): boolean {
     return this.text !== null;
   }
@@ -156,6 +155,7 @@ export class BoardEditor {
 
   /** Brings the bars, the outline, and the textarea up to date after the board or the camera changed. */
   refresh(): void {
+    this.shown.set({ items: this.surface.items });
     const items = this.selectedItems();
     if (items.length !== this.selected.size) this.selected = new Set(items.map((item) => item.id));
     const before = this.state.get().selected;
@@ -309,6 +309,18 @@ export class BoardEditor {
     this.zoomFit(this.selectedItems());
     this.select([]);
     this.focus();
+  }
+
+  /** Makes the selected items open a frame while the board plays, or takes that away with `""`. */
+  link(frame: string): void {
+    // The largest object of a group carries its link, so one group shows one mark.
+    const largest = new Map<string, BoardItem>();
+    for (const item of this.selectedItems()) {
+      const before = largest.get(item.group || item.id);
+      if (!before || item.w * item.h > before.w * before.h) largest.set(item.group || item.id, item);
+    }
+    const carriers = new Set([...largest.values()].map((item) => item.id));
+    this.step(() => updateItems(this.doc, new Map([...this.selected].map((id) => [id, { link: carriers.has(id) ? frame : "" }]))));
   }
 
   /** Adds one item, and selects it. */
@@ -580,7 +592,22 @@ export class BoardEditor {
       this.step(() => addItem(this.doc, { kind: "stamp", stamp: tool.stamp, ...at }));
       return null;
     }
+    if (tool.name === "part") {
+      this.placePart(tool.part, world);
+      return null;
+    }
     return this.draw(tool, world);
+  }
+
+  /** Puts a part of a screen under the pointer. */
+  private placePart(id: string, at: Point): void {
+    const part = PARTS.find((known) => known.id === id);
+    const items = part ? partItems(part) : [];
+    const box = unionOf(items);
+    if (box) this.paste(items, Math.round(at.x - box.x - box.w / 2), Math.round(at.y - box.y - box.h / 2));
+    const ids = this.selected;
+    this.setTool({ name: "select" });
+    this.select(ids);
   }
 
   /** Draws by hand until the pointer lifts. Shift makes a straight line. The tool stays, for the next stroke. */

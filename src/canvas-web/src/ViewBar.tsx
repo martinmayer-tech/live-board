@@ -1,10 +1,14 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import { Icon } from "./Icon.tsx";
+import { Player } from "./Player.tsx";
+import { isFrame } from "./prototype.ts";
 
 /** Undo, redo, and zoom, at the bottom right. */
 export function ViewBar({ editor }: { editor: BoardEditor }) {
   const { zoom, canUndo, canRedo } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
+  const [playing, setPlaying] = useState(false);
   return (
     <div className="view-bar bar" role="toolbar" aria-label="Undo and zoom" onClick={editor.focusAfterPointer}>
       <button type="button" className="icon-button" data-testid="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => editor.undo()}>
@@ -26,6 +30,12 @@ export function ViewBar({ editor }: { editor: BoardEditor }) {
       <button type="button" className="icon-button" data-testid="zoom-fit" aria-label="Show the whole board" title="Show the whole board (1)" onClick={() => editor.zoomFit()}>
         <Icon name="fit" />
       </button>
+      {playable && (
+        <button type="button" className="icon-button" data-testid="play" aria-label="Play the frames" aria-haspopup="dialog" title="Play the frames" onClick={() => setPlaying(true)}>
+          <Icon name="play" />
+        </button>
+      )}
+      {playing && <Player editor={editor} onClose={() => setPlaying(false)} />}
     </div>
   );
 }

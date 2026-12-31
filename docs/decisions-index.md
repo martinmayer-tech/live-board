@@ -123,6 +123,7 @@
 | [ADR-0115](adr/0115-frames-hold-by-place.md) | Frames hold by place | accepted |
 | [ADR-0116](adr/0116-ink-as-shares-of-a-box.md) | Ink as shares of a box | accepted |
 | [ADR-0117](adr/0117-a-session-in-the-board.md) | A session in the board | accepted |
+| [ADR-0118](adr/0118-frames-that-play.md) | Frames that play | accepted |
 
 ## Status key
 

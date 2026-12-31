@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000135-workshop-tools"
-version: "0.96.0"
+feature: "0000136-prototypes"
+version: "0.97.0"
 status: "active"
 type: "microfrontend"
 domain: "board"
@@ -27,6 +27,7 @@ responsibilities:
   - "Say when the board can't start or loses its drawing surface"
   - "Issue, list, and revoke the person's agent tokens through the sync-server token routes"
   - "Show board members, and let the owner invite and remove people"
+  - "Play linked frames, and offer the parts of a screen"
 
 exceptions:
     - "Own board data"
@@ -120,7 +121,7 @@ quality:
   testCoverage:
     unit: 76
     integration: 0
-    e2e: 86
+    e2e: 88
   techDebt:
     - "The sign-in chunk loads even when sign-in is off (ADR-0021)"
     - "Board view has no unit tests and relies on the Playwright suite"

@@ -3,14 +3,12 @@ import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem
 import { NOTE_PADDING } from "./board-input.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk, type InkItem } from "./ink-line.ts";
+import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
 import { FRAME_TITLE, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
 const NOTE_RADIUS = 8;
-export const FONT = "system-ui, sans-serif";
-export const LINE_HEIGHT = 1.3;
-export const LABEL_PADDING = 8;
-export const FRAME_TITLE_COLOUR = "#5b616b";
+const LINK_COLOUR = 0x2f5bd3;
 
 type Labelled = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "align" | "bold" | "w" | "h">;
 
@@ -24,6 +22,7 @@ export function drawItem(item: BoardItem, resolution: number): Container {
   else if (item.kind === "ink") container.addChild(drawInk(item));
   else if (item.kind === "stamp") container.addChild(...drawStamp(item, resolution));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
+  if ("link" in item && item.link) container.addChild(new Graphics().circle(item.w, 0, 8).fill(LINK_COLOUR).stroke({ width: 1.5, color: 0xffffff }).poly([item.w - 3, 3, item.w + 3, -3, item.w - 1.5, -3, item.w + 3, -3, item.w + 3, 1.5], false).stroke({ width: 1.5, color: 0xffffff }));
   return container;
 }
 

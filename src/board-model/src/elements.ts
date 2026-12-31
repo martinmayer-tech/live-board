@@ -86,8 +86,10 @@ export const KINDS = {
     stroke: paint("#1f2328"),
     strokeWidth: number(0, 40, 2),
     dashed: flag,
+    // The id of the frame that a press opens while a prototype plays (ADR-0118).
+    link: reference,
   },
-  text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24) },
+  text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24), link: reference },
   // A frame stores no list of its contents. It holds what lies inside it (ADR-0115).
   frame: { ...BOX, text: liveText, fill: paint("#ffffff") },
   ink: {

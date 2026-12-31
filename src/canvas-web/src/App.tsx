@@ -156,7 +156,7 @@ function Board({ sync, voice, reset, me }: { sync: Sync; voice: BoardVoice; rese
     const layer = new CursorLayer(overlay);
     const session = new BoardSession(sync.doc, sync.provider.awareness, me);
     const votes = new VoteLayer(overlay, (item) => session.vote(item, -1));
-    const drawVotes = () => view && votes.render(view.editor.itemsShown, view.currentCamera, session.state.get());
+    const drawVotes = () => view && votes.render(view.editor.shown.get().items, view.currentCamera, session.state.get());
     let pointer: Point | null = null;
     // Two people who follow each other would zoom out for ever, so a follower shares no view.
     const seenHere = () => (view && session.state.get().following === 0 ? view.visible : undefined);

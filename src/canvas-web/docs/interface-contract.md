@@ -192,6 +192,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `people` | The other people. A press follows one | Someone else is on the board |
 | `timer`, `private-note`, `vote-note`, `following-note` | What the group does now | It goes on |
 | `vote-badge` | The dots on one item | A vote runs or has ended |
+| `tool-parts`, `part-{name}` | Screens and parts | The board draws. The parts show when their panel is open |
+| `style-link`, `link-frame` | The frame that the selection opens | Shapes or text are selected |
+| `play`, `player`, `hotspot` | The player and its links | The board holds a frame |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |
 | `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
 | `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |
