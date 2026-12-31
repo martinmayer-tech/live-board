@@ -58,7 +58,19 @@
             "integration_id": 15368
           },
           {
-            "context": "mutation (canvas-web)",
+            "context": "mutation-part (1)",
+            "integration_id": 15368
+          },
+          {
+            "context": "mutation-part (2)",
+            "integration_id": 15368
+          },
+          {
+            "context": "mutation-part (3)",
+            "integration_id": 15368
+          },
+          {
+            "context": "mutation-score",
             "integration_id": 15368
           },
           {

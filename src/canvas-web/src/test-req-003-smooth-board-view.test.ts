@@ -157,7 +157,7 @@ describe("req-003-smooth-board-view", () => {
     const clear = vi.spyOn(grid(), "clear");
     const cameraChanges = vi.fn();
     view.onCameraChange = cameraChanges;
-    for (let i = 0; i < 5; i++) host.fire("wheel", { target: app.canvas, clientX: 400, clientY: 300, deltaY: -10, deltaMode: 0 });
+    for (let i = 0; i < 5; i++) host.fire("wheel", { target: app.canvas, clientX: 400, clientY: 300, deltaX: 0, deltaY: -100, deltaMode: 0 });
     // The camera and the cursor callback stay immediate, so notes and cursors move together.
     expect(cameraChanges).toHaveBeenCalledTimes(5);
     expect(world().scale.x).toBe(view.currentCamera.zoom);
@@ -180,7 +180,7 @@ describe("req-003-smooth-board-view", () => {
   it("AC-2: a destroyed view draws no grid on a later frame", () => {
     app.frame();
     const clear = vi.spyOn(grid(), "clear");
-    host.fire("wheel", { target: app.canvas, clientX: 0, clientY: 0, deltaY: -10, deltaMode: 0 });
+    host.fire("wheel", { target: app.canvas, clientX: 0, clientY: 0, deltaX: 0, deltaY: -100, deltaMode: 0 });
     clear.mockClear();
     view.destroy();
     app.frame();

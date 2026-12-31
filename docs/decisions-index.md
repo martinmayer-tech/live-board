@@ -129,6 +129,8 @@
 | [ADR-0121](adr/0121-a-home-page-and-viewers.md) | A home page and viewers | accepted |
 | [ADR-0122](adr/0122-agents-work-with-every-object.md) | Agents work with every object | accepted |
 | [ADR-0123](adr/0123-draw-only-what-shows.md) | Draw only what shows | accepted |
+| [ADR-0124](adr/0124-two-fingers-move-the-board.md) | Two fingers move the board | accepted |
+| [ADR-0126](adr/0126-mutation-run-in-parts.md) | The mutation run of the page in parts | accepted |
 
 ## Status key
 
