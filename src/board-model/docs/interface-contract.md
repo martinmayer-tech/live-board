@@ -66,6 +66,17 @@ Returns valid notes sorted by `id`. Skips entries with a missing or invalid fiel
 |------|------|
 | `shape` | `shape`, `text`, `fill`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold`, `align` |
 | `text` | `text`, `textColour`, `fontSize`, `bold`, `align` |
+| `connector` | `from`, `to`, `fromSide`, `toSide`, `fromX`, `fromY`, `toX`, `toY`, `route`, `startHead`, `endHead`, `text`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold` |
+
+A connector stores no box. `from` and `to` hold an object id, or `""` for a loose end.
+
+## Connectors (ADR-0114)
+
+- `ROUTES`, `LINE_HEADS`, and `LINK_SIDES` export the choices.
+- `listItems` gives each connector a box, and its ends as `startX`, `startY`, `startSide`, `endX`, `endY`, and `endSide`.
+- `connectorPoints(line)` returns the line as points, and `middleOf(points)` returns the place of the label.
+- `anchorOf(target, side)` returns the point where a connector meets an object. `sideToward(from, to)` picks a side.
+- `movePatch(item, dx, dy)` returns the patch that moves an item. For a connector, it moves only the loose ends.
 
 ## Items (ADR-0112)
 

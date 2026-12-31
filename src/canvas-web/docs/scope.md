@@ -23,6 +23,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Library chunks and a 500 kB limit per chunk (0000029).
 - Shapes and text blocks, and a tool rail (0000131 REQ-001).
 - A selection of many items with resize, style, align, group, lock, order, copy, and undo (0000131 REQ-002).
+- Connectors with labels, routes, and heads, and growth by dot and key (0000132 REQ-001).
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 

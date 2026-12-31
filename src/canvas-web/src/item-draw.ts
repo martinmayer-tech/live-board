@@ -1,6 +1,7 @@
 import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
-import { NO_PAINT, type BoardItem, type ElementOf, type NoteItem } from "board-model";
+import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
+import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
 const NOTE_RADIUS = 8;
@@ -15,6 +16,7 @@ export function drawItem(item: BoardItem, resolution: number): Container {
   const container = new Container({ x: item.x, y: item.y });
   if (item.kind === "note") container.addChild(...drawNote(item, resolution));
   else if (item.kind === "shape") container.addChild(drawShape(item), drawLabel(item, resolution, true));
+  else if (item.kind === "connector") container.addChild(...drawConnector(item, resolution));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   return container;
 }
@@ -78,4 +80,26 @@ function drawShape(item: ElementOf<"shape">): Graphics {
     else body.poly(line, index === 0);
   }
   return body.stroke({ width: item.strokeWidth, color: item.stroke, join: "round", cap: "round" });
+}
+
+/** The board colour behind a label, so the line doesn't cross the letters. */
+const BOARD_COLOUR = 0xf7f7f4;
+
+function drawConnector(item: ConnectorItem, resolution: number): Container[] {
+  const { line, heads } = connectorDrawing(item);
+  const here = (points: readonly { x: number; y: number }[]) => points.map(({ x, y }) => ({ x: x - item.x, y: y - item.y }));
+  const stroke = { width: item.strokeWidth, color: item.stroke, join: "round", cap: "round" } as const;
+  const body = new Graphics();
+  if (item.dashed) for (const [a, b] of dashes(here(line), false, 8, 6 + item.strokeWidth)) body.moveTo(a.x, a.y).lineTo(b.x, b.y);
+  else body.poly(here(line), false);
+  body.stroke(stroke);
+  for (const { points, closed } of heads) {
+    body.poly(here(points), closed);
+    if (closed) body.fill(item.stroke);
+    body.stroke(stroke);
+  }
+  const middle = here([middleOf(connectorPoints(item))])[0] as { x: number; y: number };
+  const label = new Text({ text: item.text, style: labelStyle({ ...item, w: LABEL_WIDTH }), anchor: 0.5, ...middle, resolution });
+  if (item.text) body.roundRect(middle.x - label.width / 2 - 4, middle.y - label.height / 2, label.width + 8, label.height, 4).fill(BOARD_COLOUR);
+  return [body, label];
 }

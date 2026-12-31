@@ -10,6 +10,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Define the `elements` root, with one table of field rules per kind (0000131).
 - Read and write notes and elements as one list of items (0000131).
 - Turn items into JSON and back (0000131).
+- Resolve connectors, and work out their lines (0000132).
 - Validate note input and reject invalid values.
 - List notes and skip malformed entries.
 - Delete a note (0000027 REQ-001).

@@ -153,12 +153,15 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | Drag an item | Moves the selection and snaps it to its neighbours. Control or Command stops the snap, and Alt moves a copy |
 | Drag a handle | Resizes the selection. Shift keeps its shape |
 | Drag empty board | Pans. With Shift, it selects what the box touches |
+| Drag a dot beside an object | Draws a connector. A click adds a joined copy |
+| Drag an end of a connector | Joins it to another object, or lets it go |
 | Double-click empty board | Adds a note |
 | Double-click an item, or press Enter | Opens its text |
 
 | Key | Result |
 |---|---|
-| V, H, N, T, R, O, D | Select, move around, note, text, rectangle, ellipse, diamond |
+| V, H, N, T, L, R, O, D | Select, move around, note, text, connector, rectangle, ellipse, diamond |
+| Control or Command with an arrow key | Adds a joined copy on that side |
 | Control or Command with Z, Shift+Z, A, C, X, V, D | Undo, redo, select all, copy, cut, paste, duplicate |
 | Control or Command with G, Shift+G | Group, ungroup |
 | `[` and `]` | Send to back, bring to front. With Control or Command, one step |
@@ -177,10 +180,12 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `board-canvas` | PixiJS canvas | The board mounts |
 | `note-editor` | Textarea over a note | A note is in edit mode |
 | `note-selection` | Outline around the selection | An item is selected and not in edit mode |
+| `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
+| `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |
 | `style-bar` | Controls for the selection | An item is selected and not in edit mode |
-| `style-shape`, `style-colour`, `style-line`, `style-letters`, `style-arrange` | Buttons that open a panel | Every selected item has that style, and one is unlocked |
+| `style-shape`, `style-ends`, `style-colour`, `style-line`, `style-letters`, `style-arrange` | Buttons that open a panel | Every selected item has that style, and one is unlocked |
 | `note-delete` | **Delete note** or **Delete 3 items** button in the style bar | The selection isn't locked |
-| `tool-select`, `tool-hand`, `tool-note`, `tool-text`, `tool-shapes` | Tool rail buttons | The board draws |
+| `tool-select`, `tool-hand`, `tool-note`, `tool-text`, `tool-connector`, `tool-shapes` | Tool rail buttons | The board draws |
 | `undo`, `redo`, `zoom-level`, `zoom-fit` | View bar buttons | The board draws |
 | `empty-hint` | Text "Double-click to add a note" | The board has no items and draws |
 | `connection-banner` | Alert with `data-kind` `refused` and the refusal sentence, or `offline` and "Disconnected, retrying" | The server refused the board, or the provider is not connected |

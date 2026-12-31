@@ -1,4 +1,4 @@
-import type { DepthMove } from "board-model";
+import type { DepthMove, Side } from "board-model";
 import { selectionKey } from "./board-input.ts";
 import type { Tool } from "./board-state.ts";
 
@@ -8,7 +8,8 @@ export type KeyCommand =
   | { do: "tool"; tool: Tool }
   | { do: "order"; move: DepthMove }
   | { do: "nudge"; dx: number; dy: number }
-  | { do: "cycle"; by: 1 | -1 };
+  | { do: "cycle"; by: 1 | -1 }
+  | { do: "grow"; side: Side };
 
 export interface KeyPress {
   key: string;
@@ -24,6 +25,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   h: { name: "hand" },
   n: { name: "note" },
   t: { name: "text" },
+  l: { name: "connector" },
   r: { name: "shape", shape: "rect" },
   o: { name: "shape", shape: "ellipse" },
   d: { name: "shape", shape: "diamond" },
@@ -31,8 +33,11 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
 
 const ARROWS: Readonly<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const FAST_NUDGE = 10;
+const GROW: Readonly<Record<string, Side>> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" };
 
 function withControl(key: string, shift: boolean): KeyCommand | null {
+  const side = GROW[key];
+  if (side) return { do: "grow", side };
   if (key === "z") return { do: shift ? "redo" : "undo" };
   if (key === "y") return { do: "redo" };
   if (key === "a") return { do: "selectAll" };

@@ -45,3 +45,4 @@ The suite has 54 unit tests in 11 files. Run it with `pnpm exec vitest run` from
 No integration or end-to-end tests exist for this component.
 - `test/test-req-001-listed-colour.test.ts`: a stamped colour reads, and free-form colours drop.
 - `test/test-req-001-presence-schema.test.ts` also covers REQ-003 of 0000121: a voice field from an older page drops, whatever it holds. `src/test-req-002-printable-names.test.ts` covers `visibleName`.
+- `test/test-req-001-connectors.test.ts`: ends, sides, copies, and deletes of connectors, and each route in eight orientations (0000132).

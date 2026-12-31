@@ -1,12 +1,14 @@
 import * as Y from "yjs";
 import { ARRANGE, KINDS, Z_LIMIT, createElement, elementsRoot, isElementKind, listElements, rulesOf, writeFields } from "./elements.ts";
-import type { BoardElement, NewElement, Rule } from "./elements.ts";
+import type { BoardElement, ElementOf, NewElement, Rule } from "./elements.ts";
+import { resolveConnector, type ConnectorItem, type Target } from "./connect.ts";
 import { NOTES_ROOT, NOTE_RULES, createNote, generateId, listNotes } from "./notes.ts";
 import type { Note } from "./notes.ts";
 
 /** A sticky note with every field filled, so code can treat it as one more element. */
 export type NoteItem = Required<Note> & { kind: "note" };
-export type BoardItem = NoteItem | BoardElement;
+export type BoxItem = NoteItem | Exclude<BoardElement, ElementOf<"connector">>;
+export type BoardItem = BoxItem | ConnectorItem;
 export type ItemKind = BoardItem["kind"];
 export type ItemPatch = Record<string, unknown>;
 
@@ -21,13 +23,18 @@ export function noteItem(note: Note): NoteItem {
 }
 
 /** Back to front. Items at the same height keep the order of their ids, so every page draws alike. */
-export function byDepth(a: BoardItem, b: BoardItem): number {
+export function byDepth(a: { id: string; z: number }, b: { id: string; z: number }): number {
   return a.z - b.z || (a.id < b.id ? -1 : 1);
 }
 
 /** Every object on the board, from back to front. */
 export function listItems(doc: Y.Doc): BoardItem[] {
-  return [...listNotes(doc).map(noteItem), ...listElements(doc)].sort(byDepth);
+  const elements = listElements(doc);
+  const boxes: BoxItem[] = listNotes(doc).map(noteItem);
+  for (const element of elements) if (element.kind !== "connector") boxes.push(element);
+  const targets = new Map<string, Target>(boxes.map((box) => [box.id, box]));
+  const lines = elements.flatMap((element) => (element.kind === "connector" ? [resolveConnector(element, targets)] : []));
+  return [...boxes, ...lines].sort(byDepth);
 }
 
 /** The stored map of an item of either root. */
@@ -57,11 +64,13 @@ export function updateItems(doc: Y.Doc, patches: ReadonlyMap<string, ItemPatch>)
   return count;
 }
 
-/** Removes items of either root in one step. Returns the number removed. */
+/** Removes items of either root in one step. A connector that joined one stays where it is. Returns the number removed. */
 export function deleteItems(doc: Y.Doc, ids: Iterable<string>): number {
+  const gone = new Set(ids);
   let count = 0;
   doc.transact(() => {
-    for (const id of ids) {
+    updateItems(doc, new Map(listItems(doc).filter((item) => !gone.has(item.id)).flatMap((item) => looseEnds(item, (id) => gone.has(id)))));
+    for (const id of gone) {
       for (const root of [doc.getMap(NOTES_ROOT), elementsRoot(doc)]) {
         if (!root.has(id)) continue;
         root.delete(id);
@@ -72,15 +81,37 @@ export function deleteItems(doc: Y.Doc, ids: Iterable<string>): number {
   return count;
 }
 
+/** The patch that lets go of each end whose object `leaves`, at the place where the end is now. */
+function looseEnds(item: BoardItem, leaves: (id: string) => boolean): [string, ItemPatch][] {
+  if (item.kind !== "connector") return [];
+  const patch: ItemPatch = {
+    ...(item.from && leaves(item.from) ? { from: "", fromX: item.startX, fromY: item.startY } : {}),
+    ...(item.to && leaves(item.to) ? { to: "", toX: item.endX, toY: item.endY } : {}),
+  };
+  return Object.keys(patch).length ? [[item.id, patch]] : [];
+}
+
+/** The patch that moves an item. Only the loose ends of a connector move, since the others follow their objects. */
+export function movePatch(item: BoardItem, dx: number, dy: number): ItemPatch {
+  if (item.kind !== "connector") return { x: item.x + dx, y: item.y + dy };
+  return {
+    ...(item.from ? {} : { fromX: item.fromX + dx, fromY: item.fromY + dy }),
+    ...(item.to ? {} : { toX: item.toX + dx, toY: item.toY + dy }),
+  };
+}
+
 /** The height above everything on the board. */
 export function topZ(doc: Y.Doc): number {
   return Math.min(Z_LIMIT, listItems(doc).reduce((top, item) => Math.max(top, item.z), 0) + 1);
 }
 
-/** Adds an item on top of the others. */
+/** Adds an item on top of the others. It takes an item as `listItems` gives it, and leaves out what isn't stored. */
 export function addItem(doc: Y.Doc, input: NewItem): string {
   const placed = { ...input, z: input.z ?? topZ(doc) };
-  if (placed.kind !== "note") return createElement(doc, placed);
+  if (placed.kind !== "note") {
+    const stored = new Set(["id", "kind", ...(isElementKind(placed.kind) ? rulesOf(placed.kind).map(([field]) => field) : [])]);
+    return createElement(doc, Object.fromEntries(Object.entries(placed).filter(([field]) => stored.has(field))) as unknown as NewElement);
+  }
   return createNote(doc, placed);
 }
 
@@ -96,15 +127,21 @@ export function pasteItems(doc: Y.Doc, items: readonly BoardItem[], dx: number, 
     if (!ids.has(id)) ids.set(id, generateId());
     return ids.get(id) as string;
   };
+  const copied = new Set(items.map((item) => item.id));
+  /** A connector lets go of what stays behind, and joins the copies of the rest. */
+  const copiedPlace = (item: BoardItem): ItemPatch => {
+    if (item.kind !== "connector") return movePatch(item, dx, dy);
+    const loose = { ...item, ...looseEnds(item, (id) => !copied.has(id))[0]?.[1] };
+    return { from: loose.from && renamed(loose.from), to: loose.to && renamed(loose.to), fromX: loose.fromX, fromY: loose.fromY, toX: loose.toX, toY: loose.toY, ...movePatch(loose, dx, dy) };
+  };
   const base = topZ(doc);
   const depth = new Map([...items].sort(byDepth).map((item, index) => [item.id, base + index]));
   doc.transact(() => {
     for (const item of items) {
       const copy = {
         ...item,
+        ...copiedPlace(item),
         id: renamed(item.id),
-        x: item.x + dx,
-        y: item.y + dy,
         z: Math.min(Z_LIMIT, depth.get(item.id) as number),
         group: item.group && renamed(item.group),
         locked: false,
