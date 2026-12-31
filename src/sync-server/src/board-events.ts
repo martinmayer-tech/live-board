@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import { listNotes } from "board-model";
+import { listOpenNotes } from "board-model";
 import type { Logger } from "pino";
 import { WebSocketServer, type WebSocket } from "ws";
 import type * as Y from "yjs";
@@ -82,7 +82,7 @@ export function createEventStreams(options: EventStreamOptions): EventStreams {
     const sendNotes = () => {
       timer = undefined;
       lastSent = Date.now();
-      if (follow && socket.readyState === socket.OPEN) socket.send(JSON.stringify({ type: "notes", notes: listNotes(follow.doc) }));
+      if (follow && socket.readyState === socket.OPEN) socket.send(JSON.stringify({ type: "notes", notes: listOpenNotes(follow.doc) }));
     };
     const onUpdate = () => {
       if (timer) return;

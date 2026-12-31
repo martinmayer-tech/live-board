@@ -231,6 +231,180 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    get:
+      summary: List the title and every object, from back to front (ADR-0122)
+      operationId: listItems
+      security: [{ agentToken: [] }]
+      responses:
+        "200":
+          description: The board, without what people write in private at this moment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [title, items]
+                properties:
+                  title: { type: string, maxLength: 100 }
+                  items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Add objects that can name each other, all of them or none. Needs write access
+      operationId: addItems
+      security: [{ agentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewItems" }
+      responses:
+        "201":
+          description: The new objects with their real ids, in the order of the request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Change objects, all of them or none. Needs write access
+      operationId: changeItems
+      security: [{ agentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemChanges" }
+      responses:
+        "200":
+          description: The changed objects, in the order of the request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete objects, all of them or none. Needs write access
+      operationId: deleteItems
+      security: [{ agentToken: [] }]
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: 1 to 200 ids with commas between them.
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/comments:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    get:
+      summary: List the comment threads, the oldest first (ADR-0122)
+      operationId: listComments
+      security: [{ agentToken: [] }]
+      responses:
+        "200":
+          description: Every thread.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [threads]
+                properties:
+                  threads: { type: array, items: { $ref: "#/components/schemas/Thread" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Start a thread, or answer in one. Needs write access
+      operationId: addComment
+      security: [{ agentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewComment" }
+      responses:
+        "201":
+          description: The thread with the new message.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [thread]
+                properties:
+                  thread: { $ref: "#/components/schemas/Thread" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/comments/{threadId}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - name: threadId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+    patch:
+      summary: Resolve a thread, or open it again. Needs write access
+      operationId: resolveComment
+      security: [{ agentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ThreadChange" }
+      responses:
+        "204": { description: Done. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/members:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -543,6 +717,7 @@ components:
             required: [error]
             properties:
               error: { type: string }
+              detail: { type: string, description: "What is wrong with the request, on the agent routes." }
     OneNote:
       description: The note after the change.
       content:
@@ -588,6 +763,88 @@ components:
         h: { type: number, minimum: 40, maximum: 2000 }
         text: { type: string, maxLength: 2000, description: "At most 2,000 UTF-16 code units. An emoji counts as 2." }
         colour: { type: string, pattern: "^#[0-9a-f]{6}$" }
+    Item:
+      type: object
+      description: >-
+        Any object of a board. A field at its default is left out. A connector also gives the box around its line in x, y, w, and h.
+        The other fields depend on the kind, as in `KINDS` of `board-model`.
+      required: [id, kind]
+      properties:
+        id: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+        kind: { type: string, enum: [note, shape, text, frame, ink, stamp, image, connector] }
+      additionalProperties: { type: [string, number, boolean] }
+    NewItems:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            description: Needs a kind, and x and y unless it is a connector. No agent adds an image, or sets z or by.
+            required: [kind]
+            properties:
+              id: { type: string, description: "A name for from, to, and link inside this call. The server gives the real id." }
+              kind: { type: string, enum: [note, shape, text, frame, ink, stamp, connector] }
+            additionalProperties: { type: [string, number, boolean] }
+    ItemChanges:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            description: The id of an object, and its new fields. A locked object needs locked among them.
+            required: [id]
+            properties:
+              id: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+            additionalProperties: { type: [string, number, boolean] }
+    Thread:
+      type: object
+      required: [id, x, y, resolved, messages]
+      properties:
+        id: { type: string }
+        x: { type: number }
+        y: { type: number }
+        on: { type: string, description: "The object that holds the pin. The place then counts from its top left corner." }
+        resolved: { type: boolean }
+        messages:
+          type: array
+          items:
+            type: object
+            required: [author, text, at]
+            properties:
+              author: { type: string }
+              text: { type: string, maxLength: 2000 }
+              at: { type: string, format: date-time }
+    NewComment:
+      type: object
+      additionalProperties: false
+      description: Text with a thread, with an object in on, or with a place in x and y.
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        thread: { type: string }
+        on: { type: string }
+        x: { type: number, minimum: -1000000000, maximum: 1000000000 }
+        y: { type: number, minimum: -1000000000, maximum: 1000000000 }
+      oneOf:
+        - required: [thread]
+        - required: [on]
+        - required: [x, y]
+    ThreadChange:
+      type: object
+      additionalProperties: false
+      required: [resolved]
+      properties:
+        resolved: { type: boolean }
     NoteChange:
       type: object
       additionalProperties: false

@@ -312,6 +312,69 @@ textarea:focus-visible {
   font: inherit;
 }
 
+.gallery.diagram {
+  height: min(680px, calc(100vh - 48px));
+}
+
+.diagram .gallery-body {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  flex-direction: column;
+}
+
+.diagram h2 {
+  flex: 1;
+}
+
+.diagram-halves {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: 2fr 3fr;
+  gap: 16px;
+}
+
+.diagram textarea {
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: inherit;
+  font: 13px/1.6 ui-monospace, monospace;
+  resize: none;
+}
+
+.diagram-preview {
+  min-height: 0;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.diagram-preview svg {
+  width: 100%;
+  height: 100%;
+}
+
+.diagram footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+}
+
+.diagram footer p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .diagram-halves {
+    grid-template-columns: 1fr;
+  }
+}
+
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

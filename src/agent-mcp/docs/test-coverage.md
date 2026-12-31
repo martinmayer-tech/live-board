@@ -33,5 +33,6 @@ The suite has 17 tests in 7 files. Run it with `pnpm exec vitest run` from `src/
 - `test/test-req-002-body-errors.test.ts` holds 3 unit tests. They cover REQ-002 AC-1 to AC-3 of 0000044: a stalled body, and two bodies of the wrong shape.
 - `test/test-req-003-reply-before-exit.test.ts` holds 1 integration test. It covers REQ-003 AC-1 of 0000044: the real process answers a slow call after stdin closes.
 - `test/raw-server.ts` holds the local HTTP server these three files use.
+- `test/test-req-001-item-tools.test.ts` holds 7 tests for the tools of 0000140. Four of them run against a real `sync-server`.
 
 No end-to-end browser tests exist for this component.

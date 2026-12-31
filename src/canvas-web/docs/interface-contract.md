@@ -202,6 +202,7 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `home`, `new-board`, `start-{template}`, `board-card` | The home page, its starts, and one card per board | The address names no board |
 | `home-link`, `board-title` | The way home, and the board name | The board draws |
 | `view-only` | The words "View only" | The person is a viewer |
+| `diagram-open`, `diagram-dialog`, `diagram-text`, `diagram-add` | A flowchart from text | The gallery of a board is open |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |
 | `link-top`, `link-right`, `link-bottom`, `link-left` | Dots that start a connector | One unlocked object is selected |
 | `line-start`, `line-end` | Ends of a connector | One unlocked connector is selected |

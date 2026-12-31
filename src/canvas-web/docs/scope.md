@@ -32,6 +32,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Comment threads, with a list (0000137 REQ-001).
 - Pictures, and files in PNG, SVG, and JSON (0000138 REQ-001, REQ-002).
 - The home page, board names, and view-only boards (0000139 REQ-001, REQ-002).
+- Flowcharts from text, in a dialog or from a paste (0000140 REQ-002).
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 

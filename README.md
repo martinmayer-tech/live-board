@@ -9,7 +9,7 @@ Live Board is an infinite board in the browser. Several people add and move note
 | `src/canvas-web` | The web page |
 | `src/sync-server` | Syncs and stores the boards, and checks who may open them |
 | `src/board-model` | The data of a board |
-| `src/agent-mcp` | Lets AI agents work with the notes of a board |
+| `src/agent-mcp` | Lets AI agents read and change a board, comment on it, and draw diagrams |
 
 Voice comes from the [proximity service](https://github.com/martinmayer-tech/proximity-voice-service), which has its own repository. This one pins a commit of it (ADR-0110).
 

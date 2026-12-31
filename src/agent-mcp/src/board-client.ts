@@ -1,4 +1,4 @@
-import { COLOUR_PATTERN, ID_PATTERN, MAX_SIZE, MAX_TEXT_LENGTH, MIN_SIZE, POSITION_LIMIT } from "board-model";
+import { AGENT_KINDS, COLOUR_PATTERN, ID_PATTERN, MAX_COMMENT_LENGTH, MAX_SIZE, MAX_TEXT_LENGTH, MAX_TITLE_LENGTH, MIN_SIZE, POSITION_LIMIT } from "board-model";
 import * as z from "zod";
 
 /** A note as the sync-server note routes return it (openapi.yaml, schema Note). */
@@ -27,16 +27,35 @@ export interface NoteChange {
   y?: number;
 }
 
+/** Any object of a board, with the fields that differ from their default (ADR-0122). */
+export type Item = { id: string; kind: string } & Record<string, unknown>;
+export type ItemFields = Record<string, string | number | boolean>;
+
+export interface Thread {
+  id: string;
+  x: number;
+  y: number;
+  on?: string | undefined;
+  resolved: boolean;
+  messages: { author: string; text: string; at: string }[];
+}
+
+/** A new thread at a place or on an object, or an answer in a thread. */
+export type NewComment = { text: string } & ({ thread: string } | { on: string } | { x: number; y: number });
+
 /** A refused or failed call. The code is the server's error code, `http-{status}`, or `unreachable`. */
 export class BoardApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** The words of the server about what is wrong with the call. */
+  readonly detail: string | undefined;
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, detail?: string) {
     super(`board API refused the call: ${code}`);
     this.name = "BoardApiError";
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -45,6 +64,13 @@ export interface BoardClient {
   createNote(boardId: string, note: NewNote): Promise<Note>;
   updateNote(boardId: string, noteId: string, change: NoteChange): Promise<Note>;
   deleteNote(boardId: string, noteId: string): Promise<void>;
+  listItems(boardId: string): Promise<{ title: string; items: Item[] }>;
+  addItems(boardId: string, items: readonly ItemFields[]): Promise<Item[]>;
+  changeItems(boardId: string, changes: readonly ItemFields[]): Promise<Item[]>;
+  deleteItems(boardId: string, ids: readonly string[]): Promise<void>;
+  listThreads(boardId: string): Promise<Thread[]>;
+  addComment(boardId: string, comment: NewComment): Promise<Thread>;
+  resolveThread(boardId: string, threadId: string, resolved: boolean): Promise<void>;
 }
 
 export interface BoardClientOptions {
@@ -75,6 +101,25 @@ const noteShape = z.object({
 });
 const notesBody = z.object({ notes: z.array(noteShape) });
 const noteBody = z.object({ note: noteShape });
+
+const id = z.string().regex(ID_PATTERN);
+const itemShape = z
+  .object({ id, kind: z.enum([...AGENT_KINDS, "image"]), text: z.string().max(MAX_TEXT_LENGTH).optional() })
+  .catchall(z.union([z.string(), z.number(), z.boolean()]));
+const itemsBody = z.object({ items: z.array(itemShape) });
+const boardBody = itemsBody.extend({ title: z.string().max(MAX_TITLE_LENGTH) });
+const threadShape = z.object({
+  id,
+  x: position,
+  y: position,
+  on: id.optional(),
+  resolved: z.boolean(),
+  messages: z.array(z.object({ author: z.string(), text: z.string().max(MAX_COMMENT_LENGTH), at: z.string() })),
+});
+const threadsBody = z.object({ threads: z.array(threadShape) });
+const threadBody = z.object({ thread: threadShape });
+/** One line of visible words. Nothing else of an error body reaches the agent. */
+const DETAIL = /^[\p{L}\p{N}\p{P}\p{S} ]{1,200}$/u;
 
 /** Reads the body as text, and stops with `bad-response` past the cap. */
 async function readCapped(response: Response): Promise<string> {
@@ -119,17 +164,19 @@ async function readBody<T>(response: Response, schema: z.ZodType<T>): Promise<T>
   return parsed.data;
 }
 
-async function errorCode(response: Response): Promise<string> {
+async function errorOf(response: Response): Promise<BoardApiError> {
   try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === "string" && CODE.test(body.error)) return body.error;
+    const { error, detail } = (await response.json()) as { error?: unknown; detail?: unknown };
+    if (typeof error === "string" && CODE.test(error)) {
+      return new BoardApiError(response.status, error, typeof detail === "string" && DETAIL.test(detail) ? detail : undefined);
+    }
   } catch {
     // A body that is not JSON falls through to the status code.
   }
-  return `http-${response.status}`;
+  return new BoardApiError(response.status, `http-${response.status}`);
 }
 
-/** Calls the four note routes in src/sync-server/docs/openapi.yaml and no other endpoint. */
+/** Calls the agent routes for notes, objects, and comments in src/sync-server/docs/openapi.yaml, and no other endpoint. */
 export function createBoardClient(options: BoardClientOptions): BoardClient {
   const send = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 10_000;
@@ -150,11 +197,12 @@ export function createBoardClient(options: BoardClientOptions): BoardClient {
     } catch {
       throw new BoardApiError(0, "unreachable");
     }
-    if (!response.ok) throw new BoardApiError(response.status, await errorCode(response));
+    if (!response.ok) throw await errorOf(response);
     return response;
   }
 
-  const notes = (boardId: string) => `/api/v1/boards/${encodeURIComponent(boardId)}/notes`;
+  const path = (boardId: string, rest: string) => `/api/v1/boards/${encodeURIComponent(boardId)}/${rest}`;
+  const notes = (boardId: string) => path(boardId, "notes");
   const one = (boardId: string, noteId: string) => `${notes(boardId)}/${encodeURIComponent(noteId)}`;
 
   return {
@@ -172,6 +220,27 @@ export function createBoardClient(options: BoardClientOptions): BoardClient {
     },
     async deleteNote(boardId, noteId) {
       await call("DELETE", one(boardId, noteId));
+    },
+    async listItems(boardId) {
+      return readBody(await call("GET", path(boardId, "items")), boardBody);
+    },
+    async addItems(boardId, items) {
+      return (await readBody(await call("POST", path(boardId, "items"), { items }), itemsBody)).items;
+    },
+    async changeItems(boardId, changes) {
+      return (await readBody(await call("PATCH", path(boardId, "items"), { changes }), itemsBody)).items;
+    },
+    async deleteItems(boardId, ids) {
+      await call("DELETE", path(boardId, `items?ids=${ids.map(encodeURIComponent).join(",")}`));
+    },
+    async listThreads(boardId) {
+      return (await readBody(await call("GET", path(boardId, "comments")), threadsBody)).threads;
+    },
+    async addComment(boardId, comment) {
+      return (await readBody(await call("POST", path(boardId, "comments"), comment), threadBody)).thread;
+    },
+    async resolveThread(boardId, threadId, resolved) {
+      await call("PATCH", path(boardId, `comments/${encodeURIComponent(threadId)}`), { resolved });
     },
   };
 }

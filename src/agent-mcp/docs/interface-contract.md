@@ -23,6 +23,15 @@ A bad setting stops the process with exit code 1 and one stderr line that names 
 | `add_note` | `boardId`, `x`, `y`, and optional `w`, `h`, `text`, `colour` | `POST /api/v1/boards/{id}/notes` | `{ "note": {...} }` |
 | `update_note` | `boardId`, `noteId`, and `text`, `x` with `y`, or both | `PATCH /api/v1/boards/{id}/notes/{noteId}` | `{ "note": {...} }` |
 | `delete_note` | `boardId`, `noteId` | `DELETE /api/v1/boards/{id}/notes/{noteId}` | `{ "deleted": "{noteId}" }` |
+| `read_board` | `boardId`, and optional `kinds`, `search` | `GET .../items` and `GET .../comments` | `{ "title", "items", "comments" }` |
+| `add_items` | `boardId`, `items` | `POST .../items` | `{ "items": [...] }` with the real ids |
+| `update_items` | `boardId`, `changes` | `PATCH .../items` | `{ "items": [...] }` |
+| `delete_items` | `boardId`, `ids` | `DELETE .../items` | `{ "deleted": [...] }` |
+| `draw_diagram` | `boardId`, `text`, and optional `x` with `y` | `GET .../items`, then `POST .../items` | `{ "x", "y", "w", "h", "items" }` |
+| `add_comment` | `boardId`, `text`, and `thread`, `on`, or `x` with `y` | `POST .../comments` | `{ "thread": {...} }` |
+| `resolve_comment` | `boardId`, `thread`, and optional `resolved` | `PATCH .../comments/{thread}` | `{ "thread", "resolved" }` |
+
+`draw_diagram` reads a Mermaid flowchart (ADR-0122). Without a place, it goes to the right of everything on the board.
 
 Each result is one text block that holds JSON. The input shapes follow the limits in `src/sync-server/docs/openapi.yaml`. `text` counts UTF-16 code units, as the server does (ADR-0044).
 
@@ -31,6 +40,8 @@ Each result is one text block that holds JSON. The input shapes follow the limit
 A failed call returns `isError` true and the text `Error: {code}`.
 
 - A refusal from `sync-server` gives its code, such as `read-only`, `out-of-scope`, `not-a-member`, or `unauthorised`.
+- With a `detail` from the server, the text is `Error: {code} ({detail})`. A detail of more than one line, or past 200 characters, stays out.
+- `draw_diagram` gives `invalid-diagram` with the line that it can't read. `add_comment` gives `one-place` without exactly one place.
 - An answer without a code gives `http-{status}`. A redirect gives `http-{status}` too, since the client never follows one (ADR-0034).
 - No answer within 10 seconds gives `unreachable`. A body that stalls or breaks off gives the same code.
 - A success body that doesn't match its schema in `openapi.yaml` gives `bad-response`.
