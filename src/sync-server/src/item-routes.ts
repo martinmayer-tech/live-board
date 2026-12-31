@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   BOARD_ID, ID_PATTERN, ITEM_ID, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, POSITION_LIMIT,
-  MAX_COMMENT_LENGTH, addFacts, changeFacts, deleteItems, listFacts, listItems, listThreads, readTitle, reply, resolveThread, startThread,
+  MAX_COMMENT_LENGTH, addFacts, changeFacts, deleteItems, listFacts, listItems, listThreads, readTitle, reply, resolveThread, startThread, visibleName,
   type Author, type ItemFacts, type ItemPatch, type Thread,
 } from "board-model";
 import type * as Y from "yjs";
@@ -84,7 +84,7 @@ export async function handleItemRoute(request: IncomingMessage, response: Server
     needsWrite(agent);
     if (call === "POST items") {
       const { items } = await parse(request, newItems, MAX_ITEMS_BODY_BYTES);
-      return done(response, 201, { items: await edit("add-items", items.length, (doc) => itemsIn(doc, addFacts(doc, items as ItemPatch[]))) });
+      return done(response, 201, { items: await edit("add-items", items.length, (doc) => itemsIn(doc, addFacts(doc, items as ItemPatch[], visibleName(agent.record.name)))) });
     }
     if (call === "PATCH items") {
       const { changes } = await parse(request, itemChanges, MAX_ITEMS_BODY_BYTES);

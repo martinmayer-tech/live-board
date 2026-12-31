@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { BoardModelError, createNote, deleteNote, listNotes, listOpenNotes, moveNote, setNoteText, type Note } from "board-model";
+import { BoardModelError, createNote, deleteNote, listNotes, listOpenNotes, moveNote, setNoteText, visibleName, type Note } from "board-model";
 import type { Logger } from "pino";
 import type * as Y from "yjs";
 import type { AgentTokenRecord } from "./agent-tokens.ts";
@@ -109,7 +109,7 @@ export async function handleBoardRoute(
       needsWrite(agent);
       const input = await parse(request, newNoteRequest);
       needsWrite(await recheckAgent(request, documentName, options).catch(refuseCheck));
-      const note = await options.boards.edit(documentName, agent, (doc) => noteIn(doc, createNote(doc, input)));
+      const note = await options.boards.edit(documentName, agent, (doc) => noteIn(doc, createNote(doc, { ...input, author: visibleName(agent.record.name) })));
       log("create");
       send(response, 201, { note });
     } else if (route.kind === "note" && request.method === "PATCH") {

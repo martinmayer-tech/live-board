@@ -3,7 +3,9 @@ import { NOTE_PADDING } from "./board-input.ts";
 import type { Point } from "./camera.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk } from "./ink-line.ts";
-import { LABEL_PADDING, LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
+import { LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
+import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot } from "./note-foot.ts";
+import { LINK_COLOUR, layoutText } from "./rich-layout.ts";
 import { shapeDetails, shapeOutline } from "./shape-path.ts";
 
 /** One SVG element as plain data, so React can show it and an export can write it (ADR-0118). */
@@ -14,7 +16,6 @@ export interface SvgNode {
   text?: string;
 }
 
-const NOTE_LINE_HEIGHT = 1.2;
 const BOARD_COLOUR = "#f7f7f4";
 const DASHES = "8 6";
 const round = (value: number): number => Math.round(value * 100) / 100;
@@ -27,6 +28,22 @@ type Label = Pick<ElementOf<"shape">, "text" | "textColour" | "fontSize" | "alig
 function letters(label: Label, box: { x: number; y: number; w: number; h: number }, measure: Measure, middle: boolean, lineHeight = LINE_HEIGHT): SvgNode[] {
   if (!label.text.trim()) return [];
   const { fontSize, bold, align } = label;
+  const rich = layoutText(label.text, { ...label, width: Math.max(1, box.w) }, measure);
+  if (rich) {
+    const step = fontSize * lineHeight;
+    const top = middle ? box.y + (box.h - rich.lines.length * step) / 2 : box.y;
+    const children = rich.lines.flatMap((line, i) =>
+      line.map((run): SvgNode => ({
+        tag: "tspan",
+        text: run.text,
+        attrs: {
+          x: round(box.x + run.x), y: round(top + i * step + (step - fontSize) / 2 + fontSize * 0.8),
+          ...(run.bold ? { fontWeight: 700 } : {}), ...(run.italic ? { fontStyle: "italic" } : {}), ...(run.href ? { fill: LINK_COLOUR, textDecoration: "underline" } : {}),
+        },
+      })),
+    );
+    return [{ tag: "text", attrs: { fontSize, fill: label.textColour, textAnchor: "start", ...(bold ? { fontWeight: 700 } : {}) }, children }];
+  }
   const lines = wrapText(label.text, Math.max(1, box.w), (text) => measure(text, fontSize, bold));
   const step = fontSize * lineHeight;
   const top = middle ? box.y + (box.h - lines.length * step) / 2 : box.y;
@@ -43,10 +60,17 @@ function noteSvg(item: Extract<BoardItem, { kind: "note" }>, measure: Measure): 
   const box = { ...inset(item, NOTE_PADDING), y: item.y + NOTE_PADDING };
   const [text] = letters({ text: item.text, textColour: "#222222", fontSize: item.fontSize, align: "left", bold: false }, box, measure, false, NOTE_LINE_HEIGHT);
   // As on the board, text past the end of the note doesn't show (ADR-0059).
-  const inside = text?.children?.filter((line) => Number(line.attrs["y"]) <= item.y + item.h);
+  const foot = noteFoot(item, measure);
+  const inside = text?.children?.filter((line) => Number(line.attrs["y"]) <= item.y + item.h - (foot?.height ?? 0));
+  const small = (x: number, y: number, words: string): SvgNode => ({ tag: "text", attrs: { x: round(item.x + x), y: round(item.y + y), fontSize: FOOT_SIZE, fill: FOOT_COLOUR }, text: words });
   return [
     { tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, rx: 8, fill: item.colour, stroke: "#1a1a1a", strokeOpacity: 0.12 } },
     ...(text && inside?.length ? [{ ...text, children: inside }] : []),
+    ...(foot?.chips ?? []).flatMap(({ x, y, w, h, text: tag }): SvgNode[] => [
+      { tag: "rect", attrs: { x: round(item.x + x), y: round(item.y + y), width: round(w), height: h, rx: h / 2, fill: "#ffffff", fillOpacity: 0.65 } },
+      small(x + CHIP_PADDING, y + h / 2 + FOOT_SIZE * 0.35, tag),
+    ]),
+    ...(foot?.writer ? [small(foot.writer.x, foot.writer.y + FOOT_SIZE, foot.writer.text)] : []),
   ];
 }
 
@@ -65,9 +89,10 @@ function connectorSvg(item: Extract<BoardItem, { kind: "connector" }>, measure: 
   const stroke = { stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round" };
   const middle = middleOf(connectorPoints(item));
   const [label] = letters({ ...item, align: "center" }, { x: middle.x - LABEL_WIDTH / 2, y: middle.y, w: LABEL_WIDTH, h: 0 }, measure, true);
+  const rich = layoutText(item.text, { ...item, width: LABEL_WIDTH, align: "center" }, measure);
   const lines = label?.children ?? [];
-  const w = Math.max(0, ...lines.map(({ text = "" }) => measure(text, item.fontSize, item.bold))) + 8;
-  const h = lines.length * item.fontSize * LINE_HEIGHT;
+  const w = (rich?.width ?? Math.max(0, ...lines.map(({ text = "" }) => measure(text, item.fontSize, item.bold)))) + 8;
+  const h = (rich?.lines.length ?? lines.length) * item.fontSize * LINE_HEIGHT;
   return [
     { tag: "polyline", attrs: { points: pointList(line), fill: "none", ...stroke, ...(item.dashed ? { strokeDasharray: `8 ${6 + item.strokeWidth}` } : {}) } },
     ...heads.map(({ points, closed }): SvgNode => ({ tag: closed ? "polygon" : "polyline", attrs: { points: pointList(points), fill: closed ? item.stroke : "none", ...stroke } })),

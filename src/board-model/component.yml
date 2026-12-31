@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "board-model"
 name: "Board Model"
-feature: "0000149-version-history"
-version: "0.108.0"
+feature: "0000151-rich-notes"
+version: "0.110.0"
 status: "active"
 type: "component-pack"
 domain: "board"

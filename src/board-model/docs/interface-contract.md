@@ -73,6 +73,13 @@ Returns valid notes sorted by `id`. Skips entries with a missing or invalid fiel
 
 A connector stores no box. `from` and `to` hold an object id, or `""` for a loose end.
 
+## Marks, tags, and writers (ADR-0135)
+
+- `parseText(text)` returns styled lines, and `isStyled(lines)` says whether they hold a mark.
+- `plainText(text)` returns the words alone, and `linksIn(text)` each web address once.
+- `tagsOf(tags)` and `joinTags(list)` read and write the field `tags`: at most `MAX_TAGS` tags of `MAX_TAG_LENGTH` characters.
+- A note may hold `author`, the display name of its writer. `addFacts(doc, items, author)` signs the notes of an agent.
+
 ## Connectors (ADR-0114)
 
 - `ROUTES`, `LINE_HEADS`, and `LINK_SIDES` export the choices.

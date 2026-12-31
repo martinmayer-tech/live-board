@@ -27,6 +27,7 @@ import { boardIdOf } from "./board-name.ts";
 import { Comments } from "./Comments.tsx";
 import { SessionBar } from "./SessionBar.tsx";
 import { VoteLayer } from "./vote-layer.ts";
+import { ViewerLinks } from "./NotePanel.tsx";
 import { StyleBar } from "./StyleBar.tsx";
 import { ToolRail } from "./ToolRail.tsx";
 import { KeyHelp } from "./KeyHelp.tsx";
@@ -101,6 +102,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
   const reapplied = useSyncExternalStore(sync.subscribeReapplied, sync.reapplied);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [versions, setVersions] = useState<BoardVersions | null>(null);
+  const signedIn = token !== undefined;
   const openVersions = () => setVersions(new BoardVersions(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), boardName, me, token));
   useEffect(() => () => versions?.destroy(), [versions]);
 
@@ -133,6 +135,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       setBoardError(null);
       const { editor } = created;
       editor.onPick = session.vote;
+      // Without a sign-in, everyone is the same guest.
+      editor.writer = signedIn ? me.name : "";
       session.onView = (seen) => created.follow(seen);
       created.onOwnMove = () => session.state.get().following && session.follow(0);
       let round = "";
@@ -282,7 +286,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
     };
-  }, [sync, voice, me, pictures, boardName]);
+  }, [sync, voice, me, pictures, boardName, signedIn]);
 
   useEffect(() => {
     if (!tools) return;
@@ -296,7 +300,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       {tools && (
         <>
           {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} />}
-          {!viewOnly && <StyleBar editor={tools.editor} />}
+          {viewOnly ? <ViewerLinks editor={tools.editor} /> : <StyleBar editor={tools.editor} />}
           <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
           <FindBar editor={tools.editor} />

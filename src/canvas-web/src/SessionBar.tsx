@@ -1,4 +1,4 @@
-import { timeLeft, type Timer } from "board-model";
+import { plainText, timeLeft, type Timer } from "board-model";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import { clockText, initials, type BoardSession, type Person } from "./board-session.ts";
@@ -83,7 +83,7 @@ function VotePanel({ session, editor }: { session: BoardSession; editor: BoardEd
           {results.slice(0, SHOWN_RESULTS).map(([item, count]) => (
             <li key={item.id}>
               <button type="button" className="text-button" onClick={() => { editor.select([item.id]); editor.zoomFit([item]); }}>
-                <strong>{count}</strong> {"text" in item && item.text.trim() ? item.text.slice(0, 60) : "An empty note"}
+                <strong>{count}</strong> {"text" in item && item.text.trim() ? plainText(item.text).slice(0, 60) : "An empty note"}
               </button>
             </li>
           ))}

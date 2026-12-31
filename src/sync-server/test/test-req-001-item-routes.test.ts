@@ -36,6 +36,8 @@ describe("req-001-item-routes: agents work with every object", () => {
     const [home, go, note, line] = added.json.items;
     expect(home).toEqual({ id: expect.any(String) as string, kind: "frame", x: 0, y: 0, w: 800, h: 600, text: "Home" });
     expect(go).toMatchObject({ link: home?.id, w: 160, h: 100 });
+    // 0000151 REQ-003 AC-3: the note carries the name of the token.
+    expect(note).toMatchObject({ author: expect.stringMatching(/./) as string });
     expect(line).toMatchObject({ kind: "connector", from: go?.id, to: note?.id, text: "asks" });
     expect(await waitFor(() => listItems(person).length === 4, 1000)).toBe(true);
     setTitle(person, "Launch");
@@ -52,6 +54,7 @@ describe("req-001-item-routes: agents work with every object", () => {
       [[{ kind: "image", x: 0, y: 0, w: 9, h: 9, picture: "p".repeat(43) }], "item 1: kind is not valid"],
       [[{ kind: "note", x: 0 }], "item 1: it needs x and y"],
       [[{ kind: "note", x: 0, y: 0, by: "someone" }], "item 1: a note has no field by"],
+      [[{ kind: "note", x: 0, y: 0, author: "Ada" }], "item 1: a note has no field author"],
       [[frame, frame], "item 2: another item has the same id"],
       [[{ kind: "connector", toX: 5, toY: 5 }], "item 1: fromX is not valid"],
     ];

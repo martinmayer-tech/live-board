@@ -1,6 +1,7 @@
 /** Presence: the short-lived state of one person on a board, sent as Yjs awareness (ADR-0008). */
 import { POSITION_LIMIT } from "./address.ts";
 import { STAMPS, type Stamp } from "./elements.ts";
+import { visibleName, visibleText } from "./visible-text.ts";
 
 /** Largest presence state, in bytes of JSON, that sync-server relays. */
 export const PRESENCE_MAX_BYTES = 1024;
@@ -8,8 +9,6 @@ export const PRESENCE_MAX_BYTES = 1024;
 /** Largest absolute world coordinate a cursor may hold. */
 export const CURSOR_LIMIT = POSITION_LIMIT;
 
-/** Longest presence name that peers see. A longer name gets cut (ADR-0084). */
-export const MAX_NAME_LENGTH = 64;
 
 /** Longest presence user id. A longer id gives no presence (ADR-0084). */
 export const MAX_ID_LENGTH = 128;
@@ -104,16 +103,6 @@ function moreFields(state: Record<string, unknown>): Pick<Presence, "view" | "ar
   return { ...(view && { view }), ...(area && { area }), ...(words && { words }), ...(reaction && { reaction }) };
 }
 
-// Visible text only, as for agent token names (ADR-0052). A name cannot reorder or hide its letters (ADR-0091).
-const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu;
-
-/** Visible text only, cut to a limit, with no surrogate half at its end. */
-function visibleText(text: string, limit: number): string {
-  return text.replace(HIDDEN_CHARACTERS, "").slice(0, limit).replace(/[\uD800-\uDBFF]$/, "");
-}
-
-/** The name as others see it. */
-export const visibleName = (name: string): string => visibleText(name, MAX_NAME_LENGTH);
 
 /** The words as others see them. Blank words count as none. */
 export const visibleWords = (words: string): string => visibleText(words, MAX_WORDS_LENGTH).trim();

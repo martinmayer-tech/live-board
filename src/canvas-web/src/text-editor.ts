@@ -4,6 +4,7 @@ import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
 import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT } from "./item-text.ts";
 import { FRAME_TITLE, frameTitleBox } from "./item-shape.ts";
+import { createTextTools } from "./text-tools.ts";
 
 const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
 
@@ -26,10 +27,12 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
   element.ariaLabel = "Text";
   element.maxLength = MAX_TEXT_LENGTH;
   element.value = edit.text;
+  // The name of a frame holds no marks.
+  const tools = item.kind === "frame" ? undefined : createTextTools(element);
   let camera: Camera;
   let current = item;
 
-  const place = () => {
+  const fit = () => {
     const box = editorBox(camera, textBox(current));
     const { style } = element;
     style.left = `${box.left}px`;
@@ -61,11 +64,19 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
     }
   };
 
+  const place = () => {
+    fit();
+    tools?.place({ left: element.offsetLeft, top: element.offsetTop, height: element.offsetHeight });
+  };
+
   element.addEventListener("input", place);
   element.addEventListener("keydown", (e) => {
     // An input method uses Enter and Escape to end its composition, so the editor waits (ADR-0036).
     if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (tools?.key(e)) {
+      e.preventDefault();
+      place();
+    } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       onDone(true);
     } else if (e.key === "Escape") {
@@ -75,6 +86,7 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
   });
   element.addEventListener("blur", () => onDone(true));
   overlay.append(element);
+  if (tools) overlay.append(tools.element);
   return {
     id: item.id,
     place(nextCamera, nextItem) {
@@ -88,6 +100,7 @@ export function openTextEditor(item: TextItem, edit: TextEdit, overlay: HTMLElem
       const text = element.value;
       const focused = document.activeElement === element;
       element.remove();
+      tools?.element.remove();
       if (commit) edit.commit(text);
       return focused;
     },

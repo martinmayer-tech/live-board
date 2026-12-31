@@ -895,6 +895,8 @@ components:
         h: { type: number }
         text: { type: string }
         colour: { type: string }
+        tags: { type: string, description: "Up to 5 tags with commas between them. Absent without one." }
+        author: { type: string, description: "The name of the writer. Absent when nobody signed the note." }
     NewNote:
       type: object
       additionalProperties: false
@@ -927,7 +929,7 @@ components:
           maxItems: 1000
           items:
             type: object
-            description: Needs a kind, and x and y unless it is a connector. No agent adds an image, or sets z or by.
+            description: Needs a kind, and x and y unless it is a connector. No agent adds an image, or sets z, by, or author.
             required: [kind]
             properties:
               id: { type: string, description: "A name for from, to, and link inside this call. The server gives the real id." }

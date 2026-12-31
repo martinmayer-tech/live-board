@@ -15,6 +15,8 @@ export interface Harness {
   stroke: () => number;
   helpers: () => { lines: number; box: unknown };
   textarea: () => FakeField | null;
+  /** The buttons over the open textarea. */
+  tools: () => FakeField[];
   covered: () => string | null;
   /** Presses at the first point, moves through the others, and lets go. */
   drag: (points: [number, number][], keys?: Partial<PointerEvent>) => void;
@@ -28,6 +30,9 @@ export class FakeField {
   value = "";
   maxLength = 0;
   scrollHeight = 20;
+  selectionStart = 0;
+  selectionEnd = 0;
+  readonly children: FakeField[] = [];
   removed = false;
   private readonly listeners = new Map<string, (e: unknown) => void>();
   addEventListener(name: string, run: (e: unknown) => void): void {
@@ -37,6 +42,15 @@ export class FakeField {
     this.listeners.get(name)?.({ preventDefault: () => {}, ...event });
   }
   focus(): void {}
+  append(child: FakeField): void {
+    this.children.push(child);
+  }
+  setSelectionRange(start: number, end: number): void {
+    [this.selectionStart, this.selectionEnd] = [start, end];
+  }
+  dispatchEvent(event: Event): void {
+    this.fire(event.type);
+  }
   remove(): void {
     this.removed = true;
     this.fire("blur");
@@ -46,9 +60,16 @@ export class FakeField {
 export function createHarness(): Harness {
   const doc = new Y.Doc();
   let field: FakeField | null = null;
+  let tools: FakeField | undefined;
   (globalThis as { document?: unknown }).document = {
     activeElement: null,
-    createElement: () => (field = new FakeField()),
+    documentElement: { clientWidth: 800 },
+    createElement: (tag: string) => {
+      const made = new FakeField();
+      if (tag === "textarea") field = made;
+      if (tag === "div") tools = made;
+      return made;
+    },
   };
   let items: BoardItem[] = [];
   let camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -99,6 +120,7 @@ export function createHarness(): Harness {
     stroke: () => stroke,
     helpers: () => shown,
     textarea: () => (field?.removed ? null : field),
+    tools: () => (tools && !tools.removed ? tools.children : []),
     covered: () => covered,
     drag([first, ...rest], keys = {}) {
       const [x, y] = first as [number, number];

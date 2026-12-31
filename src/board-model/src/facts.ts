@@ -18,6 +18,8 @@ const SIZES: Partial<Record<string, { w: number; h: number }>> = {
 };
 /** The server sets these. `by` marks private writing, and `z` follows from the order. */
 const OWN = new Set(["by", "z"]);
+/** An agent reads who wrote a note, and signs its own notes with its own name (ADR-0135). */
+const SIGNED = "author";
 /** A picture needs its bytes on the server, and only people add those (ADR-0120). */
 const CLOSED_KINDS = new Set(["image"]);
 
@@ -59,7 +61,7 @@ const refuse = (index: number, reason: string): never => {
 function check(index: number, kind: string, fields: ItemPatch): void {
   const rules = rulesFor(kind);
   for (const [field, value] of Object.entries(fields)) {
-    const rule = OWN.has(field) ? undefined : rules.get(field);
+    const rule = OWN.has(field) || field === SIGNED ? undefined : rules.get(field);
     if (!rule) refuse(index, `a ${kind} has no field ${field.slice(0, 40)}`);
     else if (!rule.ok(value)) refuse(index, `${field} is not valid`);
   }
@@ -68,8 +70,9 @@ function check(index: number, kind: string, fields: ItemPatch): void {
 /**
  * Adds objects that name each other. An `id` counts inside the call alone, for the `from`, `to`, `link`, and `on` of others.
  * Later objects lie on top. A bad object throws and names itself, and the caller then drops the whole change.
+ * `author` signs each note.
  */
-export function addFacts(doc: Y.Doc, inputs: readonly ItemPatch[]): string[] {
+export function addFacts(doc: Y.Doc, inputs: readonly ItemPatch[], author = ""): string[] {
   const present = new Map(listItems(doc).map((item) => [item.id, item]));
   const names = new Map<string, string>();
   const groups = new Map<string, string>();
@@ -119,7 +122,7 @@ export function addFacts(doc: Y.Doc, inputs: readonly ItemPatch[]): string[] {
       }
       check(index, kind, fields);
       try {
-        addItem(doc, { ...fields, id, kind, z: base + index } as unknown as NewItem);
+        addItem(doc, { ...fields, ...(kind === "note" ? { author } : {}), id, kind, z: base + index } as unknown as NewItem);
       } catch (error) {
         refuse(index, (error as Error).message);
       }
@@ -149,7 +152,7 @@ export function changeFacts(doc: Y.Doc, changes: readonly FactsChange[]): void {
 
 /** The fields of each kind, for a person or an agent who needs to know what it may write. */
 export function fieldsOfKind(kind: string): string[] {
-  return [...rulesFor(kind).keys()].filter((field) => !OWN.has(field));
+  return [...rulesFor(kind).keys()].filter((field) => !OWN.has(field) && field !== SIGNED);
 }
 
 /** The kinds that an agent adds. */

@@ -180,8 +180,8 @@ export class BoardSession {
     const { round } = this.state.get();
     if (!isPrivate(item, round, this.author)) return item;
     if (item.kind === "image") return { ...item, picture: NO_PICTURE, alt: HIDDEN_TEXT, locked: true };
-    if (!("text" in item) || item.text.trim() === "") return item;
-    return { ...item, text: HIDDEN_TEXT, locked: true };
+    if (!("text" in item) || item.text.trim() === "") return item.kind === "note" && item.tags ? { ...item, tags: "" } : item;
+    return { ...item, text: HIDDEN_TEXT, locked: true, ...(item.kind === "note" ? { tags: "", author: "" } : {}) };
   };
 
   // Votes

@@ -7,6 +7,7 @@ import { Icon, type IconName } from "./Icon.tsx";
 import { isBox } from "./item-shape.ts";
 import { frameName, framesInOrder } from "./prototype.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
+import { NotePanel, WebLinks, linksOf } from "./NotePanel.tsx";
 import { Swatches } from "./Swatches.tsx";
 import { SHAPE_LABELS } from "./shape-labels.ts";
 import { ShapeIcon } from "./ToolRail.tsx";
@@ -44,7 +45,7 @@ function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
   );
 }
 
-type Panel = "alt" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
+type Panel = "alt" | "note" | "web" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -90,6 +91,8 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
       </div>
     );
   }
+  if (panel === "note") return <NotePanel editor={editor} items={items} />;
+  if (panel === "web") return <WebLinks item={items[0]} />;
   if (panel === "alt") {
     return (
       <label className="alt-field">
@@ -205,11 +208,13 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
     ["line", "Line", <Dot key="i" ring colour={sharedValue(selected, "stroke")} />, allHave(selected, "stroke")],
     ["letters", "Text size and colour", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],
+    ["note", "Tags and writer", <Icon key="i" name="tag" size={18} />, selected.every((item) => item.kind === "note")],
+    ["web", "Links in the text", <Icon key="i" name="web" size={18} />, selected.length === 1 && linksOf(selected[0]).length > 0],
     ["alt", "Describe the picture", <Icon key="i" name="describe" size={18} />, allHave(selected, "alt")],
     ["link", "Link to a frame", <Icon key="i" name="link" size={18} />, allHave(selected, "link")],
     ["arrange", "Arrange", <Icon key="i" name="arrange" size={18} />, true],
   ];
-  const shown = panels.filter(([, , , fits]) => fits && !locked);
+  const shown = panels.filter(([name, , , fits]) => fits && (!locked || name === "web"));
   const panel = shown.find(([name]) => name === open)?.[0];
   const place = barPlace(selectionBox);
   // In the lower half of the window, a panel opens upwards.
