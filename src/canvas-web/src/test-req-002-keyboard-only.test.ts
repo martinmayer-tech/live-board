@@ -5,6 +5,7 @@ import { TOOL_KEYS, keyCommand, keyHelp } from "./board-keys.ts";
 import { describeSelection } from "./describe-items.ts";
 import { createHarness, type Harness } from "./editor-harness.ts";
 import { mount } from "./hook-runtime.ts";
+vi.mock("./AppSettings.tsx", () => ({ AppSettings: () => null }));
 vi.mock("react", async (original) => ({ ...(await original<object>()), ...(await import("./hook-runtime.ts")).fakeReact }));
 const { KeyHelp } = await import("./KeyHelp.tsx");
 

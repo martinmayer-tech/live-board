@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { boardLabel, findBoards, type BoardEntry } from "./board-list.ts";
 import { whenText } from "./board-comments.ts";
 import type { Notice, NoticeClient } from "./board-notices.ts";
+import { AppSettings } from "./AppSettings.tsx";
 import { Icon } from "./Icon.tsx";
 import { openThread, startFromFile, startNewBoard } from "./new-board.ts";
 import { Preview } from "./Preview.tsx";
@@ -161,6 +162,10 @@ export function HomePage({ load, remove, notices, templates }: { load: () => Pro
           {failed && <p role="alert">Your boards didn&apos;t load. <button type="button" className="text-button strong" onClick={again}>Try again</button></p>}
           {!failed && !boards && <p role="status">Loading your boards</p>}
           {!failed && boards && <BoardGrid boards={boards} onRemove={removeBoard} />}
+        </section>
+        <section aria-label="This app">
+          <h2>This app</h2>
+          <AppSettings />
         </section>
       </div>
       {galleryOpen && <TemplateGallery onPick={startNewBoard} onClose={() => setGalleryOpen(false)} own={templates && { client: templates, onPick: startFromFile }} />}

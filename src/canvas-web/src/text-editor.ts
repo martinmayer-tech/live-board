@@ -33,7 +33,7 @@ export interface TextEditor {
   close(commit: boolean): boolean;
 }
 
-export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (commit: boolean, step?: CellStep | BranchStep) => void, cell = FIRST_CELL): TextEditor {
+export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (step?: CellStep | BranchStep) => void, cell = FIRST_CELL): TextEditor {
   const element = document.createElement("textarea");
   element.className = item.kind === "note" || item.kind === "card" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";
@@ -110,19 +110,20 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
       place();
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      onDone(true, item.kind === "table" ? "below" : e.altKey && canBranch(item) ? "beside" : undefined);
+      onDone(item.kind === "table" ? "below" : e.altKey && canBranch(item) ? "beside" : undefined);
     } else if (e.key === "Tab" && item.kind === "table") {
       e.preventDefault();
-      onDone(true, e.shiftKey ? "back" : "next");
+      onDone(e.shiftKey ? "back" : "next");
     } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && canBranch(item)) {
       e.preventDefault();
-      onDone(true, "branch");
+      onDone("branch");
     } else if (e.key === "Escape") {
       e.preventDefault();
-      onDone(false);
+      // Undo takes the words back, while nothing brings back words that a key threw away (ADR-0140).
+      onDone();
     }
   });
-  element.addEventListener("blur", () => onDone(true));
+  element.addEventListener("blur", () => onDone());
   overlay.append(element);
   if (tools) overlay.append(tools.element);
   return {

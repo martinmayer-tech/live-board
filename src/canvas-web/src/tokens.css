@@ -1,22 +1,47 @@
-/* The look of the page: colours, corners, and shadows. The approved design of the Event Storming app set the values. */
+/*
+ * The look of the page: colours, corners, and shadows. The approved design of the Event Storming app set the light values.
+ * Each colour has a light and a dark value (ADR-0140). The page follows the computer until the person chooses.
+ */
 :root {
-  --ground: #fafaf8;
-  --board: #f5f5f2;
-  --surface: #ffffff;
-  --surface-sunken: #f1f1ee;
-  --border: #e2e2dd;
-  --border-strong: #c9c9c2;
-  --text: #1f2328;
-  --text-muted: #5b616b;
-  --accent: #2f5bd3;
-  --accent-hover: #1e3f9e;
-  --accent-tint: #e8eefb;
-  --danger: #b42318;
-  --danger-fill: #fdecea;
+  color-scheme: light dark;
+  --ground: light-dark(#fafaf8, #15181c);
+  --surface: light-dark(#ffffff, #1f242b);
+  --surface-sunken: light-dark(#f1f1ee, #2c323b);
+  --surface-glass: light-dark(rgba(255, 255, 255, 0.9), rgba(31, 36, 43, 0.92));
+  --border: light-dark(#e2e2dd, #3a424d);
+  --border-strong: light-dark(#c9c9c2, #5d6774);
+  --text: light-dark(#1f2328, #e8eaed);
+  --text-muted: light-dark(#5b616b, #a9b1bc);
+  --accent: light-dark(#2f5bd3, #8fb0ff);
+  --accent-hover: light-dark(#1e3f9e, #b7ccff);
+  --accent-tint: light-dark(#e8eefb, #2b3b5f);
+  /* Under white letters, in either theme. */
+  --accent-fill: #2f5bd3;
+  --accent-fill-hover: #1e3f9e;
+  --danger: light-dark(#b42318, #ff9d91);
+  --danger-fill: light-dark(#fdecea, #4b2320);
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 14px;
-  --lift-1: 0 2px 8px rgba(20, 20, 20, 0.08);
-  --lift-2: 0 12px 32px rgba(20, 20, 20, 0.16);
-  --lift-3: 0 24px 64px rgba(20, 20, 20, 0.28);
+  --lift-1: 0 2px 8px light-dark(rgba(20, 20, 20, 0.08), rgba(0, 0, 0, 0.4));
+  --lift-2: 0 12px 32px light-dark(rgba(20, 20, 20, 0.16), rgba(0, 0, 0, 0.5));
+  --lift-3: 0 24px 64px light-dark(rgba(20, 20, 20, 0.28), rgba(0, 0, 0, 0.6));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The board and what lies on it look the same for everyone, so they stay light. */
+.board > canvas,
+.overlay,
+.template-preview,
+.part-card svg,
+.version-stage svg,
+.small-map svg {
+  color-scheme: light;
 }

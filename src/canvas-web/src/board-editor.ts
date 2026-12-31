@@ -856,8 +856,8 @@ export class BoardEditor {
     if (item.kind === "table") return this.openCell(item, this.state.get().cell ?? { row: 0, column: 0 });
     if (!hasText(item)) return;
     this.undoer.stopCapturing();
-    this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (commit, step) => {
-      this.closeText(commit);
+    this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (step) => {
+      this.closeText(true);
       if (step === "branch" || step === "beside") this.branch(id, step === "beside");
     });
     this.surface.coverText(item.kind === "note" ? null : id);
@@ -874,8 +874,8 @@ export class BoardEditor {
     const cell = { row: Math.min(at.row, rows.length - 1), column: Math.min(at.column, (rows[0] as string[]).length - 1) };
     this.state.set({ cell });
     this.undoer.stopCapturing();
-    this.text = openTextEditor(now, beginCellEdit(this.doc, now.id, cell.row, cell.column), this.surface.overlay, (commit, step) => {
-      this.closeText(commit);
+    this.text = openTextEditor(now, beginCellEdit(this.doc, now.id, cell.row, cell.column), this.surface.overlay, (step) => {
+      this.closeText(true);
       if (step) this.stepCell(now.id, cell, step as CellStep);
     }, cell);
     this.refresh();

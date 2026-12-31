@@ -49,7 +49,7 @@ export function ViewBar({ editor, ...files }: ShareProps) {
           <Icon name="play" />
         </button>
       )}
-      <button type="button" className="icon-button wide-only" data-testid="keys" aria-label="Keys" aria-haspopup="dialog" aria-keyshortcuts="?" title="Keys (?)" onClick={() => editor.showHelp(true)}>
+      <button type="button" className="icon-button wide-only" data-testid="keys" aria-label="Keys and colours" aria-haspopup="dialog" aria-keyshortcuts="?" title="Keys and colours (?)" onClick={() => editor.showHelp(true)}>
         <Icon name="keyboard" />
       </button>
       <ShareMenu editor={editor} {...files} />

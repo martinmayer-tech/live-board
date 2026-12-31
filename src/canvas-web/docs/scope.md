@@ -46,6 +46,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Names in comments, and what is new for a person (0000153 REQ-001 to REQ-003).
 - Branches from the keyboard, layouts of joined boxes, and sorted notes (0000154 REQ-001 to REQ-003).
 - Own templates, a PDF of frames, and pictures that come along to another board (0000155 REQ-001 to REQ-003).
+- A dark page, an app that installs, and a page that opens offline (0000156 REQ-001 to REQ-003).
 
 ## Out of scope
 

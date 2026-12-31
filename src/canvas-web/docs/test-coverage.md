@@ -143,3 +143,5 @@ For 0000155, these tests cover templates, the PDF, and pictures from another boa
 - `src/test-req-001-pictures.test.ts`
 - `e2e/test-req-001-pictures-and-files.spec.ts`
 - `e2e-auth/test-req-001-own-templates.spec.ts`
+
+For 0000156, `src/test-req-001-comfort.test.ts` and `e2e/test-req-001-comfort.spec.ts` cover the colours, the app, and the page without a network.

@@ -145,6 +145,7 @@
 | [ADR-0137](adr/0137-notices-for-named-people.md) | Notices for people whom a comment names | |
 | [ADR-0138](adr/0138-branches-and-layouts-of-plain-objects.md) | Branches and layouts of plain boxes | |
 | [ADR-0139](adr/0139-own-templates-pdf-and-larger-boards.md) | Own templates, a PDF of frames, and larger boards | |
+| [ADR-0140](adr/0140-a-dark-page-around-a-light-board.md) | A dark page around a light board, and an app that opens offline | |
 
 ## Status key
 

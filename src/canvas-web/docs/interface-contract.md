@@ -146,7 +146,7 @@ The SDK places each voice and decides who hears whom. The distances of the board
 
 ## Note editor
 
-- Enter commits and closes the editor. Shift+Enter adds a line, and Escape closes without a commit.
+- Enter commits and closes the editor. Shift+Enter adds a line, and Escape commits and closes too. Undo takes the words back (ADR-0140).
 - During an input method composition, the editor ignores Enter and Escape (ADR-0036).
 - When the editor closes by a key, the canvas takes focus, so Delete and Backspace reach the selected note.
 
@@ -208,6 +208,7 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `board-remove`, `board-remove-yes`, `board-remove-no` | Delete, leave, or forget a board, and the question before it | The home page lists a board |
 | `save-png`, `save-pdf`, `save-svg`, `save-json` | Saves the selection or the board. The PDF has a page for each frame | The menu for files is open |
 | `keep-template`, `template-name`, `template-keep` | Keeps the selection or the board as a template | A signed-in person opened the menu for files |
+| `theme`, `install` | The colours of the page, and a button that installs it | The home page, or the window of the keys. The button shows when the browser can install |
 | `own-templates`, `own-template`, `template-remove`, `template-remove-yes` | The templates of the person | The gallery is open and the person has some |
 | `copy-board` | Copies the board to a new one | The menu for files is open |
 | `view-only` | The words "View only" | The person is a viewer |
@@ -296,3 +297,10 @@ canvas-web sets `window.__voice` when a page that offers voice mounts. It remove
 
 - On close reason `board-reset`, the page keeps its notes if it had unsent changes, clears its offline copy, and opens a new sync (ADR-0078).
 - After the first sync, it reapplies those notes with `reapplyNotes`. A banner with `data-testid="reset-banner"` states how many notes it reapplied.
+
+## The app and its files
+
+- `/manifest.json` and the icons beside it let a browser install the page (ADR-0140).
+- `/sw.js` is the service worker of the built page. It keeps the files of the page, and never an answer of a server.
+- The worker asks the network for the page first. It uses its own copy without a network, or when the server answers 5xx.
+- The browser keeps the choice of colours under `live-board:theme`, as `system`, `light`, or `dark`.
