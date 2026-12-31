@@ -109,3 +109,5 @@ For 0000135, `src/test-req-001-board-session.test.ts` covers the session. `e2e/t
 For 0000136, `src/test-req-001-prototypes.test.ts` covers the order of frames, the links, the parts, and the SVG drawing. `e2e/test-req-001-prototypes.spec.ts` holds 2 tests.
 
 For 0000137, `src/test-req-001-comments.test.ts` covers the threads as one person sees them. `e2e/test-req-001-comments.spec.ts` holds 2 tests, one with two browsers.
+
+For 0000138, `src/test-req-001-pictures.test.ts` covers uploads, retries, drops, pastes, and board files. `e2e/test-req-001-pictures-and-files.spec.ts` holds 4 tests, one of them on the built page. `src/test-req-001-page-controls.test.ts` holds 16 tests that press the buttons of the style bar, the share menu, the player, and the tools.

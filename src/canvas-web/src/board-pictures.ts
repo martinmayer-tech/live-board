@@ -1,0 +1,166 @@
+import { boardIdOf } from "./board-name.ts";
+import { Store } from "./board-state.ts";
+
+/** Under the limit of the server, which is 5 MiB (ADR-0120). */
+const MAX_BYTES = 5 * 1024 * 1024;
+/** Longest side that the page keeps, in pixels. It is sharp on a large screen. */
+export const MAX_SIDE = 2560;
+const RETRIES_MS = [2_000, 10_000, 60_000];
+
+/** The hash of no picture. The page shows an empty box for it, and asks for nothing. */
+export const NO_PICTURE = "_".repeat(43);
+
+export const PICTURE_ERRORS = {
+  type: "This file isn't a picture that the board can show. Use PNG, JPEG, WebP, or GIF.",
+  full: "This board has no room for more pictures.",
+  save: "The picture didn't reach the server. Try again once the board connects.",
+} as const;
+
+/** The pictures of one board, as the page has them. */
+export interface PicturesState {
+  /** Grows with each picture that arrives, so a view knows to draw again. */
+  loaded: number;
+  busy: number;
+  /** What went wrong last, in words for the person. */
+  notice: string;
+}
+
+export interface PictureParts {
+  fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  decode: (blob: Blob) => Promise<ImageBitmap>;
+  /** Draws a picture smaller, and writes it as a new file. */
+  shrink: (bitmap: ImageBitmap, w: number, h: number) => Promise<Blob | null>;
+  addressOf: (blob: Blob) => string;
+  drop: (address: string) => void;
+}
+
+const browserParts: PictureParts = {
+  fetch: (url, init) => fetch(url, init),
+  decode: (blob) => createImageBitmap(blob),
+  shrink: (bitmap, w, h) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, w, h);
+    // A browser that can't write WebP writes PNG in its place.
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
+  },
+  addressOf: (blob) => URL.createObjectURL(blob),
+  drop: (address) => URL.revokeObjectURL(address),
+};
+
+interface Loaded {
+  bitmap: ImageBitmap;
+  blob: Blob;
+  address: string;
+}
+
+/** Fetches and adds the pictures of one board, each under the hash of its bytes (ADR-0120). */
+export class BoardPictures {
+  readonly state = new Store<PicturesState>({ loaded: 0, busy: 0, notice: "" });
+  private readonly have = new Map<string, Loaded>();
+  private readonly asked = new Set<string>();
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly base: string;
+  private closed = false;
+
+  constructor(
+    apiBase: string,
+    boardName: string,
+    private readonly token?: () => Promise<string>,
+    private readonly parts: PictureParts = browserParts,
+  ) {
+    this.base = `${apiBase}/api/v1/boards/${boardIdOf(boardName)}/pictures`;
+  }
+
+  destroy(): void {
+    this.closed = true;
+    for (const timer of this.timers) clearTimeout(timer);
+    for (const { address, bitmap } of this.have.values()) {
+      this.parts.drop(address);
+      bitmap.close();
+    }
+    this.have.clear();
+  }
+
+  dismiss(): void {
+    this.state.set({ notice: "" });
+  }
+
+  /** The picture, or undefined while it loads. The first call starts that. */
+  readonly bitmapOf = (id: string): ImageBitmap | undefined => this.find(id)?.bitmap;
+  readonly addressOf = (id: string): string | undefined => this.find(id)?.address;
+  blobOf(id: string): Blob | undefined {
+    return this.have.get(id)?.blob;
+  }
+
+  private find(id: string): Loaded | undefined {
+    const found = this.have.get(id);
+    if (!found && id !== NO_PICTURE && !this.asked.has(id)) {
+      this.asked.add(id);
+      void this.load(id, 0);
+    }
+    return found;
+  }
+
+  private async headers(): Promise<Record<string, string>> {
+    return this.token ? { Authorization: `Bearer ${await this.token()}` } : {};
+  }
+
+  private async load(id: string, attempt: number): Promise<void> {
+    try {
+      const response = await this.parts.fetch(`${this.base}/${id}`, { headers: await this.headers() });
+      // Nobody added this picture to this board, so another try finds nothing either.
+      if (response.status === 404) return;
+      if (!response.ok) throw new Error(`picture ${response.status}`);
+      const blob = await response.blob();
+      this.keep(id, blob, await this.parts.decode(blob));
+    } catch {
+      const wait = RETRIES_MS[attempt];
+      if (wait === undefined || this.closed) return;
+      const timer = setTimeout(() => {
+        this.timers.delete(timer);
+        void this.load(id, attempt + 1);
+      }, wait);
+      this.timers.add(timer);
+    }
+  }
+
+  private keep(id: string, blob: Blob, bitmap: ImageBitmap): void {
+    if (this.closed || this.have.has(id)) return bitmap.close();
+    this.have.set(id, { bitmap, blob, address: this.parts.addressOf(blob) });
+    this.state.set({ loaded: this.state.get().loaded + 1 });
+  }
+
+  /** Adds a picture to the board, and returns its id and size. Undefined means that a notice says why not. */
+  async add(file: Blob): Promise<{ id: string; w: number; h: number } | undefined> {
+    this.state.set({ busy: this.state.get().busy + 1, notice: "" });
+    const fail = (notice: string) => {
+      this.state.set({ notice });
+      return undefined;
+    };
+    try {
+      let bitmap: ImageBitmap;
+      try {
+        bitmap = await this.parts.decode(file);
+      } catch {
+        return fail(PICTURE_ERRORS.type);
+      }
+      const { width, height } = bitmap;
+      const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+      const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
+      const blob = scale < 1 || file.size > MAX_BYTES ? await this.parts.shrink(bitmap, w, h) : file;
+      if (!blob || blob.size > MAX_BYTES) return fail(PICTURE_ERRORS.type);
+      const response = await this.parts.fetch(this.base, { method: "POST", headers: { ...(await this.headers()), "Content-Type": blob.type || "application/octet-stream" }, body: blob });
+      if (response.status === 409) return fail(PICTURE_ERRORS.full);
+      if (response.status === 415) return fail(PICTURE_ERRORS.type);
+      if (!response.ok) return fail(PICTURE_ERRORS.save);
+      const { id } = (await response.json()) as { id: string };
+      this.asked.add(id);
+      this.keep(id, blob, blob === file ? bitmap : await this.parts.decode(blob));
+      return { id, w, h };
+    } catch {
+      return fail(PICTURE_ERRORS.save);
+    } finally {
+      this.state.set({ busy: this.state.get().busy - 1 });
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { Application, CanvasTextMetrics, Container, Graphics, Text, TextStyle } from "pixi.js";
+import { Application, CanvasTextMetrics, Container, Graphics, Rectangle, Text, TextStyle, Texture } from "pixi.js";
 import { listItems, listNotes, type BoardItem, type Note } from "board-model";
 import * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
@@ -8,6 +8,7 @@ import type { Camera, Point } from "./camera.ts";
 import type { View } from "board-model";
 import type { Box, GuideLine } from "./geometry.ts";
 import { drawItem, labelStyle, strokeInk } from "./item-draw.ts";
+import { scaleFor, type Drawing } from "./board-export.ts";
 import { watchPixelRatio } from "./pixel-ratio.ts";
 import { SelectionOutline } from "./selection-outline.ts";
 
@@ -34,6 +35,10 @@ export class BoardView {
   /** Runs when the person moves the camera, and not when the page follows someone. */
   onOwnMove: (() => void) | undefined;
   private following = false;
+  /** Finds a picture that the page has, or starts to load it. */
+  private bitmapOf: (picture: string) => ImageBitmap | undefined = () => undefined;
+  /** One texture for each picture, however many objects show it. */
+  private readonly textures = new Map<string, Texture>();
   /** Changes how an item shows on this page alone, such as a note from private writing. */
   private mask: (item: BoardItem) => BoardItem = (item) => item;
   /** Runs after each camera change. */
@@ -135,6 +140,43 @@ export class BoardView {
     this.refreshItems();
   }
 
+  private readonly textureOf = (picture: string): Texture | undefined => {
+    const known = this.textures.get(picture);
+    if (known) return known;
+    const bitmap = this.bitmapOf(picture);
+    if (!bitmap) return undefined;
+    const texture = Texture.from({ resource: bitmap, autoGenerateMipmaps: true }, true);
+    this.textures.set(picture, texture);
+    return texture;
+  };
+
+  /** Takes the source of pictures, and draws each object that waits for one. */
+  setPictures(bitmapOf: (picture: string) => ImageBitmap | undefined): void {
+    this.bitmapOf = bitmapOf;
+    for (const item of this.items) {
+      if (item.kind !== "image" || this.textures.has(item.picture) || !this.textureOf(item.picture)) continue;
+      this.pictureCame.add(item.picture);
+    }
+    if (this.pictureCame.size) this.refreshItems();
+    this.pictureCame.clear();
+  }
+
+  /** The pictures that came since the last draw. */
+  private readonly pictureCame = new Set<string>();
+
+  /** Draws items into a PNG file, as the board shows them. */
+  async snapshot({ items, box }: Drawing): Promise<Blob | null> {
+    const resolution = scaleFor(box);
+    const target = new Container();
+    for (const item of items) target.addChild(drawItem(item, resolution, this.textureOf));
+    try {
+      const canvas = this.app.renderer.extract.canvas({ target, frame: new Rectangle(box.x, box.y, box.w, box.h), resolution, clearColor: 0xf7f7f4, antialias: true });
+      return await new Promise((resolve) => (canvas.toBlob ? canvas.toBlob(resolve, "image/png") : resolve(null)));
+    } finally {
+      target.destroy({ children: true });
+    }
+  }
+
   /** Commits the open editor's text while the document is still open (ADR-0055). */
   flush(): void {
     this.editor.closeText(true);
@@ -149,6 +191,7 @@ export class BoardView {
     this.app.renderer.off("resize", this.onResize);
     this.app.ticker.remove(this.onFrame);
     this.app.destroy(true, { children: true });
+    for (const texture of this.textures.values()) texture.destroy(true);
   }
 
   /** Stops the pixel ratio watcher (ADR-0060). */
@@ -212,6 +255,11 @@ export class BoardView {
 
   private worldPoint(e: MouseEvent): Point {
     return screenToWorld(this.camera, this.screenPoint(e));
+  }
+
+  /** The place on the board under the pointer, such as for a file that lands there. */
+  worldAt(e: MouseEvent): Point {
+    return this.worldPoint(e);
   }
 
   private onGrip(e: PointerEvent, start: () => void): void {
@@ -300,12 +348,13 @@ export class BoardView {
     const before = new Map(this.items.map((item) => [item.id, item]));
     const after = new Map(next.map((item) => [item.id, item]));
     // A move only shifts the container, so its text does not redraw (ADR-0092).
-    const redrawn = changed.filter((id) => {
+    const waiting = next.filter((item) => item.kind === "image" && this.pictureCame.has(item.picture) && !added.includes(item.id) && !changed.includes(item.id)).map((item) => item.id);
+    const redrawn = [...waiting, ...changed.filter((id) => {
       const [old, item, view] = [before.get(id), after.get(id), this.views.get(id)];
       if (!old || !item || !view || !sameLook(old, item)) return true;
       view.position.set(item.x, item.y);
       return false;
-    });
+    })];
     // An unchanged item keeps its object, so the bars know that nothing happened to it.
     const touched = new Set([...added, ...changed]);
     this.items = next.map((item) => (touched.has(item.id) ? item : (before.get(item.id) ?? item)));
@@ -316,7 +365,7 @@ export class BoardView {
     const redraw = new Set([...added, ...redrawn]);
     this.items.forEach((item, index) => {
       if (redraw.has(item.id)) {
-        const view = drawItem(item, this.textRes);
+        const view = drawItem(item, this.textRes, this.textureOf);
         this.views.set(item.id, view);
         this.world.addChild(view);
       }

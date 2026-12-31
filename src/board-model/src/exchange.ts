@@ -1,5 +1,6 @@
 import * as Y from "yjs";
 import { addItem, listItems } from "./items.ts";
+import { PICTURE_PATTERN } from "./elements.ts";
 import type { BoardItem, NewItem } from "./items.ts";
 
 /** Marks the JSON of a board, on the clipboard and in a file (ADR-0112). */
@@ -8,8 +9,24 @@ export const BOARD_FORMAT_VERSION = 1;
 /** Most items that one paste or import adds. */
 export const MAX_IMPORT_ITEMS = 5000;
 
-export function itemsToJson(items: readonly BoardItem[]): string {
-  return JSON.stringify({ format: BOARD_FORMAT, version: BOARD_FORMAT_VERSION, items });
+/** `pictures` holds the bytes of each picture as a data address, so a file works on any board (ADR-0120). */
+export function itemsToJson(items: readonly BoardItem[], pictures: Readonly<Record<string, string>> = {}): string {
+  return JSON.stringify({ format: BOARD_FORMAT, version: BOARD_FORMAT_VERSION, items, ...(Object.keys(pictures).length ? { pictures } : {}) });
+}
+
+const DATA_ADDRESS = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+/** The pictures of a board file, by the hash that its items name. It drops everything else. */
+export function picturesFromJson(json: string): Map<string, string> {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return new Map();
+  }
+  const pictures: unknown = (value as { pictures?: unknown } | null)?.pictures;
+  const good = ([id, address]: [string, unknown]) => PICTURE_PATTERN.test(id) && typeof address === "string" && DATA_ADDRESS.test(address);
+  return new Map(typeof pictures === "object" && pictures !== null ? (Object.entries(pictures).filter(good) as [string, string][]) : []);
 }
 
 /**

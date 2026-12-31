@@ -19,6 +19,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - Agent tokens: the issue, list, and revoke routes, and agent connections within their scope (0000030).
 - The agent note routes and event stream under `/api/v1/boards/{id}` (0000031).
 - Board owners, members, and one-time invites, with a membership check on every way into a board (0000095).
+- The pictures of each board, for its members (0000138).
 
 ## Out of scope
 

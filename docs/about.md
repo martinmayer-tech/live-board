@@ -1,12 +1,12 @@
 ---
-version: "0.98.0"
-feature: "0000137-comments"
+version: "0.99.0"
+feature: "0000138-pictures-and-export"
 updated: "31 DEC 2026"
 ---
 # About
 
 | Field | Value |
 |-------|-------|
-| Version | `0.98.0` |
-| Last feature | `0000137-comments` |
+| Version | `0.99.0` |
+| Last feature | `0000138-pictures-and-export` |
 | Updated | `31 DEC 2026` |

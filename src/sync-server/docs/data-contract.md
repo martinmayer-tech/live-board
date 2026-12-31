@@ -118,6 +118,21 @@ One row per open invite. The table never holds an invite code.
 - Primary key on `code_hash`.
 - `board_invites_board` on `board`.
 
+### Table `board_pictures`
+
+One row per picture of a board (ADR-0120).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | a board name `board:{id}`, primary key with `id` |
+| id | text | no | none | the SHA-256 hash of the bytes in base64url |
+| type | text | no | none | `image/png`, `image/jpeg`, `image/gif`, or `image/webp` |
+| bytes | bytea | no | none | at most 5 MiB |
+| added_at | timestamptz | no | `now()` | none |
+
+**Indexes:**
+- Primary key on `(board, id)`.
+
 ## Invariants
 
 - Only `board-model` functions write the `notes` root.
@@ -130,6 +145,7 @@ One row per open invite. The table never holds an invite code.
 - A board has one owner at most. The first signed-in person to open a board with no member becomes its owner.
 - An account owns at most 200 boards. A board holds at most 100 members and 20 open invites.
 - An invite admits one person, then the server deletes it. A removal deletes every open invite of the board.
+- The pictures of one board weigh at most 200 MiB. Nothing deletes a picture.
 
 ## Migration History
 
@@ -140,3 +156,4 @@ One row per open invite. The table never holds an invite code.
 | M-003 | 0.3.0 | Create `agent_tokens` (migration `0002`) | applied | no |
 | M-004 | 0.4.0 | Create `board_history_archive` (migration `0003`) | applied | no |
 | M-005 | 0.5.0 | Create `board_members` and `board_invites` (migration `0004`) | applied | no |
+| M-006 | 0.6.0 | Create `board_pictures` (migration `0005`) | applied | no |

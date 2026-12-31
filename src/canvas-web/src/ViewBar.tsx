@@ -1,11 +1,11 @@
 import { useState, useSyncExternalStore } from "react";
-import type { BoardEditor } from "./board-editor.ts";
 import { Icon } from "./Icon.tsx";
 import { Player } from "./Player.tsx";
 import { isFrame } from "./prototype.ts";
+import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
 
 /** Undo, redo, and zoom, at the bottom right. */
-export function ViewBar({ editor }: { editor: BoardEditor }) {
+export function ViewBar({ editor, pictures, snapshot, name }: ShareProps) {
   const { zoom, canUndo, canRedo } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
   const [playing, setPlaying] = useState(false);
@@ -35,7 +35,8 @@ export function ViewBar({ editor }: { editor: BoardEditor }) {
           <Icon name="play" />
         </button>
       )}
-      {playing && <Player editor={editor} onClose={() => setPlaying(false)} />}
+      <ShareMenu editor={editor} pictures={pictures} snapshot={snapshot} name={name} />
+      {playing && <Player editor={editor} pictures={pictures} onClose={() => setPlaying(false)} />}
     </div>
   );
 }

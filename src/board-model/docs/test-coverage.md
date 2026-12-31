@@ -50,3 +50,4 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-session.test.ts`: the timer, private marks, votes, broken values, and the view (0000135).
 - `test/test-req-001-links.test.ts`: links, and what a deletion or a copy does to them (0000136).
 - `test/test-req-001-comments.test.ts`: threads, their places, and broken values (0000137).
+- `test/test-req-001-pictures.test.ts`: the picture element, and pictures in a board file (0000138).

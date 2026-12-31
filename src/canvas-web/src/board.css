@@ -93,6 +93,7 @@ textarea:focus-visible {
 }
 
 .view-bar {
+  z-index: 2;
   position: absolute;
   right: 12px;
   bottom: 12px;
@@ -839,4 +840,51 @@ textarea:focus-visible {
 
 .thread-list li span strong {
   margin-right: 6px;
+}
+
+.share-menu {
+  z-index: 2;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: grid;
+  width: 200px;
+  box-shadow: var(--lift-2);
+}
+
+.share-menu .text-button {
+  justify-content: start;
+}
+
+.share-menu p {
+  margin: 4px 8px;
+  font-size: 13px;
+}
+
+.picture-notice {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 280px;
+  padding: 8px 12px;
+  font-size: 14px;
+  box-shadow: var(--lift-2);
+}
+
+.alt-field {
+  display: grid;
+  gap: 6px;
+  width: 240px;
+  font-size: 13px;
+}
+
+.alt-field textarea {
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font: inherit;
+  resize: none;
 }

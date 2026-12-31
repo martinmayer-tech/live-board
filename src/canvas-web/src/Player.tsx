@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
+import type { BoardPictures } from "./board-pictures.ts";
 import { Icon } from "./Icon.tsx";
 import { frameName, framesInOrder, hotspots, screenOf } from "./prototype.ts";
 import { FONT } from "./item-text.ts";
 import { SvgItems } from "./SvgItems.tsx";
 
 /** Shows one frame at a time over the whole window. A press on a linked object opens its frame (ADR-0118). */
-export function Player({ editor, onClose }: { editor: BoardEditor; onClose: () => void }) {
+export function Player({ editor, pictures, onClose }: { editor: BoardEditor; pictures: BoardPictures; onClose: () => void }) {
+  // A picture that comes while a frame shows draws it again.
+  useSyncExternalStore(pictures.state.subscribe, () => pictures.state.get().loaded);
   const { items } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
   const dialog = useRef<HTMLDialogElement>(null);
   const frames = framesInOrder(items);
@@ -44,7 +47,7 @@ export function Player({ editor, onClose }: { editor: BoardEditor; onClose: () =
         <svg className="player-screen" viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`} fontFamily={FONT} onClick={() => setHint(hint + 1)} data-testid="player-screen">
           {/* The inner drawing cuts off what crosses the edge of the frame. */}
           <svg x={frame.x} y={frame.y} width={frame.w} height={frame.h} viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}>
-            <SvgItems items={screenOf(items, frame)} />
+            <SvgItems items={screenOf(items, frame)} addressOf={pictures.addressOf} />
             {spots.map(({ item, to }) => (
               <rect
                 key={`${item.id}:${hint}`} className={hint ? "hotspot hinted" : "hotspot"} data-testid="hotspot" x={item.x} y={item.y} width={item.w} height={item.h} rx={4} role="button" tabIndex={0} aria-label={`Go to ${frameName(to)}`}

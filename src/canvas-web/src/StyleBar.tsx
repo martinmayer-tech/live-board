@@ -1,4 +1,4 @@
-import { LINE_HEADS, NO_PAINT, ROUTES, SHAPES, type BoardItem, type ItemPatch, type LineHead, type ShapeName } from "board-model";
+import { LINE_HEADS, MAX_ALT_LENGTH, NO_PAINT, ROUTES, SHAPES, type BoardItem, type ItemPatch, type LineHead, type ShapeName } from "board-model";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardState } from "./board-state.ts";
@@ -43,7 +43,7 @@ function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
   );
 }
 
-type Panel = "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
+type Panel = "alt" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -87,6 +87,14 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
           </button>
         ))}
       </div>
+    );
+  }
+  if (panel === "alt") {
+    return (
+      <label className="alt-field">
+        What the picture shows
+        <textarea key={items[0]?.id} data-testid="alt-text" rows={3} maxLength={MAX_ALT_LENGTH} defaultValue={sharedValue(items, "alt") as string | undefined} onBlur={(e) => set({ alt: e.target.value.trim() })} />
+      </label>
     );
   }
   if (panel === "ends") {
@@ -196,6 +204,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
     ["line", "Line", <Dot key="i" ring colour={sharedValue(selected, "stroke")} />, allHave(selected, "stroke")],
     ["letters", "Text size and colour", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],
+    ["alt", "Describe the picture", <Icon key="i" name="describe" size={18} />, allHave(selected, "alt")],
     ["link", "Link to a frame", <Icon key="i" name="link" size={18} />, allHave(selected, "link")],
     ["arrange", "Arrange", <Icon key="i" name="arrange" size={18} />, true],
   ];
@@ -222,7 +231,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
       <span className="bar-line" />
       <Action icon={locked ? "unlock" : "lock"} label={locked ? "Unlock" : "Lock"} testId="lock" onClick={() => editor.lock(!locked)} />
       <Action icon="copy" label="Duplicate (Ctrl+D)" testId="duplicate" onClick={() => editor.duplicate()} />
-      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
+      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
       {panel && (
         <div className="style-panel bar" data-testid={`panel-${panel}`}>
           <PanelBody panel={panel} items={selected} editor={editor} />

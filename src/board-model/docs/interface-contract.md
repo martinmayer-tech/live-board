@@ -94,6 +94,11 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `startThread`, `reply`, `resolveThread`, `deleteMessage`, and `deleteThread` change them.
 - `placeOf(pin, items)` returns where a thread is now.
 
+## Pictures (ADR-0120)
+
+- An `image` element holds `picture`, the SHA-256 hash of the bytes in base64url. `alt` says what it shows, in at most 300 characters.
+- `itemsToJson(items, pictures)` puts the bytes of pictures in a board file. `picturesFromJson(json)` reads them, and drops every other value.
+
 ## Ink (ADR-0116)
 
 - `points` is a string of pairs, such as `0,0 5000,10000`. Each number is a share of the box, from 0 to 10,000.
