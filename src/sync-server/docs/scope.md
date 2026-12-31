@@ -21,6 +21,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - Board owners, members, and one-time invites, with a membership check on every way into a board (0000095).
 - The pictures of each board, for its members (0000138).
 - The list of a person's boards with their titles, and the role `viewer` (0000139).
+- Deleted boards, and the erase of their contents after 30 days (0000143).
 - Every object and comment of a board for agents, in batches (0000140).
 
 ## Out of scope

@@ -88,7 +88,9 @@ export class BoardPictures {
   /** The picture, or undefined while it loads. The first call starts that. */
   readonly bitmapOf = (id: string): ImageBitmap | undefined => this.find(id)?.bitmap;
   readonly addressOf = (id: string): string | undefined => this.find(id)?.address;
-  blobOf(id: string): Blob | undefined {
+  /** The bytes of a picture, which may never have been on the screen. Undefined when the server has none, or doesn't answer. */
+  async blobOf(id: string): Promise<Blob | undefined> {
+    if (!this.have.has(id) && id !== NO_PICTURE) await this.fetch(id).catch(() => undefined);
     return this.have.get(id)?.blob;
   }
 
@@ -107,12 +109,7 @@ export class BoardPictures {
 
   private async load(id: string, attempt: number): Promise<void> {
     try {
-      const response = await this.parts.fetch(`${this.base}/${id}`, { headers: await this.headers() });
-      // Nobody added this picture to this board, so another try finds nothing either.
-      if (response.status === 404) return;
-      if (!response.ok) throw new Error(`picture ${response.status}`);
-      const blob = await response.blob();
-      this.keep(id, blob, await this.parts.decode(blob));
+      await this.fetch(id);
     } catch {
       const wait = RETRIES_MS[attempt];
       if (wait === undefined || this.closed) return;
@@ -122,6 +119,15 @@ export class BoardPictures {
       }, wait);
       this.timers.add(timer);
     }
+  }
+
+  private async fetch(id: string): Promise<void> {
+    const response = await this.parts.fetch(`${this.base}/${id}`, { headers: await this.headers() });
+    // Nobody added this picture to this board, so another try finds nothing either.
+    if (response.status === 404) return;
+    if (!response.ok) throw new Error(`picture ${response.status}`);
+    const blob = await response.blob();
+    this.keep(id, blob, await this.parts.decode(blob));
   }
 
   private keep(id: string, blob: Blob, bitmap: ImageBitmap): void {

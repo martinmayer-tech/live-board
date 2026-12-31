@@ -27,6 +27,8 @@ export interface BoardStore {
   summaries?(names: readonly string[]): Promise<Map<string, BoardSummary>>;
   /** Archives `oldState` and stores `newState` in one transaction (ADR-0078). Optional for stores that predate resets. */
   reset?(name: string, oldState: Uint8Array, newState: Uint8Array): Promise<void>;
+  /** Erases what is left of the boards that people deleted before a time, and returns their number (ADR-0125). Optional for stores that predate it. */
+  purge?(before: Date): Promise<number>;
   agentTokens: AgentTokenStore;
   /** Who may open each board (ADR-0093). */
   members: MembershipStore;
@@ -170,6 +172,7 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
           `INSERT INTO board_members (board, user_id, name, role)
            SELECT $1, $2, $3, 'owner'
            WHERE NOT EXISTS (SELECT 1 FROM board_members WHERE board = $1)
+             AND NOT EXISTS (SELECT 1 FROM board_deletions WHERE board = $1)
              AND (SELECT count(*) FROM board_members WHERE user_id = $2 AND role = 'owner') < $4
            ON CONFLICT DO NOTHING`,
           [board, person.userId, memberName(person.name), MAX_OWNED_BOARDS],
@@ -183,7 +186,7 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         [board, person.userId],
       );
       const row = first.rows[0];
-      if (!row) return "too-many-boards";
+      if (!row) return (await pool.query("SELECT 1 FROM board_deletions WHERE board = $1", [board])).rowCount ? "not-a-member" : "too-many-boards";
       return row.user_id === person.userId ? row.role : "not-a-member";
     },
     async rolesOf(userId, boards) {
@@ -225,6 +228,19 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         return { commit: true, result: true };
       });
     },
+    deleteBoard(board, ownerId) {
+      return transact<string[] | null>(pool, async (client) => {
+        await lockKey(client, board);
+        const owner = await client.query("SELECT 1 FROM board_members WHERE board = $1 AND user_id = $2 AND role = 'owner'", [board, ownerId]);
+        if (owner.rowCount !== 1) return { commit: false, result: null };
+        await client.query("INSERT INTO board_deletions (board, deleted_by) VALUES ($1, $2) ON CONFLICT DO NOTHING", [board, ownerId]);
+        await client.query("DELETE FROM board_invites WHERE board = $1", [board]);
+        const former = await client.query<{ user_id: string }>("DELETE FROM board_members WHERE board = $1 RETURNING user_id", [board]);
+        const userIds = former.rows.map((row) => row.user_id);
+        for (const userId of userIds) await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, userId })]);
+        return { commit: true, result: userIds };
+      });
+    },
     createInvite(board, codeHash, expiresAt, role = "member") {
       return transact(pool, async (client) => {
         await lockKey(client, board);
@@ -249,7 +265,9 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
           new Date(),
         ]);
         const given = used.rows[0]?.role;
-        if (!given) return { commit: false, result: "invite-invalid" };
+        // The owner may have deleted the board while they also made an invite.
+        const gone = await client.query("SELECT 1 FROM board_deletions WHERE board = $1", [board]);
+        if (!given || gone.rowCount) return { commit: false, result: "invite-invalid" };
         const members = await client.query<{ count: string }>("SELECT count(*) FROM board_members WHERE board = $1", [board]);
         // The rollback keeps the invite open, so a full board doesn't spend it.
         if (Number(members.rows[0]?.count) >= MAX_MEMBERS) return { commit: false, result: "board-full" };
@@ -372,6 +390,17 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
       } finally {
         client.release();
       }
+    },
+    async purge(before) {
+      const names = await transact(pool, async (client) => {
+        const due = await client.query<{ board: string }>("UPDATE board_deletions SET purged_at = now() WHERE purged_at IS NULL AND deleted_at < $1 RETURNING board", [before]);
+        const boards = due.rows.map((row) => row.board);
+        await client.query("DELETE FROM board_documents WHERE name = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_history_archive WHERE name = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_pictures WHERE board = ANY($1)", [boards]);
+        return { commit: true, result: boards };
+      });
+      return names.length;
     },
     agentTokens: postgresTokenStore(pool),
     members: postgresMembership(pool),

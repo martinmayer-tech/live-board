@@ -5,7 +5,7 @@ import { isFrame } from "./prototype.ts";
 import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
 
 /** Undo, redo, and zoom, at the bottom right. */
-export function ViewBar({ editor, pictures, snapshot, name }: ShareProps) {
+export function ViewBar({ editor, pictures, snapshot, name, onCopy }: ShareProps) {
   const { zoom, canUndo, canRedo, readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
   const [playing, setPlaying] = useState(false);
@@ -42,7 +42,7 @@ export function ViewBar({ editor, pictures, snapshot, name }: ShareProps) {
       <button type="button" className="icon-button" data-testid="keys" aria-label="Keys" aria-haspopup="dialog" aria-keyshortcuts="?" title="Keys (?)" onClick={() => editor.showHelp(true)}>
         <Icon name="keyboard" />
       </button>
-      <ShareMenu editor={editor} pictures={pictures} snapshot={snapshot} name={name} />
+      <ShareMenu editor={editor} pictures={pictures} snapshot={snapshot} name={name} onCopy={onCopy} />
       {playing && <Player editor={editor} pictures={pictures} onClose={() => setPlaying(false)} />}
     </div>
   );

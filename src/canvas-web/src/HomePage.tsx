@@ -10,7 +10,22 @@ import { allTemplates } from "./templates.ts";
 const FEATURED = ["start-stop-continue", "journey-map", "flowchart", "impact-effort", "mobile-app"];
 const ROLES = { owner: "Owner", member: "Can edit", viewer: "View only" } as const;
 
-function BoardCard({ board, now }: { board: BoardEntry; now: number }) {
+type Remove = (board: BoardEntry) => Promise<void>;
+
+/** What a person does to a board of theirs, by role. A browser without sign-in has no roles, and only forgets. */
+function removalOf({ role }: BoardEntry): { act: string; ask: string } {
+  if (role === "owner") return { act: "Delete", ask: "Delete this board for everyone?" };
+  return role ? { act: "Leave", ask: "Leave this board? You need a new invite to come back." } : { act: "Forget", ask: "Take this board off the list? The board stays." };
+}
+
+function BoardCard({ board, now, onRemove }: { board: BoardEntry; now: number; onRemove: Remove }) {
+  const [asking, setAsking] = useState(false);
+  const [state, setState] = useState<"rest" | "busy" | "failed">("rest");
+  const { act, ask } = removalOf(board);
+  const remove = () => {
+    setState("busy");
+    onRemove(board).catch(() => setState("failed"));
+  };
   return (
     <li>
       <a href={`#${board.id}`} data-testid="board-card">
@@ -21,11 +36,22 @@ function BoardCard({ board, now }: { board: BoardEntry; now: number }) {
           {board.at > 0 ? whenText(board.at, Math.max(now, board.at)) : "Nothing on it yet"}
         </span>
       </a>
+      {asking ? (
+        <div className="board-ask" role="group" aria-label={ask}>
+          <p>{state === "failed" ? "That didn't work. Try again soon." : ask}</p>
+          <button type="button" className="text-button danger" data-testid="board-remove-yes" disabled={state === "busy"} onClick={remove}>{act}</button>
+          <button type="button" className="text-button" data-testid="board-remove-no" autoFocus onClick={() => setAsking(false)}>Keep</button>
+        </div>
+      ) : (
+        <button type="button" className="icon-button board-remove" data-testid="board-remove" aria-label={`${act} ${boardLabel(board)}`} title={act} onClick={() => setAsking(true)}>
+          <Icon name={board.role === "owner" ? "trash" : "close"} />
+        </button>
+      )}
     </li>
   );
 }
 
-function BoardGrid({ boards }: { boards: readonly BoardEntry[] }) {
+function BoardGrid({ boards, onRemove }: { boards: readonly BoardEntry[]; onRemove: Remove }) {
   const [search, setSearch] = useState("");
   const [now] = useState(() => Date.now());
   const found = findBoards(boards, search);
@@ -34,13 +60,13 @@ function BoardGrid({ boards }: { boards: readonly BoardEntry[] }) {
     <>
       <input type="search" placeholder="Search your boards" aria-label="Search your boards" value={search} onChange={(e) => setSearch(e.target.value)} />
       {found.length === 0 && <p role="status">No board matches. Try another word.</p>}
-      <ul className="board-grid">{found.map((board) => <BoardCard key={board.id} board={board} now={now} />)}</ul>
+      <ul className="board-grid">{found.map((board) => <BoardCard key={board.id} board={board} now={now} onRemove={onRemove} />)}</ul>
     </>
   );
 }
 
 /** Where a person starts: a new board, a template, or one of their boards (ADR-0121). */
-export function HomePage({ load }: { load: () => Promise<BoardEntry[]> }) {
+export function HomePage({ load, remove }: { load: () => Promise<BoardEntry[]>; remove: Remove }) {
   const [boards, setBoards] = useState<BoardEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -56,6 +82,10 @@ export function HomePage({ load }: { load: () => Promise<BoardEntry[]> }) {
   const again = () => {
     setFailed(false);
     setAttempt(attempt + 1);
+  };
+  const removeBoard = async (board: BoardEntry) => {
+    await remove(board);
+    setBoards((shown) => shown?.filter(({ id }) => id !== board.id) ?? null);
   };
   return (
     <main className="home" data-testid="home">
@@ -81,7 +111,7 @@ export function HomePage({ load }: { load: () => Promise<BoardEntry[]> }) {
           <h2>Your boards</h2>
           {failed && <p role="alert">Your boards didn&apos;t load. <button type="button" className="text-button strong" onClick={again}>Try again</button></p>}
           {!failed && !boards && <p role="status">Loading your boards</p>}
-          {!failed && boards && <BoardGrid boards={boards} />}
+          {!failed && boards && <BoardGrid boards={boards} onRemove={removeBoard} />}
         </section>
       </div>
       {galleryOpen && <TemplateGallery onPick={startNewBoard} onClose={() => setGalleryOpen(false)} />}

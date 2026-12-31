@@ -82,7 +82,7 @@ describe("req-002-invites-and-members: the owner decides who joins", () => {
   it("AC-2: only the owner invites, cancels, and removes, and a stranger learns nothing", async () => {
     const { ada, grace, alan } = await start();
     await h.admit(grace);
-    for (const [method, path] of [["POST", "alpha/invites"], ["DELETE", "alpha/invites"], ["DELETE", "alpha/members/ada"], ["DELETE", "alpha/members/grace"]] as const) {
+    for (const [method, path] of [["POST", "alpha/invites"], ["DELETE", "alpha/invites"], ["DELETE", "alpha/members/ada"], ["DELETE", "alpha/members/alan"]] as const) {
       expect(await answer(call(method, path, grace))).toBe("403 not-owner");
       expect(await answer(call(method, path, alan))).toBe("403 not-a-member");
     }
@@ -92,6 +92,35 @@ describe("req-002-invites-and-members: the owner decides who joins", () => {
     expect(await h.members.list("board:free")).toEqual([]);
     expect(await answer(call("DELETE", "alpha/members/ada", ada))).toBe("409 owner-stays");
     expect(await answer(call("DELETE", "alpha/members/alan", ada))).toBe("404 not-found");
+  });
+
+  it("0000143 REQ-001 AC-1: the owner deletes a board, which closes every page and stream, and nobody opens it again", async () => {
+    const { ada, grace, alan } = await start();
+    await h.admit(grace);
+    const { token } = await h.issue(grace, "write", ["alpha"]);
+    const invite = await newInvite(ada);
+    const pages = [await visit("alpha", ada), await visit("alpha", grace), await visit("alpha", token)];
+    expect(await answer(call("DELETE", "alpha", grace))).toBe("403 not-owner");
+    expect(await answer(call("DELETE", "alpha", alan))).toBe("403 not-a-member");
+    expect(await answer(call("DELETE", "alpha", token))).toBe("401 unauthorised");
+    expect(await answer(call("GET", "alpha", ada))).toBe("405 method-not-allowed");
+    expect((await call("DELETE", "alpha", ada)).status).toBe(204);
+    await vi.waitFor(() => expect(pages.map((page) => page.closed())).toEqual(pages.map(() => expect.stringMatching(/:not-a-member$/) as string)), { timeout: 1500 });
+    for (const who of [ada, grace]) await expect(visitBoard(h, "alpha", who)).rejects.toThrow("not-a-member");
+    expect(await answer(call("POST", "alpha/members", alan, { invite }))).toBe("403 invite-invalid");
+    expect(await answer(call("DELETE", "alpha", ada))).toBe("403 not-a-member");
+  });
+
+  it("0000143 REQ-001 AC-2: a member leaves by themselves, and nobody else goes", async () => {
+    const { ada, grace, alan } = await start();
+    await h.admit(grace);
+    await h.admit(alan);
+    const [mine, other] = [await visit("alpha", grace), await visit("alpha", alan)];
+    expect((await call("DELETE", "alpha/members/grace", grace)).status).toBe(204);
+    await vi.waitFor(() => expect(mine.closed()).toMatch(/:not-a-member$/), { timeout: 1500 });
+    expect(other.closed()).toBeFalsy();
+    expect((await h.members.list("board:alpha")).map(({ userId }) => userId)).toEqual(["ada", "alan"]);
+    expect(await answer(call("DELETE", "alpha/members/ada", ada))).toBe("409 owner-stays");
   });
 
   it("AC-3: a removal closes the person's page, agent socket, and stream on that board only", async () => {

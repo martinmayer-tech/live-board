@@ -1,13 +1,14 @@
-import { generateId, listItems, listNotes, setNoteText, setTitle } from "board-model";
+import { generateId, listItems, listNotes, readTitle, setNoteText, setTitle } from "board-model";
 import type { Author, BoardItem, Note } from "board-model";
 import { joinSpace, type Chat, type ChatDebug } from "proximity-client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiBaseFrom } from "./agent-tokens.ts";
 import { authConfig, createUserManager, displayName, useAuth, type AuthConfig } from "./auth.ts";
-import { createBoardList, recentBoards, rememberBoard } from "./board-list.ts";
+import { readBoardFile } from "./board-export.ts";
+import { createBoardList, createBoardRemoval, forgetBoard, recentBoards, rememberBoard, type BoardEntry } from "./board-list.ts";
 import { BoardTitle } from "./BoardTitle.tsx";
 import { HomePage } from "./HomePage.tsx";
-import { startNewBoard, takeTemplate } from "./new-board.ts";
+import { startCopy, startNewBoard, takeCopy, takeTemplate } from "./new-board.ts";
 import { templateItems } from "./templates.ts";
 import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, isHome } from "./board-name.ts";
@@ -147,7 +148,21 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
         editor.insertTemplate(templateItems(template));
         editor.clearUndo();
       }
-      stopFiles = () => [stopPictures, stopPaste, stopDrops].forEach((stop) => stop());
+      const fill = () => {
+        const copy = takeCopy(boardName);
+        if (!copy) return;
+        setTitle(sync.doc, copy.title);
+        void readBoardFile(copy.file, pictures).then((found) => {
+          if (cancelled || !found?.length) return;
+          editor.insertTemplate(found);
+          editor.clearUndo();
+        });
+      };
+      // The first opening claims the board, and only a member adds pictures.
+      sync.provider.on("authenticated", fill);
+      if (sync.provider.isAuthenticated) fill();
+      const stopFill = () => sync.provider.off("authenticated", fill);
+      stopFiles = () => [stopPictures, stopPaste, stopDrops, stopFill].forEach((stop) => stop());
       created.onSurfaceLost = (lost) => setBoardError(lost ? BOARD_STOPPED : null);
       const awareness = sync.provider.awareness;
       const cursors = () =>
@@ -239,7 +254,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, onTitle }: BoardPr
         <>
           {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} />}
           {!viewOnly && <StyleBar editor={tools.editor} />}
-          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} />
+          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
           <Comments comments={tools.comments} editor={tools.editor} />
           <SessionBar session={tools.session} editor={tools.editor}>
@@ -404,6 +419,11 @@ function SignedInApp({ config }: { config: AuthConfig }) {
     [syncAuth],
   );
 
+  const removeBoard = useMemo(
+    () => (syncAuth ? createBoardRemoval(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.subject, syncAuth.token) : null),
+    [syncAuth],
+  );
+
   if (auth.status === "loading") return null;
   if (auth.status === "signed-out") {
     return (
@@ -420,10 +440,10 @@ function SignedInApp({ config }: { config: AuthConfig }) {
       </div>
     );
   }
-  if (isHome(hash) && loadBoards) {
+  if (isHome(hash) && loadBoards && removeBoard) {
     return (
       <>
-        <HomePage load={loadBoards} />
+        <HomePage load={loadBoards} remove={removeBoard} />
         <div className="account-bar" data-testid="account-bar">
           <span data-testid="user-name">{displayName(auth.user)}</span>
           <button type="button" data-testid="sign-out" onClick={auth.signOut}>
@@ -464,6 +484,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
 
 const config = authConfig();
 
+const forget = ({ id }: BoardEntry) => Promise.resolve(forgetBoard(() => localStorage, id));
 const loadRecent = () => Promise.resolve(recentBoards(() => localStorage));
 
 /** The board with sign-in off, for local use. The browser then remembers the boards itself. */
@@ -471,7 +492,7 @@ function OpenApp() {
   const [hash] = useHash();
   const boardName = boardNameFromHash(hash);
   const remember = useCallback((title: string) => rememberBoard(() => localStorage, boardIdOf(boardName), title), [boardName]);
-  if (isHome(hash)) return <HomePage load={loadRecent} />;
+  if (isHome(hash)) return <HomePage load={loadRecent} remove={forget} />;
   return <BoardPage key={boardName} boardName={boardName} onTitle={remember} />;
 }
 

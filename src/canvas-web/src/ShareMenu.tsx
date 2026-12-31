@@ -12,13 +12,15 @@ export interface ShareProps {
   snapshot: (drawing: Drawing) => Promise<Blob | null>;
   /** The start of the name of each file. */
   name: string;
+  /** Opens a new board with the contents of a board file. */
+  onCopy: (file: string) => void;
 }
 
 type Kind = "png" | "svg" | "json";
 const KINDS: [Kind, string][] = [["png", "Picture (PNG)"], ["svg", "Drawing (SVG)"], ["json", "Board file (JSON)"]];
 
 /** Saves the board or the selection as a file, and adds the contents of a board file. */
-export function ShareMenu({ editor, pictures, snapshot, name }: ShareProps) {
+export function ShareMenu({ editor, pictures, snapshot, name, onCopy }: ShareProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -28,7 +30,11 @@ export function ShareMenu({ editor, pictures, snapshot, name }: ShareProps) {
     const drawing = drawingOf(items, selected);
     if (!drawing) return;
     let blob: Blob | null;
-    if (kind === "png") blob = await snapshot(drawing);
+    if (kind === "png") {
+      // The drawing takes only the pictures that the page has, and it never asked for those off the screen.
+      await picturesOf(drawing.items, pictures);
+      blob = await snapshot(drawing);
+    }
     else if (kind === "json") blob = new Blob([await boardFile(drawing, pictures)], { type: "application/json" });
     else {
       const addresses = await picturesOf(drawing.items, pictures);
@@ -37,6 +43,10 @@ export function ShareMenu({ editor, pictures, snapshot, name }: ShareProps) {
     if (!blob) return setNotice("The browser couldn't draw this file. Choose fewer objects.");
     saveFile(blob, `${name}.${kind}`);
     setOpen(false);
+  };
+  const copy = async () => {
+    const drawing = drawingOf(items, []);
+    if (drawing) onCopy(await boardFile(drawing, pictures));
   };
   const read = async (chosen: File | undefined) => {
     if (!chosen) return;
@@ -60,11 +70,10 @@ export function ShareMenu({ editor, pictures, snapshot, name }: ShareProps) {
           {KINDS.map(([kind, label]) => (
             <button key={kind} type="button" className="text-button" data-testid={`save-${kind}`} disabled={items.length === 0} onClick={() => void save(kind)}>{label}</button>
           ))}
+          <span className="bar-line across" />
+          <button type="button" className="text-button" data-testid="copy-board" disabled={items.length === 0} onClick={() => void copy()}>Copy to a new board</button>
           {!readOnly && (
-            <>
-              <span className="bar-line across" />
-              <button type="button" className="text-button" data-testid="open-file" onClick={() => file.current?.click()}>Add a board file</button>
-            </>
+            <button type="button" className="text-button" data-testid="open-file" onClick={() => file.current?.click()}>Add a board file</button>
           )}
           {notice && <p role="alert">{notice}</p>}
         </div>

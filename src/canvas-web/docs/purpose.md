@@ -22,6 +22,7 @@ canvas-web does these things:
 - Turns a flowchart in text into boxes and links.
 - Stays smooth with 2,000 objects, and works from the keyboard.
 - Follows two fingers on a touch screen and a trackpad.
+- Deletes, leaves, forgets, and copies boards.
 - Fills a board from a template, and divides it into frames.
 - Joins objects with connectors that follow them.
 - Undoes and redoes the person's own changes.

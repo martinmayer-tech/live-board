@@ -35,11 +35,18 @@ beforeEach(() => {
 });
 
 describe("req-001-pictures: the pictures of a page (ADR-0120)", () => {
+  it("0000143 REQ-002 AC-2: a file or a copy fetches the pictures that never were on the screen", async () => {
+    const { pictures } = open(() => answer(200, new Uint8Array(6)));
+    expect([(await pictures.blobOf(ID))?.size, (await pictures.blobOf(ID))?.size, await pictures.blobOf(NO_PICTURE), calls.length]).toEqual([6, 6, undefined, 1]);
+    expect(await open(() => answer(404)).pictures.blobOf(ID)).toBeUndefined();
+    expect(await open(() => answer(503)).pictures.blobOf(ID)).toBeUndefined();
+  });
+
   it("adds a picture once, and shows it without a fetch", async () => {
     const { pictures } = open(ok);
     expect(await pictures.add(picture())).toEqual({ id: ID, w: 800, h: 400 });
     expect(calls).toMatchObject([{ url: "https://sync.example/api/v1/boards/alpha/pictures", init: { method: "POST", headers: { Authorization: "Bearer t", "Content-Type": "image/png" } } }]);
-    expect([pictures.bitmapOf(ID)?.width, pictures.addressOf(ID), pictures.blobOf(ID)?.size, calls.length]).toEqual([800, "blob:1", 4, 1]);
+    expect([pictures.bitmapOf(ID)?.width, pictures.addressOf(ID), (await pictures.blobOf(ID))?.size, calls.length]).toEqual([800, "blob:1", 4, 1]);
     expect(pictures.state.get()).toEqual({ loaded: 1, busy: 0, notice: "" });
   });
 
@@ -205,7 +212,7 @@ describe("req-002-export: files from a board", () => {
     addItem(doc, { kind: "note", id: "n", x: 0, y: 0, z: 2 });
     startThread(doc, { x: 0, y: 0, on: "" }, { id: "u", name: "Ada" }, "stays", 1);
     const blob = new Blob([new Uint8Array(70_000).fill(7)], { type: "image/png" });
-    const json = await boardFile(drawingOf(listItems(doc), [])!, { blobOf: (id) => (id === ID ? blob : undefined) });
+    const json = await boardFile(drawingOf(listItems(doc), [])!, { blobOf: (id) => Promise.resolve(id === ID ? blob : undefined) });
     expect([itemsFromJson(json)?.length, [...picturesFromJson(json).values()]]).toEqual([3, [await dataAddress(blob)]]);
     const added: Blob[] = [];
     const add = (file: Blob) => {

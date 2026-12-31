@@ -20,6 +20,14 @@ export function createBoardList(base: string, accessToken: () => Promise<string>
   };
 }
 
+/** Deletes a board of the person for everyone, or takes the person off the board of someone else (ADR-0125). */
+export function createBoardRemoval(base: string, userId: string, accessToken: () => Promise<string>, fetchFn?: FetchFn): (board: BoardEntry) => Promise<void> {
+  const call = createApiCall(base, accessToken, fetchFn);
+  return async ({ id, role }) => {
+    await call(`/api/v1/boards/${id}${role === "owner" ? "" : `/members/${encodeURIComponent(userId)}`}`, "DELETE");
+  };
+}
+
 const RECENT_KEY = "live-board:recent";
 export const MAX_RECENT = 50;
 type Keep = Pick<Storage, "getItem" | "setItem">;
@@ -38,13 +46,23 @@ export function recentBoards(open: () => Keep): BoardEntry[] {
   }
 }
 
-export function rememberBoard(open: () => Keep, id: string, title: string, now = Date.now()): void {
-  const rest = recentBoards(open).filter((entry) => entry.id !== id);
+function keepRecent(open: () => Keep, boards: BoardEntry[]): void {
   try {
-    open().setItem(RECENT_KEY, JSON.stringify([{ id, title, at: now }, ...rest].slice(0, MAX_RECENT)));
+    open().setItem(RECENT_KEY, JSON.stringify(boards.slice(0, MAX_RECENT)));
   } catch {
     // The home page then shows no history.
   }
+}
+
+const othersThan = (open: () => Keep, id: string) => recentBoards(open).filter((entry) => entry.id !== id);
+
+export function rememberBoard(open: () => Keep, id: string, title: string, now = Date.now()): void {
+  keepRecent(open, [{ id, title, at: now }, ...othersThan(open, id)]);
+}
+
+/** Takes a board off the list of this browser. The board itself stays. */
+export function forgetBoard(open: () => Keep, id: string): void {
+  keepRecent(open, othersThan(open, id));
 }
 
 /** The boards whose title or address holds every word of the search. */

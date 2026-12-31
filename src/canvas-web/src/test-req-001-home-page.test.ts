@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_RECENT, boardLabel, createBoardList, findBoards, recentBoards, rememberBoard } from "./board-list.ts";
+import { MAX_RECENT, boardLabel, createBoardList, createBoardRemoval, findBoards, forgetBoard, recentBoards, rememberBoard } from "./board-list.ts";
 import { isHome } from "./board-name.ts";
-import { startNewBoard, takeTemplate } from "./new-board.ts";
+import { startCopy, startNewBoard, takeCopy, takeTemplate } from "./new-board.ts";
 import { allTemplates } from "./templates.ts";
 
 const page = { hash: "" };
@@ -28,6 +28,15 @@ describe("req-001-home-page: the boards of a person", () => {
       { id: "b", title: "", role: "owner", at: 0 },
     ]);
     expect(fetchFn).toHaveBeenCalledWith("http://sync.test/api/v1/boards", { method: "GET", headers: { Authorization: "Bearer person" }, body: undefined });
+  });
+
+  it("0000143 REQ-001 AC-1 and AC-2: an owner deletes the board, and anyone else takes themselves off it", async () => {
+    const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    const remove = createBoardRemoval("http://sync.test", "ada/1", () => Promise.resolve("person"), fetchFn);
+    for (const role of ["owner", "member", "viewer"] as const) await remove({ id: "a", title: "", role, at: 0 });
+    const calls = fetchFn.mock.calls as unknown as [string, RequestInit][];
+    const mine = "http://sync.test/api/v1/boards/a/members/ada%2F1";
+    expect(calls.map(([url, init]) => [url, init.method])).toEqual([["http://sync.test/api/v1/boards/a", "DELETE"], [mine, "DELETE"], [mine, "DELETE"]]);
   });
 
   it("AC-1: finds boards by their title and address", () => {
@@ -57,6 +66,15 @@ describe("req-001-home-page: without sign-in, the browser remembers", () => {
     expect(recentBoards(store)[0]?.id).toBe(`n${MAX_RECENT}`);
   });
 
+  it("0000143 REQ-001 AC-3: forgets one board", () => {
+    const store = memory();
+    rememberBoard(store, "a", "", 1);
+    rememberBoard(store, "b", "", 2);
+    forgetBoard(store, "b");
+    expect(recentBoards(store).map(({ id }) => id)).toEqual(["a"]);
+    expect(() => forgetBoard(refuses, "a")).not.toThrow();
+  });
+
   it("AC-4: reads damaged or refused storage as no boards", () => {
     expect(recentBoards(memory("{"))).toEqual([]);
     expect(recentBoards(memory('{"id":"a"}'))).toEqual([]);
@@ -75,6 +93,14 @@ describe("req-001-home-page: a new board", () => {
     expect(takeTemplate("board:other")).toBeUndefined();
     expect(takeTemplate(board)?.id).toBe(template.id);
     expect(takeTemplate(board)).toBeUndefined();
+  });
+
+  it("0000143 REQ-002 AC-1: a copy goes to its own new board once", () => {
+    startCopy("Plan", "{}");
+    const board = `board:${page.hash.slice(1)}`;
+    expect([takeCopy("board:other"), takeCopy(board), takeCopy(board), takeTemplate(board)]).toEqual([undefined, { title: "Copy of Plan", file: "{}" }, undefined, undefined]);
+    startCopy("", "{}");
+    expect(takeCopy(`board:${page.hash.slice(1)}`)?.title).toBe("Copy of a board");
   });
 
   it("AC-2: a blank board forgets a template that nobody took", () => {

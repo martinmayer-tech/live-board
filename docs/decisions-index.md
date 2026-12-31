@@ -130,6 +130,7 @@
 | [ADR-0122](adr/0122-agents-work-with-every-object.md) | Agents work with every object | accepted |
 | [ADR-0123](adr/0123-draw-only-what-shows.md) | Draw only what shows | accepted |
 | [ADR-0124](adr/0124-two-fingers-move-the-board.md) | Two fingers move the board | accepted |
+| [ADR-0125](adr/0125-a-deleted-board-keeps-its-name.md) | A deleted board keeps its name | accepted |
 | [ADR-0126](adr/0126-mutation-run-in-parts.md) | The mutation run of the page in parts | accepted |
 
 ## Status key

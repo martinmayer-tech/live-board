@@ -7,7 +7,7 @@ import { tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, readJson, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
 import { hashInvite, INVITE_MS, newInviteCode, type BoardRole, type MembershipStore } from "./membership.ts";
 
-const PATH = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})\/(?:(members)(?:\/([^/]+))?|(invites))$/;
+const PATH = /^\/api\/v1\/boards\/([a-z0-9-]{1,64})(?:\/(?:(members)(?:\/([^/]+))?|(invites)))?$/;
 const MAX_BODY_BYTES = 4096;
 
 const givenRole = z.enum(["member", "viewer"]);
@@ -29,13 +29,14 @@ export interface MemberRouteOptions {
   onRoleChange(documentName: string, userId: string): void;
 }
 
-type MemberRoute = { kind: "members" | "invites"; documentName: string } | { kind: "member"; documentName: string; userId: string };
+type MemberRoute = { kind: "board" | "members" | "invites"; documentName: string } | { kind: "member"; documentName: string; userId: string };
 
 function matchMemberRoute(path: string): MemberRoute | null {
   const match = PATH.exec(path);
   if (!match) return null;
   const documentName = `board:${match[1]}`;
   if (match[4]) return { kind: "invites", documentName };
+  if (!match[2]) return { kind: "board", documentName };
   if (match[3] === undefined) return { kind: "members", documentName };
   try {
     return { kind: "member", documentName, userId: decodeURIComponent(match[3]) };
@@ -45,7 +46,7 @@ function matchMemberRoute(path: string): MemberRoute | null {
   }
 }
 
-/** Serves the members and invites of a board to signed-in people (ADR-0093). Returns false for any other path. */
+/** Serves the members and invites of a board to signed-in people, and deletes a board for its owner (ADR-0093, ADR-0125). Returns false for any other path. */
 export async function handleMemberRoute(request: IncomingMessage, response: ServerResponse, options: MemberRouteOptions): Promise<boolean> {
   const route = matchMemberRoute(pathOf(request));
   if (!route) return false;
@@ -96,15 +97,25 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
       log(`role-${parsed.data.role}`, route.userId);
       options.onRoleChange(documentName, route.userId);
       send(response, 204);
-    } else if (route.kind === "member" && request.method === "DELETE") {
+    } else if (route.kind === "board" && request.method === "DELETE") {
       await needsOwner();
-      if (route.userId === person.userId) throw new RouteError(409, "owner-stays");
+      const former = await stored(members.deleteBoard(documentName, person.userId));
+      // Another tab of the owner was first.
+      if (!former) throw new RouteError(403, "not-a-member");
+      log("delete-board");
+      for (const userId of former) options.onRemove(documentName, userId);
+      send(response, 204);
+    } else if (route.kind === "member" && request.method === "DELETE") {
+      const role = await needsRole();
+      const leaves = route.userId === person.userId;
+      if (role !== "owner" && !leaves) throw new RouteError(403, "not-owner");
+      if (role === "owner" && leaves) throw new RouteError(409, "owner-stays");
       if (!(await stored(members.remove(documentName, route.userId)))) {
         // The database may have removed them earlier while its answer got lost, so their access still has to end.
         if ((await stored(members.role(documentName, route.userId))) === null) options.onRemove(documentName, route.userId);
         throw new RouteError(404, "not-found");
       }
-      log("remove", route.userId);
+      log(leaves ? "leave" : "remove", route.userId);
       options.onRemove(documentName, route.userId);
       send(response, 204);
     } else if (route.kind === "invites" && request.method === "POST") {

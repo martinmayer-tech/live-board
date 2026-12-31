@@ -64,14 +64,14 @@ function blobFrom(address: string): Blob {
   return new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: head.slice(5, -7) });
 }
 
-/** The bytes of each picture among the items, as far as this page has them. */
+/** The bytes of each picture among the items. It waits for those that this page has not shown yet. */
 export async function picturesOf(items: readonly BoardItem[], pictures: Pick<BoardPictures, "blobOf">): Promise<Record<string, string>> {
-  const found: Record<string, string> = {};
-  for (const id of new Set(items.flatMap((item) => (item.kind === "image" ? [item.picture] : [])))) {
-    const blob = pictures.blobOf(id);
-    if (blob) found[id] = await dataAddress(blob);
-  }
-  return found;
+  const ids = [...new Set(items.flatMap((item) => (item.kind === "image" ? [item.picture] : [])))];
+  const addresses = await Promise.all(ids.map(async (id) => {
+    const blob = await pictures.blobOf(id);
+    return blob ? [[id, await dataAddress(blob)] as const] : [];
+  }));
+  return Object.fromEntries(addresses.flat());
 }
 
 export async function boardFile({ items }: Drawing, pictures: Pick<BoardPictures, "blobOf">): Promise<string> {

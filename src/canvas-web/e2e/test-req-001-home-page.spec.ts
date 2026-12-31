@@ -36,6 +36,41 @@ test.describe("req-001-home-page: a person finds their boards", () => {
   });
 });
 
+/** A picture of one pixel, in base64. */
+const DOT = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+test("0000143 REQ-001 AC-3 and REQ-002 AC-1: a copy keeps the pictures under a new name, and the home page forgets a board", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`/#${boardId()}`);
+  await page.getByTestId("board-title").fill("Launch");
+  await page.getByTestId("board-title").press("Enter");
+  const item = { id: "p1", kind: "image", x: 0, y: 0, w: 80, h: 80, z: 1, picture: "A".repeat(43), text: "A dot" };
+  const file = JSON.stringify({ format: "live-board", version: 1, items: [item], pictures: { [item.picture]: `data:image/png;base64,${DOT}` } });
+  await page.getByTestId("board-file").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(file) });
+  await expect.poll(() => items(page)).toBe(1);
+  const first = page.url();
+  // A fresh page of the board has no picture yet, and looks elsewhere.
+  await page.reload();
+  await expect.poll(() => items(page)).toBe(1);
+  await page.getByTestId("share").click();
+  await page.getByTestId("copy-board").click();
+  await expect(page.getByTestId("board-title")).toHaveValue("Copy of Launch");
+  expect(page.url()).not.toBe(first);
+  await expect.poll(() => items(page)).toBe(1);
+  const base = `http://127.0.0.1:1234/api/v1/boards/${new URL(page.url()).hash.slice(1)}/pictures`;
+  const id = await page.evaluate(() => (window.__board?.listItems()[0] as { picture: string }).picture);
+  expect((await page.request.get(`${base}/${id}`)).status()).toBe(200);
+
+  await page.getByTestId("home-link").click();
+  await expect(cards(page)).toHaveCount(2);
+  await page.getByLabel("Forget Launch").click();
+  await page.getByTestId("board-remove-yes").click();
+  await expect(cards(page)).toHaveCount(1);
+  await page.reload();
+  await expect(cards(page)).toContainText("Copy of Launch");
+  await expect(cards(page)).toHaveCount(1);
+});
+
 /** Tells the page that it only views, as the server does for a viewer. The sign-in tests run the server's side of it. */
 async function asViewer(page: Page): Promise<void> {
   const [full, only] = [Buffer.from("\x0aread-write", "latin1"), Buffer.from("\x08readonly", "latin1")];

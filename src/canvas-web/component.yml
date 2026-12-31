@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000142-touch-and-trackpad"
-version: "0.103.0"
+feature: "0000143-board-care"
+version: "0.104.0"
 status: "active"
 type: "microfrontend"
 domain: "board"
@@ -34,6 +34,7 @@ responsibilities:
   - "Turn a flowchart in Mermaid text into boxes and links"
   - "Draw only what shows, and work from the keyboard"
   - "Follow the fingers on a touch screen and a trackpad"
+  - "Delete, leave, or forget a board on the home page, and copy a board to a new one"
 
 exceptions:
     - "Own board data"
@@ -127,7 +128,7 @@ quality:
   testCoverage:
     unit: 76
     integration: 0
-    e2e: 102
+    e2e: 104
   techDebt:
     - "The sign-in chunk loads even when sign-in is off (ADR-0021)"
     - "Board view has no unit tests and relies on the Playwright suite"

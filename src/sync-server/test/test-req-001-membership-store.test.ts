@@ -52,6 +52,22 @@ function contract(open: () => Promise<MembershipStore>): void {
     expect(await store.list(board)).toHaveLength(1);
   });
 
+  it("0000143 REQ-001 AC-1: only the owner deletes a board, and nobody opens or claims it again", async () => {
+    const board = freshBoard();
+    const [ada, grace, alan] = [person("ada"), person("grace"), person("alan")];
+    await store.open(board, ada);
+    await store.acceptInvite(board, await invite(board), grace);
+    const open = await invite(board);
+    expect([await store.deleteBoard(board, grace.userId), await store.deleteBoard(board, alan.userId)]).toEqual([null, null]);
+    expect((await store.deleteBoard(board, ada.userId))?.sort()).toEqual([ada.userId, grace.userId].sort());
+    expect(await store.deleteBoard(board, ada.userId)).toBeNull();
+    for (const who of [ada, grace, alan]) expect(await store.open(board, who)).toBe("not-a-member");
+    expect(await store.acceptInvite(board, open, alan)).toBe("invite-invalid");
+    // An invite that the owner made in the same moment admits nobody either.
+    expect(await store.acceptInvite(board, await invite(board), alan)).toBe("invite-invalid");
+    expect([await store.list(board), await store.boardsOf(ada.userId)]).toEqual([[], []]);
+  });
+
   it("REQ-001 AC-2: role never claims a board", async () => {
     const board = freshBoard();
     const ada = person("ada");
@@ -244,6 +260,25 @@ describe.skipIf(ADMIN_URL === undefined)("test-req-001-membership-store: the Pos
     url.pathname = `/${name}`;
     boards = await openBoardStore(url.toString(), pino({ level: "silent" }));
     return boards.members;
+  });
+
+  it("0000143 REQ-001 AC-4: erases a deleted board once its time is over, and never gives its name away", async () => {
+    const [gone, kept, ada] = [freshBoard(), freshBoard(), person("ada")];
+    const picture = { type: "image/png", bytes: Buffer.from("x") };
+    for (const board of [gone, kept]) {
+      await boards!.members.open(board, ada);
+      await boards!.store(board, new Uint8Array([1]), "Plan");
+      await boards!.reset?.(board, new Uint8Array([1]), new Uint8Array([2]));
+      await boards!.pictures?.add(board, "p", picture);
+    }
+    await boards!.members.deleteBoard(gone, ada.userId);
+    await boards!.purge?.(new Date(Date.now() - 60_000));
+    expect(await boards!.fetch(gone)).toEqual(new Uint8Array([2]));
+    await boards!.purge?.(new Date(Date.now() + 60_000));
+    expect(await boards!.purge?.(new Date(Date.now() + 60_000))).toBe(0);
+    expect([await boards!.fetch(gone), await boards!.pictures?.get(gone, "p")]).toEqual([null, null]);
+    expect([await boards!.fetch(kept), (await boards!.pictures?.get(kept, "p"))?.type]).toEqual([new Uint8Array([2]), "image/png"]);
+    expect(await boards!.members.open(gone, ada)).toBe("not-a-member");
   });
 
   it("NFR-001: one query decides access for a known member", async () => {

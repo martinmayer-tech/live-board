@@ -1084,6 +1084,40 @@ textarea:focus-visible {
   color: var(--accent);
 }
 
+.board-grid li {
+  position: relative;
+}
+
+.board-grid .board-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: var(--text-muted);
+}
+
+.board-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.board-ask p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+.board-ask .danger {
+  color: var(--danger);
+}
+
 .board-grid a {
   display: grid;
   gap: 4px;
@@ -1099,6 +1133,10 @@ textarea:focus-visible {
 .board-grid a:focus-visible {
   border-color: var(--accent);
   box-shadow: var(--lift-1);
+}
+
+.board-grid strong {
+  padding-right: 32px;
 }
 
 .board-grid strong,

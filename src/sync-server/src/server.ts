@@ -121,6 +121,9 @@ class RoleChanged extends Unauthorised {}
 const ROLE_CHANGED = { code: 4410, reason: "role-changed" };
 /** Close code for a person who is not a member of the board, or no longer one, after HTTP 403 (ADR-0093). */
 const NOT_A_MEMBER = { code: 4403, reason: "not-a-member" };
+/** An operator can bring a deleted board back within this time (ADR-0125). */
+export const DELETED_BOARD_MS = 30 * 86_400_000;
+const PURGE_EVERY_MS = 86_400_000;
 /** Requests per second per agent token on the board routes (ADR-0023). */
 const AGENT_REQUESTS_PER_SECOND = 20;
 /** Requests and handled board bytes per second for all agent tokens of one person (ADR-0096). */
@@ -770,6 +773,17 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
 
   const retry = setInterval(() => void storeUnstored().catch(logRetryFailure), options.storeRetryMs ?? STORE_RETRY_MS);
   retry.unref();
+  /** Erases boards that people deleted long ago. A failed run waits for the next one. */
+  async function purge(): Promise<void> {
+    try {
+      const count = await store?.purge?.(new Date(Date.now() - DELETED_BOARD_MS));
+      if (count) logger.info({ count }, "deleted boards erased");
+    } catch (err) {
+      logger.error({ reason: err instanceof Error ? err.message : "unknown" }, "purge failed");
+    }
+  }
+  const purges = setInterval(() => void purge(), PURGE_EVERY_MS);
+  purges.unref();
   let stopListening: (() => Promise<void>) | undefined;
 
   return {
@@ -780,12 +794,14 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       // Revokes and removals of other servers on the same database (ADR-0099).
       stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, onRoleChange: closeForRole, checkAll });
       await hocuspocus.listen();
+      await purge();
     },
     historyResets: () => history.count(),
     openBoards: () => hocuspocus.hocuspocus.getDocumentsCount(),
     async destroy() {
       stopping = true;
       clearInterval(retry);
+      clearInterval(purges);
       await stopListening?.();
       events.closeAll();
       // A running reset may fail, and its live document then still needs a store (ADR-0092).

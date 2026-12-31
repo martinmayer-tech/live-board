@@ -119,3 +119,5 @@ For 0000140, `src/test-req-002-diagram-page.test.ts` holds 2 tests for the dialo
 For 0000141, `src/test-req-001-board-sight.test.ts` holds 5 tests, `src/test-req-002-keyboard-only.test.ts` holds 10, and `src/test-req-003-smooth-board-view.test.ts` holds 7 more. `e2e/test-req-001-large-board.spec.ts` holds 1 test, and `e2e/test-req-003-axe.spec.ts` holds 2.
 
 For 0000142, `src/test-req-001-gestures.test.ts` holds 6 tests, and `e2e/test-req-001-gestures.spec.ts` holds 1.
+
+For 0000143, `src/test-req-001-home-page.test.ts` and `src/test-req-001-home-and-session-controls.test.ts` cover each way to remove a board. `e2e/test-req-001-home-page.spec.ts` copies a board with a picture. One test in `e2e-auth/test-req-004-board-members.spec.ts` leaves and deletes a board.
