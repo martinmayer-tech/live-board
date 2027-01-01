@@ -93,7 +93,7 @@ The eleventh goal turned the board into a collaboration platform, in the way of 
 
 Before this goal, the board moved to a repository of its own (ADR-0110). Rows 94 to 96 belong to the proximity service, which has its own repository. During the goal, the North Star pack moved from 0.18.0 to 0.58.0.
 
-The twelfth goal cleared the backlog (ADR-0127). The thirteenth goal closed the clearest gaps to FigJam and Miro, in the order that matters most to users (ADR-0131). Rows 111 to 122 shipped for both:
+The twelfth goal cleared the backlog (ADR-0127). The thirteenth goal closed the clearest gaps to FigJam and Miro, in the order that matters most to users (ADR-0131). Rows 111 to 123 shipped for both:
 
 - **Together:** people see what each person has selected, send reactions, and type short words beside their pointer (ADR-0132).
 - **Find the way:** a small map shows the board, and a search finds its words (ADR-0132).
@@ -226,6 +226,7 @@ The board is not a full match for FigJam or Miro. It has no templates for a grou
 | 120 | 0000155-reuse-and-output | Reuse and output | [#36](https://github.com/martinmayer-tech/live-board/pull/36) | 0.114.0 |
 | 121 | 0000156-comfort | Comfort | [#37](https://github.com/martinmayer-tech/live-board/pull/37) | 0.115.0 |
 | 122 | 0000157-quiet-upkeep | Quiet upkeep | [#38](https://github.com/martinmayer-tech/live-board/pull/38) | 0.116.0 |
+| 123 | 0000158-one-address | One address | [#39](https://github.com/martinmayer-tech/live-board/pull/39) | 0.116.1 |
 
 ## Decisions
 

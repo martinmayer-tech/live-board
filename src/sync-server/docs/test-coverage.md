@@ -139,3 +139,5 @@ For 0000153, `test/test-req-002-notices.test.ts` covers the watch, both stores, 
 For 0000155, `test/test-req-001-own-templates.test.ts` covers both stores of templates and their routes.
 
 For 0000157, `test/test-req-001-old-tokens.test.ts` and `test/test-req-002-token-store.test.ts` cover the end of old token records.
+
+For 0000158, `test/test-req-001-production-stack.test.ts` covers the address of the proxy.
