@@ -1,13 +1,12 @@
-import { routeOf, type Placed, type Route } from "./diagram-routes.ts";
+import { MAX_DIAGRAM_LINKS, MAX_DIAGRAM_NODES, layOutBoxes, type Direction } from "./diagram-layout.ts";
+import type { Placed, Route } from "./diagram-routes.ts";
 import type { ShapeName } from "./elements.ts";
 import type { ItemPatch } from "./items.ts";
 
 /** The most text and boxes of one diagram. Past them, a person can't read it either. */
 export const MAX_DIAGRAM_TEXT = 20_000;
-export const MAX_DIAGRAM_NODES = 200;
-export const MAX_DIAGRAM_LINKS = 500;
+export { MAX_DIAGRAM_LINKS, MAX_DIAGRAM_NODES };
 
-type Direction = "down" | "up" | "right" | "left";
 interface Node {
   id: string;
   text: string;
@@ -148,9 +147,6 @@ function readGraph(text: string): Graph | { problem: string } {
 
 const LETTER = 8.5;
 const LINE = 22;
-const GAP_ACROSS = 48;
-const GAP_ALONG = 84;
-const SWEEPS = 8;
 
 function sizeOf({ text, shape }: Node): { w: number; h: number } {
   const lines = text.split("\n");
@@ -163,150 +159,16 @@ function sizeOf({ text, shape }: Node): { w: number; h: number } {
   return { w: round((width + 32) * wide), h: round((rows * LINE + 32) * high) };
 }
 
-/** A box in a layer, or the place where a long link passes through one. */
-interface Slot {
-  id: string;
-  across: number;
-  along: number;
-  at: number;
-  near: Slot[];
-}
-
-/** The links that go forward, once a link that closes a circle runs the other way. */
-function forward(nodes: Iterable<string>, links: readonly Link[]): [string, string][] {
-  const next = new Map<string, string[]>();
-  for (const { from, to } of links) next.set(from, [...(next.get(from) ?? []), to]);
-  const state = new Map<string, "open" | "done">();
-  const edges: [string, string][] = [];
-  for (const start of nodes) {
-    if (state.has(start)) continue;
-    const stack = [{ id: start, rest: [...(next.get(start) ?? [])] }];
-    state.set(start, "open");
-    for (let top = stack.at(-1); top; top = stack.at(-1)) {
-      const to = top.rest.shift();
-      if (to === undefined) {
-        state.set(top.id, "done");
-        stack.pop();
-        continue;
-      }
-      if (to === top.id) continue;
-      edges.push(state.get(to) === "open" ? [to, top.id] : [top.id, to]);
-      if (state.has(to)) continue;
-      state.set(to, "open");
-      stack.push({ id: to, rest: [...(next.get(to) ?? [])] });
-    }
-  }
-  return edges;
-}
-
-/** The layer of each box: one past the last box that leads to it. */
-function ranksOf(nodes: Iterable<string>, edges: readonly [string, string][]): Map<string, number> {
-  const ranks = new Map([...nodes].map((id) => [id, 0]));
-  const waits = new Map<string, number>();
-  const out = new Map<string, string[]>();
-  for (const [from, to] of edges) {
-    waits.set(to, (waits.get(to) ?? 0) + 1);
-    out.set(from, [...(out.get(from) ?? []), to]);
-  }
-  const ready = [...ranks.keys()].filter((id) => !waits.has(id));
-  for (const id of ready) {
-    for (const to of out.get(id) ?? []) {
-      ranks.set(to, Math.max(ranks.get(to) as number, (ranks.get(id) as number) + 1));
-      const left = (waits.get(to) as number) - 1;
-      waits.set(to, left);
-      if (left === 0) ready.push(to);
-    }
-  }
-  return ranks;
-}
-
-const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
-
-/** Puts the slots of a layer near their neighbours, in order, and never on top of each other. */
-function settle(layer: readonly Slot[]): void {
-  const wanted = layer.map((slot) => (slot.near.length ? mean(slot.near.map(({ at }) => at)) : slot.at));
-  let edge = Number.NEGATIVE_INFINITY;
-  layer.forEach((slot, i) => {
-    slot.at = Math.max(wanted[i] as number, edge + slot.across / 2);
-    edge = slot.at + slot.across / 2 + GAP_ACROSS;
-  });
-  const shift = mean(layer.map((slot, i) => (wanted[i] as number) - slot.at));
-  for (const slot of layer) slot.at += shift;
-}
-
-function layersOf(graph: Graph, sizes: ReadonlyMap<string, { w: number; h: number }>, flat: boolean): Slot[][] {
-  const edges = forward(graph.nodes.keys(), graph.links);
-  const ranks = ranksOf(graph.nodes.keys(), edges);
-  const layers: Slot[][] = Array.from({ length: Math.max(...ranks.values()) + 1 }, () => []);
-  const put = (rank: number, id: string, across: number, along: number): Slot => {
-    const slot = { id, across, along, at: 0, near: [] };
-    (layers[rank] as Slot[]).push(slot);
-    return slot;
-  };
-  const slots = new Map([...graph.nodes.keys()].map((id) => {
-    const { w, h } = sizes.get(id) as { w: number; h: number };
-    return [id, put(ranks.get(id) as number, id, flat ? h : w, flat ? w : h)];
-  }));
-  for (const [from, to] of edges) {
-    let last = slots.get(from) as Slot;
-    for (let rank = (ranks.get(from) as number) + 1; rank <= (ranks.get(to) as number); rank++) {
-      const slot = rank === ranks.get(to) ? (slots.get(to) as Slot) : put(rank, "", 8, 0);
-      last.near.push(slot);
-      slot.near.push(last);
-      last = slot;
-    }
-  }
-  for (const layer of layers) layer.forEach((slot, i) => (slot.at = i));
-  // Neighbours pull each layer into an order with few crossings, first by place in the row and then by distance.
-  for (let sweep = 0; sweep < SWEEPS; sweep++) {
-    for (const layer of sweep % 2 ? [...layers].reverse() : layers) {
-      const pull = new Map(layer.map((slot) => [slot, slot.near.length ? mean(slot.near.map(({ at }) => at)) : slot.at]));
-      layer.sort((a, b) => (pull.get(a) as number) - (pull.get(b) as number));
-      layer.forEach((slot, i) => (slot.at = i - layer.length / 2));
-    }
-  }
-  for (let sweep = 0; sweep < SWEEPS; sweep++) for (const layer of sweep % 2 ? [...layers].reverse() : layers) settle(layer);
-  return layers;
-}
-
 /** Turns a flowchart in Mermaid text into boxes and links, with its top left corner at 0, 0 (ADR-0122). */
 export function diagramFromText(text: string): Diagram {
   const graph = readGraph(text);
   if ("problem" in graph) return graph;
-  const { direction } = graph;
-  const flat = direction === "right" || direction === "left";
-  const sizes = new Map([...graph.nodes].map(([id, node]) => [id, sizeOf(node)]));
-  const layers = layersOf(graph, sizes, flat);
-  const left = Math.min(...layers.flat().map((slot) => slot.at - slot.across / 2));
-  const across = Math.max(...layers.flat().map((slot) => slot.at + slot.across / 2)) - left;
-  const depths = layers.map((layer) => Math.max(...layer.map((slot) => slot.along)));
-  const along = depths.reduce((sum, depth) => sum + depth + GAP_ALONG, -GAP_ALONG);
+  const { places, routes, w, h } = layOutBoxes(new Map([...graph.nodes].map(([id, node]) => [id, { ...sizeOf(node), shape: node.shape }])), graph.links, graph.direction);
   const names = new Map([...graph.nodes.keys()].map((id, i) => [id, `box${i}`]));
-  const placed = new Map<string, Placed>();
-  const boxes: ItemPatch[] = [];
-  let edge = 0;
-  layers.forEach((layer, rank) => {
-    const depth = depths[rank] as number;
-    for (const slot of layer) {
-      const node = graph.nodes.get(slot.id);
-      if (!node) continue;
-      const { w, h } = sizes.get(slot.id) as { w: number; h: number };
-      const start = edge + (depth - slot.along) / 2;
-      const main = direction === "up" || direction === "left" ? along - start - slot.along : start;
-      const cross = slot.at - slot.across / 2 - left;
-      const place = { shape: node.shape, x: Math.round(flat ? main : cross), y: Math.round(flat ? cross : main), w, h };
-      placed.set(slot.id, place);
-      boxes.push({ id: names.get(slot.id), kind: "shape", text: node.text, fill: FILLS[node.shape] ?? "#ffffff", ...place });
-    }
-    edge += depth + GAP_ALONG;
+  const boxes = [...graph.nodes].map(([id, node]): ItemPatch => ({ id: names.get(id), kind: "shape", text: node.text, fill: FILLS[node.shape] ?? "#ffffff", ...(places.get(id) as Placed) }));
+  const lines = graph.links.map(({ from, to, text: label, dashed, thick, heads }, i): ItemPatch => {
+    const { startSide, endSide } = routes[i] as Route;
+    return { kind: "connector", from: names.get(from), to: names.get(to), fromSide: startSide, toSide: endSide, text: label, dashed, strokeWidth: thick ? 4 : 2, startHead: heads[0], endHead: heads[1] };
   });
-  const usual = ({ down: ["bottom", "top"], up: ["top", "bottom"], right: ["right", "left"], left: ["left", "right"] } as const)[direction];
-  const all = [...placed.values()];
-  const routes: Route[] = [];
-  const lines = graph.links.map(({ from, to, text: label, dashed, thick, heads }): ItemPatch => {
-    const route = routeOf(placed.get(from) as Placed, placed.get(to) as Placed, usual, all, routes);
-    routes.push(route);
-    return { kind: "connector", from: names.get(from), to: names.get(to), fromSide: route.startSide, toSide: route.endSide, text: label, dashed, strokeWidth: thick ? 4 : 2, startHead: heads[0], endHead: heads[1] };
-  });
-  return { items: [...boxes, ...lines], w: Math.round(flat ? along : across), h: Math.round(flat ? across : along) };
+  return { items: [...boxes, ...lines], w, h };
 }

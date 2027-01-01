@@ -152,6 +152,7 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
       </div>
     );
   }
+  const notes = items.filter((item) => item.kind === "note" && !item.locked) as Extract<BoardItem, { kind: "note" }>[];
   return (
     <>
       {items.length > 1 && (
@@ -165,6 +166,22 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
           <Action icon="spreadX" label="Space evenly across" onClick={() => editor.spread("x")} />
           <Action icon="spreadY" label="Space evenly down" onClick={() => editor.spread("y")} />
           <Action icon="tidy" label="Tidy into a grid" testId="tidy" onClick={() => editor.tidy()} />
+        </div>
+      )}
+      {editor.linkedBoxes().length > 1 && (
+        <div className="panel-row" role="group" aria-label="Lay out along the connectors">
+          <Action icon="layDown" label="Lay out downwards" testId="lay-down" onClick={() => editor.layOut("down")} />
+          <Action icon="layRight" label="Lay out to the right" testId="lay-right" onClick={() => editor.layOut("right")} />
+          <Action icon="layMap" label="Lay out as a mind map" testId="lay-map" onClick={() => editor.layOut("map")} />
+        </div>
+      )}
+      {notes.length > 1 && (
+        <div className="panel-row" role="group" aria-label="Sort notes by" data-testid="sort-notes">
+          <span>Sort by</span>
+          <button type="button" className="text-button" onClick={() => editor.sort("colour")}>Colour</button>
+          {notes.some((note) => note.tags) && <button type="button" className="text-button" onClick={() => editor.sort("tag")}>Tag</button>}
+          {notes.some((note) => note.author) && <button type="button" className="text-button" onClick={() => editor.sort("writer")}>Writer</button>}
+          {notes.some((note) => editor.votes.has(note.id)) && <button type="button" className="text-button" onClick={() => editor.sort("votes")}>Votes</button>}
         </div>
       )}
       <div className="panel-row" role="group" aria-label="Order and group">

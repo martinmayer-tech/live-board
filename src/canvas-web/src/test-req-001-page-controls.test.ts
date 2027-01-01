@@ -114,6 +114,27 @@ describe("req-001-page-controls: the bar of the selected items", () => {
     expect(h.items()[0]?.id).toBe(ids[0]);
   });
 
+  it("0000154 REQ-002 and REQ-003: offers layouts for joined boxes, and orders that the notes have", () => {
+    const [a, b] = [add({ kind: "shape", y: 900 }), add({ kind: "shape", x: 5, y: 900 })] as [string, string];
+    const page = bar();
+    pick(a, b);
+    page.click("style-arrange");
+    expect([page.has("lay-down"), page.has("sort-notes")]).toEqual([false, false]);
+    page.click("connect");
+    for (const [name, field] of [["lay-right", "x"], ["lay-down", "y"], ["lay-map", "x"]] as const) {
+      page.click(name);
+      expect(Math.abs(h.item(a)[field] - h.item(b)[field])).toBeGreaterThan(80);
+    }
+    const notes = [add({ kind: "note", tags: "one" }), add({ kind: "note", x: 9, author: "Ada" })] as [string, string];
+    h.editor.votes = new Map([[notes[1], 2]]);
+    pick(...notes);
+    if (!page.has("sort-notes")) page.click("style-arrange");
+    for (const name of ["Colour", "Tag", "Writer", "Votes"]) {
+      (page.saying("button", name)?.["onClick"] as () => void)();
+      expect(h.item(notes[0]).x === h.item(notes[1]).x).toBe(name === "Colour");
+    }
+  });
+
   it("links an object to a frame, and describes a picture", () => {
     const [frame, shape, image] = [add({ kind: "frame", x: 500 }), add({ kind: "shape" }), add({ kind: "image", picture: "p".repeat(43) })];
     const page = bar();

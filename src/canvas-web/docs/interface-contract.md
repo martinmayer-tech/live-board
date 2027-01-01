@@ -209,6 +209,8 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `copy-board` | Copies the board to a new one | The menu for files is open |
 | `view-only` | The words "View only" | The person is a viewer |
 | `diagram-open`, `diagram-dialog`, `diagram-text`, `diagram-add` | A flowchart from text | The gallery of a board is open |
+| `lay-down`, `lay-right`, `lay-map` | A layout for joined boxes | The arrange panel is open, and a connector joins two of the boxes |
+| `sort-notes` | The orders that the chosen notes can take | The arrange panel is open for two notes or more |
 | `keys`, `key-list` | The list of keys | A board is open |
 | `selection-status` | What is selected, for a screen reader | A board is open |
 | `template-gallery`, `template-{id}` | Gallery, and one template | Someone opened the gallery |

@@ -113,7 +113,7 @@ export const keyHelp = (): readonly { title: string; keys: readonly (readonly [k
   },
   {
     title: "Change",
-    keys: [["Enter", "Write in the object"], ["Tab or Enter in a table", "Write in the next cell, or the one below"], ["Arrows", "Move"], ["Shift + arrows", "Move ten times as far"], ["Alt + arrows", "Change the size"], ["Ctrl + arrows", "Add a connected copy"], ["Ctrl + D", "Duplicate"], ["Ctrl + G", "Group"], ["Ctrl + Shift + G", "Ungroup"], ["] or [", "To the front or the back"], ["Delete", "Delete"], ["Ctrl + Z", "Undo"], ["Ctrl + Shift + Z", "Redo"]],
+    keys: [["Enter", "Write in the object"], ["Tab or Enter in a table", "Write in the next cell, or the one below"], ["Tab while writing", "Add a branch, and write in it"], ["Alt + Enter while writing", "Add one more branch beside it"], ["Arrows", "Move"], ["Shift + arrows", "Move ten times as far"], ["Alt + arrows", "Change the size"], ["Ctrl + arrows", "Add a connected copy"], ["Ctrl + D", "Duplicate"], ["Ctrl + G", "Group"], ["Ctrl + Shift + G", "Ungroup"], ["] or [", "To the front or the back"], ["Delete", "Delete"], ["Ctrl + Z", "Undo"], ["Ctrl + Shift + Z", "Redo"]],
   },
   { title: "View", keys: [["+ or -", "Zoom in or out"], ["0", "Back to 100%"], ["1", "Show the whole board"], ["2", "Show the selection"], ["3", "Show or hide the small map"], ["?", "Show these keys"]] },
   { title: "Talk", keys: [["/", "Say a few words, or react"]] },

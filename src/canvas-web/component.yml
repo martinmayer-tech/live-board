@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000153-mentions"
-version: "0.112.0"
+feature: "0000154-mind-maps"
+version: "0.113.0"
 status: "active"
 type: "microfrontend"
 domain: "board"

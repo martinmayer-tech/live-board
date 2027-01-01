@@ -122,6 +122,9 @@ textarea:focus-visible {
   bottom: calc(100% + 8px);
 }
 
+.panel-row > span {
+  align-self: center;
+}
 .panel-row {
   display: flex;
   gap: 2px;

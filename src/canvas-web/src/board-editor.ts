@@ -1,6 +1,6 @@
 import {
-  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, ungroupItems,
-  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, NOTES_ROOT, type BoardItem, type BoxItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
+  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, sideToward, ungroupItems,
+  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, NOTES_ROOT, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -9,15 +9,17 @@ import { allParts } from "./wireframes.ts";
 import { keyCommand, type KeyCommand } from "./board-keys.ts";
 import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
 import {
-  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, type Box, type Edge, type GuideLine, type Handle, type Moves,
+  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, holds, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, type Box, type Edge, type GuideLine, type Handle, type Moves,
 } from "./geometry.ts";
 import { hitItem, isBox, itemAt, itemsIn, withContents, withStamps } from "./item-shape.ts";
 import { simplifyLine, smoothLine } from "./ink-line.ts";
 import { columnStatus } from "./card-layout.ts";
 import { measureText } from "./item-text.ts";
 import { cellBox, cellUnder, edgeNear, tableLayout, type Cell, type TableItem } from "./table-layout.ts";
+import { BRANCH_GAP, OPPOSITE, TWIG_GAP, besideOf, isAcross, isLaidOut, joinedTo, mapLayout, nextSide, rootOf } from "./mind-map.ts";
+import { sortNotes, type NoteOrder } from "./sort-notes.ts";
 import { itemsFromText } from "./paste-text.ts";
-import { openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
+import { canBranch, openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
 
 /** What the editor needs from the drawing surface. */
 export interface Surface {
@@ -50,8 +52,8 @@ const PASTE_STEP = 24;
 /** Screen pixels around the middle of a side that pin a connector to that side. */
 const SIDE_REACH = 14;
 const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
-/** The gap that a grown copy leaves, which fits a short label. */
-const GROW_GAP = 80;
+/** Screen pixels between a new branch and the edge of the window, which leaves room for the bars. */
+const VIEW_EDGE = 80;
 const TEMPLATE_GAP = 160;
 const STAMP_SIZE = 48;
 /** Screen pixels that a stroke may stray from the hand, which drops most of its points. */
@@ -94,6 +96,13 @@ function copiedItems(html: string): BoardItem[] | undefined {
 const endAt = (end: "from" | "to", id: string, side: Side | "auto"): ItemPatch => ({ [end]: id, [`${end}Side`]: side });
 const point = (end: "from" | "to", { x, y }: Point): ItemPatch => ({ [`${end}X`]: x, [`${end}Y`]: y });
 
+/** The look of the first link of a mind map. */
+const BRANCH_LINE: ItemPatch = { route: "curved", endHead: "none" };
+const lineLook = ({ route, startHead, endHead, stroke, strokeWidth, dashed }: ConnectorItem): ItemPatch => ({ route, startHead, endHead, stroke, strokeWidth, dashed });
+
+/** How one press places boxes that connectors join. */
+export type LayoutWay = "down" | "right" | "map";
+
 /** What a button does to the row or the column of the chosen cell. */
 export type TableChange = "rowAbove" | "rowBelow" | "columnLeft" | "columnRight" | "deleteRow" | "deleteColumn";
 
@@ -103,6 +112,8 @@ export class BoardEditor {
   author = "";
   /** The name that this person signs new notes with (ADR-0135). */
   writer = "";
+  /** The votes that the group may see now. */
+  votes: ReadonlyMap<string, number> = new Map();
   /** Takes a press on an item in place of the selection, such as a vote. Returns false to leave it. */
   onPick: ((item: BoardItem) => boolean) | null = null;
   private picked = false;
@@ -421,14 +432,83 @@ export class BoardEditor {
   /** Places items anew. Connectors follow by themselves, and the contents of a frame go with it. */
   private arrange(plan: (items: BoxItem[]) => Moves): void {
     const chosen = this.movable().filter(isBox);
-    const placed = plan(chosen);
-    const patches = new Map<string, ItemPatch>(placed);
-    for (const frame of chosen.filter((item) => item.kind === "frame")) {
-      const { x = frame.x, y = frame.y } = placed.get(frame.id) ?? {};
-      const inside = withContents(this.surface.items, [frame]).filter((item) => !item.locked && !this.selected.has(item.id));
-      for (const item of inside) patches.set(item.id, movePatch(item, x - frame.x, y - frame.y));
-    }
+    const patches = this.placed(chosen, plan(chosen));
     this.step(() => updateItems(this.doc, patches));
+  }
+
+  /** The moves of some boxes, with what lies in each frame and the stamps on each box. */
+  private placed(boxes: readonly BoxItem[], moves: Moves): Map<string, ItemPatch> {
+    const patches = new Map<string, ItemPatch>(moves);
+    const ids = new Set(boxes.map((box) => box.id));
+    for (const box of boxes) {
+      const { x = box.x, y = box.y } = moves.get(box.id) ?? {};
+      if (x === box.x && y === box.y) continue;
+      const along = withContents(this.surface.items, [box]).filter((item) => !item.locked && !ids.has(item.id));
+      for (const item of along) patches.set(item.id, movePatch(item, x - box.x, y - box.y));
+    }
+    return patches;
+  }
+
+  /** The connectors that join two objects. */
+  private get links(): ConnectorItem[] {
+    return this.surface.items.filter((item): item is ConnectorItem => item.kind === "connector" && item.from !== "" && item.to !== "" && item.from !== item.to);
+  }
+
+  /** What a layout would place: the chosen boxes that connectors join, or everything that is joined to the one chosen box. */
+  linkedBoxes(): BoxItem[] {
+    const chosen = this.movable().filter(isBox);
+    if (chosen.length === 0) return [];
+    const { links } = this;
+    const reach = chosen.length === 1 ? joinedTo([(chosen[0] as BoxItem).id], links) : new Set(chosen.map((box) => box.id));
+    const boxes = this.surface.items.filter((item): item is BoxItem => isBox(item) && !item.locked && reach.has(item.id));
+    const ids = new Set(boxes.map((box) => box.id));
+    const joined = new Set(links.filter(({ from, to }) => ids.has(from) && ids.has(to)).flatMap(({ from, to }) => [from, to]));
+    return boxes.filter((box) => joined.has(box.id));
+  }
+
+  /** Places joined boxes in layers along their connectors, or as branches around a middle (ADR-0138). */
+  layOut(way: LayoutWay): void {
+    const boxes = this.linkedBoxes();
+    const all = unionOf(boxes);
+    if (!all) return;
+    const ids = new Set(boxes.map((box) => box.id));
+    const links = this.links.filter(({ from, to }) => ids.has(from) && ids.has(to));
+    const moves: Moves = new Map();
+    const ends = new Map<string, ItemPatch>();
+    if (way === "map") {
+      const chosen = this.selectedItems();
+      let rest = boxes;
+      // Each group of joined boxes is a map of its own.
+      while (rest.length) {
+        const group = joinedTo([(rest[0] as BoxItem).id], links);
+        const own = rest.filter((box) => group.has(box.id));
+        rest = rest.filter((box) => !group.has(box.id));
+        const root = rootOf(own.map((box) => box.id), links.filter(({ from }) => group.has(from)), chosen.length === 1 ? chosen[0]?.id : undefined) as string;
+        const map = mapLayout(own, links, root, true);
+        for (const [id, place] of map.places) moves.set(id, place);
+        for (const link of links) {
+          const out = map.parents.get(link.to) === link.from ? map.sides.get(link.to) : undefined;
+          const back = map.parents.get(link.from) === link.to ? map.sides.get(link.from) : undefined;
+          if (out) ends.set(link.id, { fromSide: out, toSide: OPPOSITE[out] });
+          else if (back) ends.set(link.id, { fromSide: OPPOSITE[back], toSide: back });
+          else if (group.has(link.from)) ends.set(link.id, { fromSide: "auto", toSide: "auto" });
+        }
+      }
+    } else {
+      // The boxes of a layer start in the order that they have now.
+      const order = [...boxes].sort((a, b) => (way === "down" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+      const { places, routes } = layOutBoxes(new Map(order.map((box) => [box.id, { w: box.w, h: box.h, shape: box.kind === "shape" ? box.shape : "rect" }])), links, way);
+      for (const [id, { x, y }] of places) moves.set(id, { x: Math.round(all.x) + x, y: Math.round(all.y) + y });
+      links.forEach((link, i) => ends.set(link.id, { fromSide: routes[i]?.startSide ?? "auto", toSide: routes[i]?.endSide ?? "auto" }));
+    }
+    const patches = this.placed(boxes, moves);
+    for (const { id, locked } of links) if (!locked) patches.set(id, ends.get(id) as ItemPatch);
+    this.step(() => updateItems(this.doc, patches));
+  }
+
+  /** Sorts the selected notes by what they share, or by their votes. */
+  sort(by: NoteOrder): void {
+    this.arrange((items) => sortNotes(items.filter((item) => item.kind === "note"), by, this.votes));
   }
 
   align(edge: Edge): void {
@@ -557,22 +637,81 @@ export class BoardEditor {
     if (this.readOnly || !item || more || !isBox(item) || !hasText(item)) return;
     const across = side === "left" || side === "right";
     const forward = side === "right" || side === "bottom" ? 1 : -1;
-    const place = across ? { x: item.x + forward * (item.w + GROW_GAP), y: item.y } : { x: item.x, y: item.y + forward * (item.h + GROW_GAP) };
-    const boxes = this.surface.items.filter(isBox);
+    const place = across ? { x: item.x + forward * (item.w + BRANCH_GAP), y: item.y } : { x: item.x, y: item.y + forward * (item.h + BRANCH_GAP) };
+    this.addJoined(item, this.freePlace(item, place, across), { ...endAt("from", item.id, side), toSide: "auto" });
+  }
+
+  /** The first place, along one axis, where a box like `item` covers nothing. */
+  private freePlace(item: BoxItem, start: Point, down: boolean): Point {
+    const boxes = this.surface.items.filter((box) => isBox(box) && box.kind !== "frame");
+    const place = { ...start };
     // It steps aside until nothing is in the way, so a second press makes a branch.
     for (let i = 0; i < 50 && boxes.some((box) => overlaps(box, { ...place, w: item.w, h: item.h })); i++) {
-      if (across) place.y += item.h + PASTE_STEP;
+      if (down) place.y += item.h + PASTE_STEP;
       else place.x += item.w + PASTE_STEP;
     }
+    return place;
+  }
+
+  /** Adds an empty box that looks like `item`, with a connector to it, and starts writing in it. `more` gives what moves with it. */
+  private addJoined(item: BoxItem, place: Point, line: ItemPatch, more?: (id: string) => Map<string, ItemPatch>): void {
     let id = "";
     this.step(() =>
       this.doc.transact(() => {
-        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author, ...(item.kind === "note" ? { author: this.signature, tags: "" } : {}) });
-        this.addConnector({ ...endAt("from", item.id, side), ...endAt("to", id, "auto") });
+        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author, ...(item.kind === "note" ? { author: this.signature, tags: "" } : item.kind === "card" ? { person: "", due: "" } : {}) } as NewItem);
+        this.addConnector({ ...line, to: id });
+        if (more) updateItems(this.doc, more(id));
       }),
     );
     this.select([id]);
+    this.bringIntoView(id);
     this.openText(id);
+  }
+
+  /** Moves the board as little as it takes to show all of an object. */
+  private bringIntoView(id: string): void {
+    const box = this.surface.items.find((item) => item.id === id);
+    const { view } = this;
+    if (!box || holds(view, box)) return;
+    const { camera } = this.surface;
+    const edge = VIEW_EDGE / camera.zoom;
+    const shift = (at: number, size: number, from: number, room: number) => Math.min(0, at - edge - from) || Math.max(0, at + size + edge - from - room);
+    this.surface.camera = { ...camera, x: camera.x + shift(box.x, box.w, view.x, view.w), y: camera.y + shift(box.y, box.h, view.y, view.h) };
+  }
+
+  /** Adds a branch to an object, or with `beside` one more branch next to it. A map that is in order stays in order (ADR-0138). */
+  private branch(id: string, beside: boolean): void {
+    const boxes = new Map(this.surface.items.filter(isBox).map((box) => [box.id, box]));
+    const links = this.links.filter(({ from, to }) => boxes.has(from) && boxes.has(to));
+    const above = (child: string) => links.find(({ to }) => to === child);
+    const here = boxes.get(id);
+    const parent = beside ? boxes.get(above(id)?.from ?? "") : here;
+    if (!here || !parent) return;
+    const twigs = links.filter(({ from }) => from === parent.id).map((line) => ({ line, box: boxes.get(line.to) as BoxItem }));
+    const sideOf = (box: BoxItem) => sideToward(parent, box);
+    const root = boxes.get(above(parent.id)?.from ?? "");
+    const side = beside ? sideOf(here) : nextSide(twigs.map(({ box }) => sideOf(box)), root && sideToward(root, parent));
+    const across = isAcross(side);
+    const end = (box: BoxItem) => (across ? box.y + box.h : box.x + box.w);
+    const row = twigs.filter(({ box }) => sideOf(box) === side).sort((a, b) => end(a.box) - end(b.box));
+    const last = beside ? here : row.at(-1)?.box;
+    const model = [last, ...twigs.map(({ box }) => box)].find((box) => box && canBranch(box)) ?? parent;
+    const look = row.at(-1)?.line ?? twigs.at(-1)?.line ?? above(parent.id);
+    const line = { ...(look ? lineLook(look) : BRANCH_LINE), ...endAt("from", parent.id, side), toSide: OPPOSITE[side] };
+    const middle = centreOf(parent);
+    const start = last ? end(last) + TWIG_GAP : across ? middle.y - model.h / 2 : middle.x - model.w / 2;
+    const place = besideOf(parent, model, side, start);
+
+    const group = joinedTo([parent.id], links);
+    const own = [...boxes.values()].filter((box) => group.has(box.id));
+    const joints = links.filter(({ from }) => group.has(from));
+    let top = parent.id;
+    for (const seen = new Set<string>(); !seen.has(top); top = above(top)?.from ?? top) seen.add(top);
+    const inOrder = own.length <= MAX_DIAGRAM_NODES && joints.length < own.length && own.every((box) => !box.locked) && isLaidOut(own, mapLayout(own, joints, top));
+    if (!inOrder) return this.addJoined(model, this.freePlace(model, place, across), line);
+    // The new box sorts right after the one before it, however tall the two are.
+    const after = last ? (across ? { x: place.x, y: centreOf(last).y - model.h / 2 + 0.5 } : { x: centreOf(last).x - model.w / 2 + 0.5, y: place.y }) : place;
+    this.addJoined(model, place, line, (added) => this.placed(own, mapLayout([...own, { id: added, ...after, w: model.w, h: model.h }], [...joints, { from: parent.id, to: added }], top).places));
   }
 
   /** Starts at the dot on one side of the selected object. A drag draws a connector, and a click grows a copy. */
@@ -700,7 +839,10 @@ export class BoardEditor {
     if (item.kind === "table") return this.openCell(item, this.state.get().cell ?? { row: 0, column: 0 });
     if (!hasText(item)) return;
     this.undoer.stopCapturing();
-    this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (commit) => this.closeText(commit));
+    this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (commit, step) => {
+      this.closeText(commit);
+      if (step === "branch" || step === "beside") this.branch(id, step === "beside");
+    });
     this.surface.coverText(item.kind === "note" ? null : id);
     this.refresh();
   }
@@ -717,7 +859,7 @@ export class BoardEditor {
     this.undoer.stopCapturing();
     this.text = openTextEditor(now, beginCellEdit(this.doc, now.id, cell.row, cell.column), this.surface.overlay, (commit, step) => {
       this.closeText(commit);
-      if (step) this.stepCell(now.id, cell, step);
+      if (step) this.stepCell(now.id, cell, step as CellStep);
     }, cell);
     this.refresh();
   }
