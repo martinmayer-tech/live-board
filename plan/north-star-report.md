@@ -4,7 +4,7 @@ summary: "What the agent built towards the north star, and what remains open."
 ---
 # North Star Report
 
-**Achieved:** 2026-12-31T16:30:32Z (eleventh goal. Earlier: 2026-12-28T12:18:20Z, 2026-12-28T03:55:29Z for the eighth and ninth goals, 2026-12-21T00:16:47Z, 2026-12-20T15:02:47Z, 2026-12-19T06:47:01Z, 2026-12-18T03:35:54Z, 2026-12-16T22:58:36Z, 2026-12-15T22:55:51Z, first goal 2026-12-11T05:15:51Z, next goal 2026-12-12T03:49:21Z)
+**Achieved:** 2027-01-01T02:18:47Z (twelfth and thirteenth goals. Eleventh goal: 2026-12-31T16:30:32Z. Earlier: 2026-12-28T12:18:20Z, 2026-12-28T03:55:29Z for the eighth and ninth goals, 2026-12-21T00:16:47Z, 2026-12-20T15:02:47Z, 2026-12-19T06:47:01Z, 2026-12-18T03:35:54Z, 2026-12-16T22:58:36Z, 2026-12-15T22:55:51Z, first goal 2026-12-11T05:15:51Z, next goal 2026-12-12T03:49:21Z)
 **North star:** `plan/north-star.md`
 
 ## Summary
@@ -92,6 +92,22 @@ The eleventh goal turned the board into a collaboration platform, in the way of 
 - **Care:** owners delete boards, members leave them, and anyone copies a board that they see (ADR-0125).
 
 Before this goal, the board moved to a repository of its own (ADR-0110). Rows 94 to 96 belong to the proximity service, which has its own repository. During the goal, the North Star pack moved from 0.18.0 to 0.58.0.
+
+The twelfth goal cleared the backlog (ADR-0127). The thirteenth goal closed the clearest gaps to FigJam and Miro, in the order that matters most to users (ADR-0131). Rows 111 to 122 shipped for both:
+
+- **Together:** people see what each person has selected, send reactions, and type short words beside their pointer (ADR-0132).
+- **Find the way:** a small map shows the board, and a search finds its words (ADR-0132).
+- **History:** the server keeps versions. People name one, look at it, and bring it back (ADR-0133).
+- **Hosting:** a production profile for Compose, safer headers, new owners for boards, and a mode for shared computers (ADR-0134).
+- **Rich notes:** bold, italic, lists, links, tags, and the name of the writer (ADR-0135).
+- **Tables and cards:** people write in one table together, and move tasks over a kanban board (ADR-0136).
+- **Mentions:** a comment names a person, who sees it on the home page (ADR-0137).
+- **Mind maps:** a key adds a branch, and one press lays out a diagram or sorts notes (ADR-0138).
+- **Reuse and output:** own templates, frames as PDF, pictures from board to board, and boards of up to 8 MiB (ADR-0139).
+- **Comfort:** a dark page, an app that installs, and a page that opens without a network (ADR-0140).
+- **Upkeep:** agent edits cost less, old token records go, and tests cover more of the page (ADR-0129, ADR-0130, ADR-0141).
+
+The board is not a full match for FigJam or Miro. It has no templates for a group, no mail or system messages for mentions, and no apps from other makers.
 
 ## Shipped features
 
@@ -198,6 +214,18 @@ Before this goal, the board moved to a repository of its own (ADR-0110). Rows 94
 | 108 | 0000141-scale-and-access | Scale and access | [#22](https://github.com/martinmayer-tech/live-board/pull/22) | 0.102.0 |
 | 109 | 0000142-touch-and-trackpad | Touch and trackpad | [#23](https://github.com/martinmayer-tech/live-board/pull/23) | 0.103.0 |
 | 110 | 0000143-board-care | Board care | [#24](https://github.com/martinmayer-tech/live-board/pull/24) | 0.104.0 |
+| 111 | 0000144-steady-checks | Steady checks | [#25](https://github.com/martinmayer-tech/live-board/pull/25) | 0.105.0 |
+| 112 | 0000145-lighter-server | Lighter server | [#26](https://github.com/martinmayer-tech/live-board/pull/26) | 0.106.0 |
+| 113 | 0000148-see-and-find | See and find | [#27](https://github.com/martinmayer-tech/live-board/pull/27) | 0.107.0 |
+| 114 | 0000149-version-history | Version history | [#28](https://github.com/martinmayer-tech/live-board/pull/28) | 0.108.0 |
+| 115 | 0000150-ready-to-host | Ready to host | [#29](https://github.com/martinmayer-tech/live-board/pull/29) | 0.109.0 |
+| 116 | 0000151-rich-notes | Rich notes | [#32](https://github.com/martinmayer-tech/live-board/pull/32) | 0.110.0 |
+| 117 | 0000152-tables-and-cards | Tables and cards | [#33](https://github.com/martinmayer-tech/live-board/pull/33) | 0.111.0 |
+| 118 | 0000153-mentions | Mentions | [#34](https://github.com/martinmayer-tech/live-board/pull/34) | 0.112.0 |
+| 119 | 0000154-mind-maps | Mind maps and tidy diagrams | [#35](https://github.com/martinmayer-tech/live-board/pull/35) | 0.113.0 |
+| 120 | 0000155-reuse-and-output | Reuse and output | [#36](https://github.com/martinmayer-tech/live-board/pull/36) | 0.114.0 |
+| 121 | 0000156-comfort | Comfort | [#37](https://github.com/martinmayer-tech/live-board/pull/37) | 0.115.0 |
+| 122 | 0000157-quiet-upkeep | Quiet upkeep | [#38](https://github.com/martinmayer-tech/live-board/pull/38) | 0.116.0 |
 
 ## Decisions
 
@@ -329,6 +357,21 @@ Before this goal, the board moved to a repository of its own (ADR-0110). Rows 94
 | ADR-0124 | Two fingers move the board | agent |
 | ADR-0125 | A deleted board keeps its name | agent |
 | ADR-0126 | The mutation run of the page in parts | agent |
+| ADR-0127 | The backlog in four bundles | agent, on a goal that the human set |
+| ADR-0128 | The mutation run of the server in parts | agent |
+| ADR-0129 | A working copy for agent edits | agent |
+| ADR-0130 | Limits on streams and update bytes | agent |
+| ADR-0131 | What people need first | agent, at the request of the human |
+| ADR-0132 | Search, a small map, and short words | agent |
+| ADR-0133 | Versions that the server keeps by itself | agent |
+| ADR-0134 | A stack for a server, new owners, and shared computers | agent |
+| ADR-0135 | Marks in plain text, tags, and writers | agent |
+| ADR-0136 | Tables in one live text, and task cards | agent |
+| ADR-0137 | Notices for people whom a comment names | agent |
+| ADR-0138 | Branches and layouts of plain boxes | agent |
+| ADR-0139 | Own templates, a PDF of frames, and larger boards | agent |
+| ADR-0140 | A dark page around a light board, and an app that opens offline | agent |
+| ADR-0141 | The record of an agent token goes 30 days after its last day | agent |
 
 ## Stops
 
@@ -339,27 +382,17 @@ Before this goal, the board moved to a repository of its own (ADR-0110). Rows 94
 
 ## Open items
 
-| Entry | Priority | Item |
-|-------|----------|------|
-| 0000099 | medium | Agent edit cost |
-| 0000100 | medium | Sync message cap |
-| 0000102 | medium | Page test gaps |
-| 0000105 | medium | Compose production profile |
-| 0000107 | medium | Shared computer copy |
-| 0000109 | medium | Ownership transfer |
-| 0000111 | medium | Event stream limits |
-| 0000112 | medium | Mutation run time |
-| 0000101 | low | Cursor redraw cost |
-| 0000103 | low | Shared limit imports |
-| 0000104 | low | Web header hardening |
-| 0000106 | low | Token table growth |
-| 0000113 | low | Scan value cleanup |
+The backlog is empty. Four items need the human:
 
-Four items need the human:
-
-- The first install on the real server. `deploy/shared-server/README.md` holds the steps, and only the owner can do the DNS and firewall steps.
+- The first install on a real server. `deploy/production/README.md` holds the steps, and only the owner can do the DNS and firewall steps.
 - The Event Storming changes. They belong to the roadmap of that repository.
 - The settings of the GitHub repository. `main` has no protection. The steps are in `.github/rulesets/README.md`.
-- Nine open Dependabot pull requests, #1 to #9.
+- The open Dependabot pull requests, #1 to #3, #5 to #9, #30, and #31.
+
+Nobody has checked these in real use:
+
+- A public server with a certificate from Let's Encrypt, and mail through a real mail server.
+- The installed app on a phone.
+- The board with a screen reader, by a person who uses one.
 
 Row 81 (0000080, accept Yjs history growth) closed with no change, because the history reset of row 62 holds the heap flat.

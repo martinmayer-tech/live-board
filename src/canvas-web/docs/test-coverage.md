@@ -145,3 +145,5 @@ For 0000155, these tests cover templates, the PDF, and pictures from another boa
 - `e2e-auth/test-req-001-own-templates.spec.ts`
 
 For 0000156, `src/test-req-001-comfort.test.ts` and `e2e/test-req-001-comfort.spec.ts` cover the colours, the app, and the page without a network.
+
+For 0000157, `src/test-req-002-panels.test.ts` and `src/test-req-002-signed-in-page.test.ts` cover the panels, the dots of a vote, and the page of a signed-in person.

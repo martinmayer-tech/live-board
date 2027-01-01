@@ -4,7 +4,7 @@ import pino from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newTokenRecord, tokenRequest, type AgentTokenRecord } from "../src/agent-tokens.ts";
 import { openBoardStore, type BoardStore } from "../src/storage.ts";
-import { createMemoryTokenStore, type AgentTokenStore } from "../src/token-store.ts";
+import { createMemoryTokenStore, MAX_LISTED_TOKENS, type AgentTokenStore } from "../src/token-store.ts";
 
 // TEST_DATABASE_URL names an admin connection. CI sets it. Each run gets its own database.
 const ADMIN_URL = process.env.TEST_DATABASE_URL;
@@ -58,6 +58,38 @@ function contract(open: () => Promise<AgentTokenStore>): void {
     await store.revoke(owner, revoked.id);
 
     expect(await store.countLive(owner)).toBe(1);
+  });
+
+  it("0000157 REQ-001 AC-1: forgets a token that expired long ago, and no other", async () => {
+    const owner = `ada-${randomUUID()}`;
+    const limit = new Date(Date.now() - 30 * DAY_MS);
+    const long = new Date(limit.getTime() - 91 * DAY_MS);
+    const old = record(owner, long, 90);
+    const revokedLongAgo = record(owner, long, 1);
+    const border = record(owner, new Date(limit.getTime() - DAY_MS), 1);
+    const live = record(owner, new Date(), 90);
+    const revoked = record(owner, new Date(), 90);
+    for (const item of [old, revokedLongAgo, border, live, revoked]) await store.create(item);
+    await store.revoke(owner, revokedLongAgo.id, long);
+    await store.revoke(owner, revoked.id);
+
+    expect(await store.forgetExpired(limit)).toBe(2);
+    expect(await store.forgetExpired(limit)).toBe(0);
+    expect((await store.list(owner)).map((item) => item.id).sort()).toEqual([border.id, live.id, revoked.id].sort());
+    expect(await store.get(old.id)).toBeNull();
+  });
+
+  it("0000157 REQ-001 AC-2: lists live tokens first, and stops at the limit", async () => {
+    const owner = `ada-${randomUUID()}`;
+    const live = record(owner, new Date(Date.now() - 5 * DAY_MS));
+    await store.create(live);
+    const dead = Array.from({ length: MAX_LISTED_TOKENS }, (_, i) => record(owner, new Date(Date.now() - 2 * DAY_MS - i * 1000), 1));
+    await Promise.all(dead.map((item) => store.create(item)));
+
+    const listed = await store.list(owner);
+    expect(listed).toHaveLength(MAX_LISTED_TOKENS);
+    expect(listed.slice(0, 2).map((item) => item.id)).toEqual([live.id, dead[0]?.id]);
+    expect(listed.some((item) => item.id === dead.at(-1)?.id)).toBe(false);
   });
 }
 

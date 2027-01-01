@@ -33,7 +33,7 @@ import { handleSpaceTicketRoute } from "./space-ticket-route.ts";
 import type { BoardStore, BoardSummary } from "./storage.ts";
 import { handleTokenRoute } from "./token-routes.ts";
 import { createTokenSession, type TokenSession } from "./token-session.ts";
-import { createMemoryTokenStore } from "./token-store.ts";
+import { createMemoryTokenStore, KEPT_TOKEN_MS } from "./token-store.ts";
 
 const BOARD_NAME_PATTERN = new RegExp(`^board:${BOARD_ID}$`);
 const LOG_NAME_LIMIT = 70;
@@ -830,12 +830,14 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
 
   const retry = setInterval(() => void storeUnstored().catch(logRetryFailure), options.storeRetryMs ?? STORE_RETRY_MS);
   retry.unref();
-  /** Erases boards that people deleted long ago. A failed run waits for the next one. */
+  /** Erases boards that people deleted long ago, and the records of old tokens. A failed run waits for the next one. */
   async function purge(): Promise<void> {
     try {
       const count = await store?.purge?.(new Date(Date.now() - DELETED_BOARD_MS));
       if (count) logger.info({ count }, "deleted boards erased");
       await notices?.expire(new Date(Date.now() - NOTICE_MS));
+      const tokens = await agentTokens.forgetExpired(new Date(Date.now() - KEPT_TOKEN_MS));
+      if (tokens) logger.info({ count: tokens }, "old token records erased");
     } catch (err) {
       logger.error({ reason: err instanceof Error ? err.message : "unknown" }, "purge failed");
     }

@@ -43,7 +43,7 @@ paths:
       security: [{ personToken: [] }]
       responses:
         "200":
-          description: The caller's records, newest first. No record holds a token.
+          description: At most 200 of the caller's records, live ones first and then the newest. No record holds a token.
           content:
             application/json:
               schema:

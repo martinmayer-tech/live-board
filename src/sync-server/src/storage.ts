@@ -6,7 +6,7 @@ import type { AgentAccess, AgentTokenRecord } from "./agent-tokens.ts";
 import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
-import type { AgentTokenStore } from "./token-store.ts";
+import { MAX_LISTED_TOKENS, type AgentTokenStore } from "./token-store.ts";
 import { MAX_TEMPLATES, type TemplateStore } from "./templates.ts";
 import { MAX_NOTICES, type Notice, type NoticeStore } from "./notices.ts";
 import { expiredVersions, MAX_NAMED_VERSIONS, VERSION_EVERY_MS, type BoardVersion, type VersionStore } from "./versions.ts";
@@ -109,10 +109,11 @@ function postgresTokenStore(pool: pg.Pool): AgentTokenStore {
         client.release();
       }
     },
-    async list(ownerId) {
+    async list(ownerId, now = new Date()) {
       const result = await pool.query<TokenRow>(
-        `SELECT ${TOKEN_COLUMNS} FROM agent_tokens WHERE owner_id = $1 ORDER BY created_at DESC`,
-        [ownerId],
+        `SELECT ${TOKEN_COLUMNS} FROM agent_tokens WHERE owner_id = $1
+         ORDER BY (revoked_at IS NULL AND expires_at > $2) DESC, created_at DESC LIMIT $3`,
+        [ownerId, now, MAX_LISTED_TOKENS],
       );
       return result.rows.map(tokenRecord);
     },
@@ -137,6 +138,9 @@ function postgresTokenStore(pool: pg.Pool): AgentTokenStore {
         [ownerId, now],
       );
       return Number(result.rows[0]?.count ?? 0);
+    },
+    async forgetExpired(before) {
+      return (await pool.query("DELETE FROM agent_tokens WHERE expires_at < $1", [before])).rowCount ?? 0;
     },
   };
 }
