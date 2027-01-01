@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "sync-server"
 name: "Sync Server"
-feature: "0000155-reuse-and-output"
-version: "0.114.0"
+feature: "0000157-quiet-upkeep"
+version: "0.116.0"
 status: "active"
 type: "microservice"
 domain: "board"

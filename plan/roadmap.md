@@ -132,8 +132,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 118 | 0000153-mentions | Mentions | A comment names a member, and the home page shows them what is new. | shipped | [#34](https://github.com/martinmayer-tech/live-board/pull/34) |
 | 119 | 0000154-mind-maps | Mind maps and tidy diagrams | A key adds a branch, and one press lays out a diagram or sorts notes. | shipped | [#35](https://github.com/martinmayer-tech/live-board/pull/35) |
 | 120 | 0000155-reuse-and-output | Reuse and output | Own templates, frames as PDF, pictures from board to board, and boards above 4 MiB. | shipped | [#36](https://github.com/martinmayer-tech/live-board/pull/36) |
-| 121 | 0000156-comfort | Comfort | A dark theme, and an app that installs. | active | pending |
-| 122 | 0000157-quiet-upkeep | Quiet upkeep | The page has tests for its gaps (0000102), and old tokens go (0000106). | planned | pending |
+| 121 | 0000156-comfort | Comfort | A dark theme, and an app that installs. | shipped | [#37](https://github.com/martinmayer-tech/live-board/pull/37) |
+| 122 | 0000157-quiet-upkeep | Quiet upkeep | The page has tests for its gaps (0000102), and old tokens go (0000106). | active | pending |
 
 ## Change log
 
@@ -398,3 +398,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-01T01:19:12Z: 0000155-reuse-and-output set to active (first planned row).
 - 2027-01-01T01:47:20Z: 0000155-reuse-and-output set to shipped (PR 36).
 - 2027-01-01T01:48:21Z: 0000156-comfort set to active (first planned row).
+- 2027-01-01T02:18:39Z: 0000156-comfort set to shipped (PR 37).
+- 2027-01-01T02:18:47Z: 0000157-quiet-upkeep set to active (first planned row).

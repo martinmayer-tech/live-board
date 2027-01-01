@@ -88,6 +88,8 @@ One record per agent token (ADR-0022). The table never holds a token.
 - Primary key on `id`.
 - `agent_tokens_owner_id` on `owner_id`.
 
+**Retention:** the daily clean-up deletes a record 30 days after `expires_at` (ADR-0141). A token without a record opens nothing.
+
 ### Table `board_members`
 
 One row per person on a board (ADR-0093).
@@ -215,7 +217,7 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 - A note id is unique. `createNote` refuses an id that exists.
 - Only `sync-server` writes `board_documents`, through the Hocuspocus database extension.
 - A store replaces the whole state of one board. It waits at most 10 s after an edit.
-- Only the token routes write `agent_tokens`. A revoke sets `revoked_at` once and never clears it.
+- The token routes write `agent_tokens`, and the daily clean-up deletes old records (ADR-0141). A revoke sets `revoked_at` once and never clears it.
 - A board has one owner at most. The first signed-in person to open a board with no member becomes its owner.
 - An account owns at most 200 boards. A board holds at most 100 members and 20 open invites.
 - An invite admits one person, then the server deletes it. A removal deletes every open invite of the board.

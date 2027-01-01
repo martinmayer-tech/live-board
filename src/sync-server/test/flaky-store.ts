@@ -45,6 +45,7 @@ function flakyTokens(tokens: AgentTokenStore, failing: () => boolean): AgentToke
     get: guard((...args: Parameters<AgentTokenStore["get"]>) => tokens.get(...args)),
     revoke: guard((...args: Parameters<AgentTokenStore["revoke"]>) => tokens.revoke(...args)),
     countLive: guard((...args: Parameters<AgentTokenStore["countLive"]>) => tokens.countLive(...args)),
+    forgetExpired: guard((...args: Parameters<AgentTokenStore["forgetExpired"]>) => tokens.forgetExpired(...args)),
   };
 }
 
