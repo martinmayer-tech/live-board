@@ -67,9 +67,9 @@ describe("req-001-production-stack: the settings of a server", () => {
 });
 
 describe.skipIf(!hasCompose)("req-001-production-stack: the Compose project", () => {
-  function services(): Record<string, Service> {
+  function services(more = ""): Record<string, Service> {
     setup();
-    writeFileSync(file(".env"), readFileSync(file(".env"), "utf8").replace("SMTP_HOST=", "SMTP_HOST=mail.example.com").replace("SMTP_FROM=", "SMTP_FROM=board@example.com"));
+    writeFileSync(file(".env"), readFileSync(file(".env"), "utf8").replace("SMTP_HOST=", "SMTP_HOST=mail.example.com").replace("SMTP_FROM=", "SMTP_FROM=board@example.com") + more);
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => ["PATH", "HOME"].includes(name)));
     return (JSON.parse(execFileSync(file("compose.sh"), ["config", "--format", "json"], { encoding: "utf8", env })) as { services: Record<string, Service> }).services;
   }
@@ -87,6 +87,13 @@ describe.skipIf(!hasCompose)("req-001-production-stack: the Compose project", ()
       ALLOWED_ORIGINS: "https://board.example.com",
       AUTH_DISABLED: "false",
     });
+  });
+
+  it("0000158 REQ-001 AC-1: the proxy takes every address, or only the one in the settings", () => {
+    const addresses = (more?: string) => services(more).proxy?.ports?.map(({ host_ip, published }) => `${host_ip ?? "every"} ${published}`);
+    expect(addresses()).toEqual(["every 80", "every 443", "every 443"]);
+    rmSync(file(".env"));
+    expect(addresses("LISTEN_ADDRESS=127.0.0.1\n")).toEqual(["127.0.0.1 80", "127.0.0.1 443", "127.0.0.1 443"]);
   });
 
   it("AC-2: Keycloak runs in production mode, closed to strangers, with the address of the page", () => {

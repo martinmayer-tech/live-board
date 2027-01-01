@@ -133,7 +133,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 119 | 0000154-mind-maps | Mind maps and tidy diagrams | A key adds a branch, and one press lays out a diagram or sorts notes. | shipped | [#35](https://github.com/martinmayer-tech/live-board/pull/35) |
 | 120 | 0000155-reuse-and-output | Reuse and output | Own templates, frames as PDF, pictures from board to board, and boards above 4 MiB. | shipped | [#36](https://github.com/martinmayer-tech/live-board/pull/36) |
 | 121 | 0000156-comfort | Comfort | A dark theme, and an app that installs. | shipped | [#37](https://github.com/martinmayer-tech/live-board/pull/37) |
-| 122 | 0000157-quiet-upkeep | Quiet upkeep | The page has tests for its gaps (0000102), and old tokens go (0000106). | active | pending |
+| 122 | 0000157-quiet-upkeep | Quiet upkeep | The page has tests for its gaps (0000102), and old tokens go (0000106). | shipped | [#38](https://github.com/martinmayer-tech/live-board/pull/38) |
+| 123 | 0000158-one-address | One address | The proxy of a server can take one address, and CI uses it. | shipped | [#39](https://github.com/martinmayer-tech/live-board/pull/39) |
 
 ## Change log
 
@@ -400,3 +401,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-01T01:48:21Z: 0000156-comfort set to active (first planned row).
 - 2027-01-01T02:18:39Z: 0000156-comfort set to shipped (PR 37).
 - 2027-01-01T02:18:47Z: 0000157-quiet-upkeep set to active (first planned row).
+- 2027-01-01T02:42:00Z: 0000157-quiet-upkeep set to shipped (PR 38).
+- 2027-01-01T06:06:37Z: row 123 added and shipped, after the `compose` job failed on `main` (PR 39).

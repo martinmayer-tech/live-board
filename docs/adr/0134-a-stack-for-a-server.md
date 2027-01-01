@@ -39,4 +39,4 @@ The stack in the repository serves one computer. It has no TLS, an open database
 
 **Negative:** the settings of the realm count at the first start only.
 
-**Risks:** CI uses names under `localhost`, so no test gets a real certificate or sends mail through a real server. Another program on a runner sometimes holds port 443. `start-server-stack.sh` names it, waits, and starts the proxy once more.
+**Risks:** CI uses names under `localhost`, so no test gets a real certificate or sends mail through a real server. CI also binds the proxy to `127.0.0.1` through `LISTEN_ADDRESS`, because some runners have a proxy of their own on `127.0.0.2:443`.

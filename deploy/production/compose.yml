@@ -23,10 +23,11 @@ services:
       - ./deploy/production/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
       - caddyconfig:/config
+    # Every address of the server, or the one in LISTEN_ADDRESS.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${LISTEN_ADDRESS:+${LISTEN_ADDRESS}:}80:80"
+      - "${LISTEN_ADDRESS:+${LISTEN_ADDRESS}:}443:443"
+      - "${LISTEN_ADDRESS:+${LISTEN_ADDRESS}:}443:443/udp"
     depends_on:
       canvas-web:
         condition: service_started

@@ -38,6 +38,9 @@ These files put Live Board on one server with its own address, HTTPS, accounts, 
    ```
 
 3. Open `deploy/production/.env`, and fill in the `SMTP_` lines. For port 465, or a server without a password, see [Mail](#mail).
+
+   If another program uses port 80 or 443 on one address of the server, add a line `LISTEN_ADDRESS=` with a free one. The five names then answer there only.
+
 4. Start everything. The first start builds the images.
 
    ```sh
