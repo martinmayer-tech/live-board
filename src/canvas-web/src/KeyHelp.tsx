@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { AppSettings } from "./AppSettings.tsx";
 import { keyHelp } from "./board-keys.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import { describeSelection } from "./describe-items.ts";
@@ -8,14 +9,15 @@ function KeyList({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   return (
-    <dialog ref={dialog} className="gallery key-list" aria-label="Keys" data-testid="key-list" onClose={onClose}>
+    <dialog ref={dialog} className="gallery key-list" aria-label="Keys and colours" data-testid="key-list" onClose={onClose}>
       <div className="gallery-body">
         <header>
-          <h2>Keys</h2>
+          <h2>Keys and colours</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
+        <AppSettings />
         <div className="key-groups">
           {keyHelp().map(({ title, keys }) => (
             <section key={title}>

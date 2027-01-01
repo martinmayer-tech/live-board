@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "canvas-web"
 name: "Canvas Web"
-feature: "0000155-reuse-and-output"
-version: "0.114.0"
+feature: "0000156-comfort"
+version: "0.115.0"
 status: "active"
 type: "microfrontend"
 domain: "board"

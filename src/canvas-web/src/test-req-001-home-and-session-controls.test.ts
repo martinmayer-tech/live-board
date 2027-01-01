@@ -8,6 +8,7 @@ import { createHarness, type Harness } from "./editor-harness.ts";
 import { mount } from "./hook-runtime.ts";
 import type { Notice } from "./board-notices.ts";
 import { takeTemplate, takeThread } from "./new-board.ts";
+vi.mock("./AppSettings.tsx", () => ({ AppSettings: () => null }));
 vi.mock("react", async (original) => ({ ...(await original<object>()), ...(await import("./hook-runtime.ts")).fakeReact }));
 
 const address = { hash: "" };

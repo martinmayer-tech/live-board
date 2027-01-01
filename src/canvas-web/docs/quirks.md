@@ -4,7 +4,7 @@ summary: "Behaviour that differs from what a reader might expect from the code."
 ---
 # Quirks
 
-- The note editor is a DOM textarea over the note. PixiJS has no text field. Enter without Shift and blur commit the text. Escape cancels the edit. A commit writes only the person's own change through `beginTextEdit`, so edits that others make while the editor is open survive (ADR-0026). The open editor doesn't show those edits.
+- The note editor is a DOM textarea over the note. PixiJS has no text field. Enter without Shift, Escape, and blur commit the text. A commit writes only the person's own change through `beginTextEdit`, so edits that others make while the editor is open survive (ADR-0026). The open editor doesn't show those edits.
 - `window.__board` and `window.__voice` exist on the Vite dev server only. A production build drops them (ADR-0018). The e2e suites run on the dev server, so they keep both.
 - A press on a note selects it and starts a drag. Delete or Backspace on the focused board canvas deletes the selected note, and no undo exists (ADR-0019).
 - The selection stays on its page. Other people don't see it.
@@ -46,3 +46,5 @@ summary: "Behaviour that differs from what a reader might expect from the code."
 - `window.__voice` exists only on a dev page that offers voice, so a page without sign-in has none.
 - After a person leaves voice, the service keeps their last position until the page leaves the space.
 - The LiveKit chunk is larger than the common chunk limit. `bundle-report.ts` gives that one file its own limit.
+- The page needs a browser that knows `light-dark()`, from 2024 or later. The build must not rewrite it, because a rewrite gives the board the colours of the dark page (ADR-0140).
+- The dev server has no service worker. Use `vite preview` to try the page without a network.

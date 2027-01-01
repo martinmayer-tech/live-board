@@ -2,8 +2,12 @@
 import "pixi.js/unsafe-eval";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { appSettings } from "./AppSettings.tsx";
+import { keepPage } from "./install-app.ts";
 import "./styles.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root element");
+appSettings();
 createRoot(root).render(<App />);
+keepPage(import.meta.env.PROD);

@@ -241,12 +241,14 @@ describe("writing", () => {
     expect([h.editor.isWriting, h.textarea()]).toEqual([false, null]);
   });
 
-  it("drops the change on Escape, and leaves keys to the textarea", () => {
+  it("0000156 REQ-004 AC-1: keeps the words on Escape, which undo takes back, and leaves keys to the textarea", () => {
     add("a", 0, 0, { text: "old" });
     h.editor.doubleClick(at(10, 10));
     h.textarea()!.value = "new";
     expect(h.key("Delete")).toBe(false);
     h.textarea()!.fire("keydown", { key: "Escape" });
+    expect([h.editor.isWriting, h.item("a")]).toMatchObject([false, { text: "new" }]);
+    h.editor.undo();
     expect(h.item("a")).toMatchObject({ text: "old" });
   });
 

@@ -235,7 +235,7 @@ textarea:focus-visible {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-fill);
   opacity: 0.45;
   cursor: crosshair;
   pointer-events: auto;
@@ -568,12 +568,12 @@ textarea:focus-visible {
 
 .text-button.strong {
   padding: 0 12px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
 .text-button.strong:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .switch {
@@ -608,7 +608,7 @@ textarea:focus-visible {
 }
 
 .switch[aria-checked="true"] .switch-track {
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .switch[aria-checked="true"] .switch-track::after {
@@ -619,7 +619,7 @@ textarea:focus-visible {
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   color: #fff;
   font: 600 12px system-ui, sans-serif;
@@ -658,7 +658,7 @@ textarea:focus-visible {
   padding: 0 8px;
   border: 2px solid #fff;
   border-radius: 14px;
-  background: var(--accent);
+  background: var(--accent-fill);
   box-shadow: var(--lift-1);
   color: #fff;
   font: 700 14px system-ui, sans-serif;
@@ -1103,6 +1103,25 @@ body:has(.share-menu) .comments-toggle {
   color: var(--text-muted);
 }
 
+.app-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.app-settings select {
+  height: 36px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
 .own-template {
   display: grid;
   position: relative;
@@ -1536,7 +1555,7 @@ body:has(.share-menu) .comments-toggle {
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: var(--lift-1);
   list-style: none;
 }
@@ -1569,7 +1588,7 @@ body:has(.share-menu) .comments-toggle {
 .new-mark {
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   font-size: 12px;
   font-weight: 600;
@@ -1580,7 +1599,7 @@ body:has(.share-menu) .comments-toggle {
 }
 
 .comments-toggle.fresh {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -1599,7 +1618,7 @@ body:has(.share-menu) .comments-toggle {
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   text-align: left;
   cursor: pointer;

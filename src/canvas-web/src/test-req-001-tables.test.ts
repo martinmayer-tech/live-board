@@ -98,10 +98,10 @@ describe("req-001-tables: a person writes in a table", () => {
     const { editor, table, field, press, write } = setup({ h: 40, cells: "\n".repeat(99) });
     editor.select(["t"]);
     editor.openText("t");
-    write("not kept");
+    write("kept");
     press("Escape");
     // The rows need more room than the table had.
-    expect([table().h, cellsOf(table().cells)[0]]).toEqual([expect.closeTo(100 * (14 * 1.3 + 14)), [""]]);
+    expect([table().h, cellsOf(table().cells)[0]]).toEqual([expect.closeTo(100 * (14 * 1.3 + 14)), ["kept"]]);
     const before = table().h;
     editor.openText("t");
     write("a\nb\nc");
