@@ -61,6 +61,11 @@ test.describe("req-003-axe: the page meets WCAG 2.2 AA as far as a machine can t
     await page.keyboard.press("Enter");
     await page.getByTestId("comment-text").fill("Good");
     expect(await faults(page), "comment").toEqual([]);
+    await page.getByTestId("comment-send").click();
+    await page.getByTestId("comment-text").fill("Better");
+    await page.getByTestId("comment-send").click();
+    await expect(page.getByTestId("message")).toHaveCount(2);
+    expect(await faults(page), "thread").toEqual([]);
   });
 
   test("AC-2: a person draws, joins, and changes a diagram with the keyboard alone", async ({ browser }) => {

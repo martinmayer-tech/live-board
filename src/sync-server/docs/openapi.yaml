@@ -232,6 +232,66 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/notices:
+    options:
+      summary: Answer the browser's preflight for the notices
+      operationId: preflightNotices
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the comments that name or answer the caller, and that they haven't seen (ADR-0137)
+      description: >-
+        The newest come first, up to 100. Boards that the caller left are out. A person sends at most 120 requests a
+        minute to this path.
+      operationId: listNotices
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The notices of the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notices]
+                properties:
+                  notices:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [board, title, thread, message, kind, author, words, at]
+                      properties:
+                        board: { type: string, pattern: "^[a-z0-9-]{1,64}$" }
+                        title: { type: string, maxLength: 100 }
+                        thread: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+                        message: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+                        kind: { type: string, enum: [mention, answer] }
+                        author: { type: string, maxLength: 64 }
+                        words: { type: string, maxLength: 200, description: "The start of the comment." }
+                        at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Clear the notices of the caller, all or those of a board or a thread
+      operationId: clearNotices
+      security: [{ personToken: [] }]
+      parameters:
+        - { name: board, in: query, schema: { type: string, pattern: "^[a-z0-9-]{1,64}$" } }
+        - name: thread
+          in: query
+          description: Needs `board`.
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+      responses:
+        "204": { description: The notices are gone. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/items:
     parameters:
       - $ref: "#/components/parameters/BoardId"

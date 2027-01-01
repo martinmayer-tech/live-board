@@ -17,6 +17,16 @@ const memoised = (make: () => unknown, deps?: readonly unknown[]) => {
   return own.value;
 };
 
+const effect = (run: () => (() => void) | undefined, deps?: readonly unknown[]) => {
+  const own = slot();
+  if (!changed(own.deps, deps)) return;
+  own.deps = deps;
+  runtime.effects.push(() => {
+    own.cleanup?.();
+    own.cleanup = run() ?? undefined;
+  });
+};
+
 /** Stands in for the `react` module, through `vi.mock`. */
 export const fakeReact = {
   useMemo: memoised,
@@ -27,15 +37,8 @@ export const fakeReact = {
     if (!("value" in own)) own.value = typeof initial === "function" ? (initial as () => unknown)() : initial;
     return [own.value, (next: unknown) => (own.value = typeof next === "function" ? (next as (v: unknown) => unknown)(own.value) : next)];
   },
-  useEffect: (effect: () => (() => void) | undefined, deps?: readonly unknown[]) => {
-    const own = slot();
-    if (!changed(own.deps, deps)) return;
-    own.deps = deps;
-    runtime.effects.push(() => {
-      own.cleanup?.();
-      own.cleanup = effect() ?? undefined;
-    });
-  },
+  useEffect: effect,
+  useLayoutEffect: effect,
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
 };
 

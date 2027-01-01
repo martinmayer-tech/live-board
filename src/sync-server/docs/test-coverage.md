@@ -133,3 +133,5 @@ For 0000140, `test/test-req-001-item-routes.test.ts` holds 7 tests for objects, 
 For 0000149, `test/test-req-001-versions.test.ts` holds 23 tests for the rules, both stores, and the routes.
 
 For 0000150, `test/test-req-001-production-stack.test.ts` covers the files under `deploy/production/`. The `compose` job of CI starts that stack.
+
+For 0000153, `test/test-req-002-notices.test.ts` covers the watch, both stores, and the routes.

@@ -13,14 +13,15 @@ import { SignedOut } from "./SignedOut.tsx";
 import { isShared } from "./shared-computer.ts";
 import { BoardTitle } from "./BoardTitle.tsx";
 import { HomePage } from "./HomePage.tsx";
-import { startCopy, startNewBoard, takeCopy, takeTemplate } from "./new-board.ts";
+import { startCopy, startNewBoard, takeCopy, takeTemplate, takeThread } from "./new-board.ts";
 import { templateItems } from "./templates.ts";
 import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, isHome } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
-import { BoardComments } from "./board-comments.ts";
+import { BoardComments, pinned } from "./board-comments.ts";
+import { createNoticeClient } from "./board-notices.ts";
 import { BoardPictures, uncachedParts } from "./board-pictures.ts";
 import { addPictures, watchDrops } from "./add-pictures.ts";
 import { boardIdOf } from "./board-name.ts";
@@ -102,6 +103,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
   const reapplied = useSyncExternalStore(sync.subscribeReapplied, sync.reapplied);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [versions, setVersions] = useState<BoardVersions | null>(null);
+  // The token function stays the same for one person, so it never restarts the board.
   const signedIn = token !== undefined;
   const openVersions = () => setVersions(new BoardVersions(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), boardName, me, token));
   useEffect(() => () => versions?.destroy(), [versions]);
@@ -163,6 +165,13 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       };
       const stopPaste = watchClipboard(document, editor, (files) => add(files));
       const stopDrops = watchDrops(host, (files, e) => add(files, created.worldAt(e)));
+      const thread = takeThread(boardName);
+      if (thread) {
+        comments.want(thread, (found) => {
+          const at = pinned([found], listItems(sync.doc), true, "")[0]?.at;
+          if (at) editor.lookAt(at);
+        });
+      }
       const template = takeTemplate(boardName);
       if (template) {
         setTitle(sync.doc, template.name);
@@ -241,7 +250,15 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
     const peers = new Peers(sync.provider.awareness);
     const talk = new BoardTalk();
     const session = new BoardSession(sync.doc, sync.provider.awareness, me.id);
-    const comments = new BoardComments(sync.doc, me);
+    const base = apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname));
+    const links = token && {
+      board: boardIdOf(boardName),
+      notices: createNoticeClient(base, token),
+      people: async () => (await createMemberClient(base, boardName, token).list()).members.map(({ userId, name }) => ({ id: userId, name })),
+    };
+    const comments = new BoardComments(sync.doc, me, links);
+    const loadFresh = () => void comments.loadFresh();
+    sync.provider.on("synced", loadFresh);
     const votes = new VoteLayer(overlay, (item) => session.vote(item, -1));
     const drawVotes = () => view && votes.render(view.editor.shown.get().items, view.currentCamera, session.state.get());
     let pointer: Point | null = null;
@@ -275,6 +292,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       stopSession();
       votes.destroy();
       session.destroy();
+      sync.provider.off("synced", loadFresh);
       comments.destroy();
       stopCursors();
       peers.destroy();
@@ -286,7 +304,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
     };
-  }, [sync, voice, me, pictures, boardName, signedIn]);
+  }, [sync, voice, me, pictures, boardName, signedIn, token]);
 
   useEffect(() => {
     if (!tools) return;
@@ -481,6 +499,11 @@ function SignedInApp({ config }: { config: AuthConfig }) {
     [syncAuth],
   );
 
+  const notices = useMemo(
+    () => (syncAuth ? createNoticeClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.token) : undefined),
+    [syncAuth],
+  );
+
   if (auth.status === "loading") return null;
   if (auth.status === "signed-out") {
     return <SignedOut startedElsewhere={auth.startedElsewhere} signIn={auth.signIn} />;
@@ -488,7 +511,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   if (isHome(hash) && loadBoards && removeBoard) {
     return (
       <>
-        <HomePage load={loadBoards} remove={removeBoard} />
+        <HomePage load={loadBoards} remove={removeBoard} notices={notices} />
         <div className="account-bar" data-testid="account-bar">
           <span data-testid="user-name">{displayName(auth.user)}</span>
           <button type="button" data-testid="sign-out" onClick={auth.signOut}>

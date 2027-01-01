@@ -1,4 +1,4 @@
-import { addItem, readTitle, setTitle, stampPresence, type BoardItem, type NewItem } from "board-model";
+import { addItem, readTitle, setTitle, stampPresence, startThread, type BoardItem, type NewItem } from "board-model";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardComments } from "./board-comments.ts";
@@ -6,7 +6,8 @@ import type { BoardEntry } from "./board-list.ts";
 import { BoardSession, type Awareness } from "./board-session.ts";
 import { createHarness, type Harness } from "./editor-harness.ts";
 import { mount } from "./hook-runtime.ts";
-import { takeTemplate } from "./new-board.ts";
+import type { Notice } from "./board-notices.ts";
+import { takeTemplate, takeThread } from "./new-board.ts";
 vi.mock("react", async (original) => ({ ...(await original<object>()), ...(await import("./hook-runtime.ts")).fakeReact }));
 
 const address = { hash: "" };
@@ -48,10 +49,10 @@ describe("req-001-home-and-session-controls: comments", () => {
     for (const event of [key("a"), key("Enter", { shiftKey: true }), key("Enter", { nativeEvent: { isComposing: true } })]) call(view.named("comment-text"), "onKeyDown", event);
     expect(view.has("pin")).toBe(false);
     view.click("comment-send");
-    expect(view.named("pin")).toMatchObject({ style: { left: 40, top: 50 }, "aria-label": "Comment from Ada Lovelace: Why red?" });
+    expect(view.named("pin")).toMatchObject({ style: { left: 40, top: 50 }, "aria-label": "AL, comment from Ada Lovelace: Why red?" });
     write(view, "Or blue");
     expect(view.all((props) => props["data-testid"] === "message")).toHaveLength(2);
-    expect(view.named("comments-toggle")?.["aria-label"]).toBe("Comments (1 open)");
+    expect(view.named("comments-toggle")?.["aria-label"]).toBe("Comments, 1 open");
     view.click("thread-resolve");
     expect([view.has("pin"), view.has("thread")]).toEqual([false, false]);
     view.click("comments-toggle");
@@ -84,6 +85,64 @@ describe("req-001-home-and-session-controls: comments", () => {
     view.click("pin");
     view.click("Delete the thread");
     expect(comments.state.get().threads).toEqual([]);
+  });
+
+  describe("0000153 REQ-001 and REQ-003: names in a comment", () => {
+    const people = [ada, { id: "bo", name: "Bo Baker" }, { id: "bea", name: "Bea" }];
+    const type = (view: ReturnType<typeof mount>, value: string) => call(view.named("comment-text"), "onChange", { target: { value, selectionStart: value.length } });
+    const press = (view: ReturnType<typeof mount>, name: string, more: object = {}) => call(view.named("comment-text"), "onKeyDown", key(name, { stopPropagation: () => {}, ...more }));
+    const start = async () => {
+      const list = vi.fn(() => Promise.resolve([]));
+      const comments = new BoardComments(h.doc, ada, { board: "a", notices: { list, clear: () => Promise.resolve() }, people: () => Promise.resolve(people) });
+      const view = mount(createElement(Comments, { comments, editor: h.editor }));
+      comments.begin({ x: 0, y: 0 }, undefined);
+      view.text();
+      await comments.loadFresh();
+      return { comments, view };
+    };
+    const rows = (view: ReturnType<typeof mount>) => view.all((props) => props["role"] === "option");
+
+    it("AC-1: the arrows choose a name, and Tab puts it in", async () => {
+      const { comments, view } = await start();
+      type(view, "Hi @b");
+      expect(rows(view).map((row) => row["aria-selected"])).toEqual([true, false]);
+      press(view, "ArrowDown");
+      expect(view.named("comment-text")?.["aria-activedescendant"]).toBe("mention-1");
+      press(view, "ArrowDown");
+      press(view, "ArrowUp");
+      press(view, "ArrowUp");
+      expect(rows(view).map((row) => row["aria-selected"])).toEqual([true, false]);
+      press(view, "Tab");
+      expect([view.named("comment-text")?.["value"], rows(view).length]).toEqual(["Hi @Bo Baker ", 0]);
+      press(view, "Enter");
+      expect(comments.state.get().threads[0]?.messages[0]?.to).toEqual([people[1]]);
+      expect(view.named("mention")?.["className"]).toBe("mention");
+    });
+
+    it("AC-1: a press chooses too, and Escape closes the list for this name alone", async () => {
+      const { view } = await start();
+      type(view, "@be");
+      call(rows(view)[0], "onPointerDown", { preventDefault: () => {} });
+      call(rows(view)[0], "onClick");
+      expect(view.named("comment-text")?.["value"]).toBe("@Bea ");
+      type(view, "@");
+      press(view, "Escape");
+      expect(rows(view)).toEqual([]);
+      type(view, "@ @");
+      expect(rows(view)).toHaveLength(2);
+    });
+
+    it("AC-2: a thread with news stands out until the person opens it", async () => {
+      const { comments, view } = await start();
+      const id = startThread(h.doc, { x: 40, y: 40, on: "" }, people[1] as typeof ada, "@Ada Lovelace?", 1, [ada]);
+      expect([view.named("pin")?.["className"], view.named("comments-toggle")?.["aria-label"]]).toEqual(["pin fresh", "Comments, 1 open, 1 new for you"]);
+      view.click("comments-toggle");
+      expect(view.all((props) => props["className"] === "new-mark")).toHaveLength(1);
+      comments.open(id);
+      expect(view.named("mention")?.["className"]).toBe("mention me");
+      expect(view.named("comments-toggle")?.["aria-label"]).toBe("Comments, 1 open");
+      comments.destroy();
+    });
   });
 
   it("a thread opens to the left of a pin at the right edge, and a second press closes it", () => {
@@ -171,9 +230,9 @@ describe("req-001-home-and-session-controls: the session", () => {
     expect([bar.has("people"), bar.text().startsWith("Board name")]).toEqual([false, true]);
     ["Ada Lovelace", "Bob", "Cy", "Di", "Ed", "Flo", "Gus"].forEach((name, i) => join(100 + i, name));
     expect(bar.text()).toContain("+2");
-    bar.click("Follow Ada Lovelace");
+    bar.click("Follow AL, Ada Lovelace");
     expect(bar.text()).toContain("Following Ada Lovelace. Move the board to stop");
-    bar.click("Stop following Ada Lovelace");
+    bar.click("Stop following AL, Ada Lovelace");
     expect(bar.has("following-note")).toBe(false);
     bar.click("session-toggle");
     bar.click("private-toggle");
@@ -242,6 +301,34 @@ describe("req-001-home-and-session-controls: the home page", () => {
     expect(cards()).toEqual(["#a-1"]);
     search("nowhere");
     expect(home.text()).toContain("No board matches.");
+  });
+
+  it("0000153 REQ-003 AC-1: lists what is new, goes to a thread, and clears the list", async () => {
+    const notice: Notice = { board: "a-1", title: "", thread: "t", message: "m", kind: "mention", author: "Bo", words: "Look", at: new Date().toISOString() };
+    const clear = vi.fn(() => Promise.resolve()).mockRejectedValueOnce(new Error("offline"));
+    const list = vi.fn(() => Promise.resolve([notice, { ...notice, message: "n", kind: "answer" as const, title: "Plan" }])).mockRejectedValueOnce(new Error("offline"));
+    const listeners = new Map<string, () => void>();
+    Object.assign(document, { visibilityState: "visible", addEventListener: (type: string, run: () => void) => listeners.set(type, run), removeEventListener: (type: string) => listeners.delete(type) });
+    const home = mount(createElement(HomePage, { load: () => Promise.resolve(boards), remove: () => Promise.resolve(), notices: { list, clear } }));
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    home.text();
+    await settle();
+    expect(home.has("news")).toBe(false);
+    Object.assign(document, { visibilityState: "hidden" });
+    listeners.get("visibilitychange")?.();
+    Object.assign(document, { visibilityState: "visible" });
+    listeners.get("visibilitychange")?.();
+    await settle();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(["Bo named you on Untitled board now", "Bo answered you on Plan"].filter((words) => !home.text().includes(words))).toEqual([]);
+    home.click("notice");
+    expect([address.hash, takeThread("board:a-1")]).toEqual(["#a-1", "t"]);
+    home.click("news-clear");
+    await settle();
+    expect(home.has("news")).toBe(true);
+    home.click("news-clear");
+    await settle();
+    expect(home.has("news")).toBe(false);
   });
 
   it("0000143 REQ-001 AC-1 to AC-3: asks before a board goes, and keeps it after a failure", async () => {

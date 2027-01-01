@@ -88,6 +88,11 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `beginCellEdit(doc, id, row, column)` edits one cell as `beginTextEdit` edits a text. Changes around the cell move it.
 - A `card` holds `status`, one of `STATUSES`, `person`, and `due`, a day such as 2026-12-31.
 
+## Comments (ADR-0119, ADR-0137)
+
+- `startThread(doc, pin, author, text, at, to)` and `reply(doc, id, author, text, at, to)` write a message. `to` lists the people whom it names, at most `MAX_MENTIONS`.
+- `listThreads(doc)` returns the threads. A message holds `to` only when it names someone.
+
 ## Connectors (ADR-0114)
 
 - `ROUTES`, `LINE_HEADS`, and `LINK_SIDES` export the choices.

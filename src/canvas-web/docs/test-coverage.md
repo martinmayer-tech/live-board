@@ -131,3 +131,5 @@ For 0000150, `src/test-req-003-shared-computer.test.ts` and `e2e-auth/test-req-0
 For 0000151, `src/test-req-001-format-text.test.ts`, `src/test-req-001-rich-layout.test.ts`, `src/test-req-002-note-tags.test.ts`, and `e2e/test-req-001-rich-notes.spec.ts` cover styled text and tags.
 
 For 0000152, `src/test-req-001-tables.test.ts`, `src/test-req-002-cards.test.ts`, and `e2e/test-req-001-tables-and-cards.spec.ts` cover tables and tasks.
+
+For 0000153, `src/test-req-001-mentions.test.ts`, `src/test-req-001-home-and-session-controls.test.ts`, and `e2e-auth/test-req-002-mentions.spec.ts` cover names and notices.

@@ -49,7 +49,7 @@ function People({ people, following, session }: { people: readonly Person[]; fol
     <div className="bar people" role="group" aria-label="People on this board" data-testid="people">
       {people.slice(0, SHOWN_PEOPLE).map(({ clientId, name, colour }) => {
         const followed = clientId === following;
-        const label = followed ? `Stop following ${name}` : `Follow ${name}`;
+        const label = followed ? `Stop following ${initials(name)}, ${name}` : `Follow ${initials(name)}, ${name}`;
         return (
           <button key={clientId} type="button" className="person" style={{ background: colour }} aria-label={label} title={label} aria-pressed={followed} onClick={() => session.follow(followed ? 0 : clientId)}>
             {initials(name)}

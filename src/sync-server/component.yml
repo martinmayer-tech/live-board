@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "sync-server"
 name: "Sync Server"
-feature: "0000152-tables-and-cards"
-version: "0.111.0"
+feature: "0000153-mentions"
+version: "0.112.0"
 status: "active"
 type: "microservice"
 domain: "board"

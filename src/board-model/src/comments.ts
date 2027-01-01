@@ -12,6 +12,9 @@ export const MAX_COMMENT_LENGTH = Math.min(2000, MAX_TEXT_LENGTH);
 /** The most messages that a page reads from one thread. */
 export const MAX_THREAD_LENGTH = 500;
 
+/** The most people that one message names. */
+export const MAX_MENTIONS = 10;
+
 export interface Author {
   id: string;
   name: string;
@@ -20,6 +23,8 @@ export interface Message {
   id: string;
   author: Author;
   text: string;
+  /** The people that the text names after an `@` (ADR-0137). Missing when it names nobody. */
+  to?: Author[];
   /** Milliseconds since 1970, by the clock of the writer. */
   at: number;
 }
@@ -38,13 +43,26 @@ export interface Thread extends Pin {
 const root = (doc: Y.Doc): Y.Map<unknown> => doc.getMap<unknown>(COMMENTS_ROOT);
 const isPlace = (value: unknown): value is number => typeof value === "number" && Math.abs(value) <= POSITION_LIMIT;
 
+function readPerson(value: unknown): Author | undefined {
+  const { id, name } = (value ?? {}) as Record<string, unknown>;
+  return typeof id === "string" && id.length <= MAX_ID_LENGTH && typeof name === "string" ? { id, name: visibleName(name) } : undefined;
+}
+
+/** The field `to` for people, or nothing when there are none. */
+function naming(people: unknown): { to?: Author[] } {
+  if (!Array.isArray(people)) return {};
+  const to = people.slice(0, MAX_MENTIONS).flatMap((person) => readPerson(person) ?? []);
+  return to.length ? { to } : {};
+}
+
 function readMessage(value: unknown): Message | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { id, author, text, at } = value as Record<string, unknown>;
-  const { id: person, name } = (author ?? {}) as Record<string, unknown>;
-  if (typeof id !== "string" || !ID_PATTERN.test(id) || typeof person !== "string" || person.length > MAX_ID_LENGTH || typeof name !== "string") return undefined;
+  const { id, author, text, at, to } = value as Record<string, unknown>;
+  if (typeof id !== "string" || !ID_PATTERN.test(id)) return undefined;
+  const writer = readPerson(author);
+  if (!writer) return undefined;
   if (typeof text !== "string" || typeof at !== "number" || !(at >= 0 && at <= 8.64e15)) return undefined;
-  return { id, author: { id: person, name: visibleName(name) }, text: wellFormed(text.slice(0, MAX_COMMENT_LENGTH)), at };
+  return { id, author: writer, text: wellFormed(text.slice(0, MAX_COMMENT_LENGTH)), ...naming(to), at };
 }
 
 function readThread(id: string, value: unknown): Thread | undefined {
@@ -63,14 +81,14 @@ export function listThreads(doc: Y.Doc): Thread[] {
   return threads.sort((a, b) => start(a) - start(b) || (a.id < b.id ? -1 : 1));
 }
 
-function message(author: Author, text: string, at: number): Message | undefined {
+function message(author: Author, text: string, at: number, to: readonly Author[]): Message | undefined {
   const words = wellFormed(text.trim().slice(0, MAX_COMMENT_LENGTH));
-  return words ? { id: generateId(), author: { id: author.id.slice(0, MAX_ID_LENGTH), name: visibleName(author.name) }, text: words, at } : undefined;
+  return words ? { id: generateId(), author: { id: author.id.slice(0, MAX_ID_LENGTH), name: visibleName(author.name) }, text: words, ...naming(to), at } : undefined;
 }
 
 /** Starts a thread. Returns its id, or `""` for an empty text. */
-export function startThread(doc: Y.Doc, pin: Pin, author: Author, text: string, at: number): string {
-  const first = message(author, text, at);
+export function startThread(doc: Y.Doc, pin: Pin, author: Author, text: string, at: number, to: readonly Author[] = []): string {
+  const first = message(author, text, at, to);
   if (!first) return "";
   const id = generateId();
   doc.transact(() => {
@@ -88,8 +106,8 @@ function threadMap(doc: Y.Doc, id: string): Y.Map<unknown> | undefined {
 }
 
 /** Adds an answer, and opens a resolved thread again. */
-export function reply(doc: Y.Doc, id: string, author: Author, text: string, at: number): boolean {
-  const [thread, next] = [threadMap(doc, id), message(author, text, at)];
+export function reply(doc: Y.Doc, id: string, author: Author, text: string, at: number, to: readonly Author[] = []): boolean {
+  const [thread, next] = [threadMap(doc, id), message(author, text, at, to)];
   const list = thread?.get("messages");
   if (!thread || !next || !(list instanceof Y.Array)) return false;
   doc.transact(() => {

@@ -154,6 +154,26 @@ One row per older state of a board (ADR-0133).
 - Primary key on `id`.
 - `board_versions_board` on `(board, created_at)`.
 
+### Table `board_notices`
+
+One row per comment that a person hasn't seen yet (ADR-0137).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | a board name `board:{id}`, primary key with `user_id` and `message` |
+| user_id | text | no | none | the person whom the message names or answers |
+| message | text | no | none | the id of the message |
+| thread | text | no | none | the id of its thread |
+| kind | text | no | none | `mention` or `answer` |
+| author | text | no | none | the name of the sender, as the connection gives it |
+| words | text | no | none | the start of the message, at most 200 characters |
+| created_at | timestamptz | no | `now()` | the time when the server got the message |
+
+**Indexes:**
+- Primary key on `(board, user_id, message)`.
+- `board_notices_user` on `(user_id, created_at)`.
+- `board_notices_age` on `created_at`.
+
 ### Table `board_deletions`
 
 One row per board that its owner deleted (ADR-0125).
@@ -186,6 +206,7 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 - The pictures of one board weigh at most 200 MiB.
 - A store copies the row that it replaces to `board_versions`, unless the board has an automatic version from the last 5 minutes.
 - A board holds at most 32 automatic versions and 30 named ones.
+- A person has at most 100 rows in `board_notices`. A row goes after 30 days, or with its message.
 - Nobody opens or joins a board with a row in `board_deletions`. The row stays for good.
 - A server erases the state, the archive, the pictures, and the versions of a board 30 days after its deletion.
 
@@ -202,3 +223,4 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 | M-007 | 0.7.0 | Add the role `viewer`, a role on invites, and `board_documents.title` (migration `0006`) | applied | no |
 | M-008 | 0.8.0 | Create `board_deletions` (migration `0007`) | applied | no |
 | M-009 | 0.9.0 | Create `board_versions` (migration `0008`) | applied | no |
+| M-010 | 0.10.0 | Create `board_notices` (migration `0009`) | applied | no |

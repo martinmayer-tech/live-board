@@ -19,6 +19,8 @@ import { createByteBudget, createConnectionCount, createSizeCap, createSyncReque
 import { BoardRefused, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
 import { handleBoardListRoute } from "./board-list-route.ts";
 import { handleMemberRoute } from "./member-routes.ts";
+import { handleNoticeRoute } from "./notice-routes.ts";
+import { createMemoryNotices, createNoticeWatch, NOTICE_MS } from "./notices.ts";
 import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
 import { createPresenceStamp } from "./presence.ts";
@@ -142,6 +144,8 @@ const SPACE_TICKETS_PER_MINUTE = 10;
 /** Invites, joins, and removals per person in each minute (ADR-0103). */
 const MEMBER_CHANGES_PER_MINUTE = 30;
 const BOARD_LISTS_PER_MINUTE = 60;
+/** A page asks when it shows again, and clears a thread that the person reads (ADR-0137). */
+const NOTICE_REQUESTS_PER_MINUTE = 120;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
 const PICTURE_ADDS_PER_MINUTE = 60;
 const PICTURE_READS_PER_MINUTE = 1200;
@@ -209,6 +213,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   // Without PostgreSQL, board states live in a map until the process ends (ADR-0027).
   const memoryVersions = createMemoryVersions();
   const boards: BoardStates = store ?? createMemoryBoardStates(memoryVersions);
+  const notices = store ? store.notices : createMemoryNotices();
+  const watch = members && notices && createNoticeWatch({ store: notices, members, logger });
   const versions = store ? store.versions : memoryVersions;
   // Boards whose last store failed. They stay loaded until a store works (ADR-0038).
   const unstored = new Set<string>();
@@ -233,6 +239,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowPictureRead = createKeyRateCap(PICTURE_READS_PER_MINUTE, 60_000);
   const allowVersionRequest = createKeyRateCap(VERSION_REQUESTS_PER_MINUTE, 60_000);
   const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
+  const allowNoticeRequest = createKeyRateCap(NOTICE_REQUESTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
   const syncBytes = createByteBudget(options.syncBytes ?? SYNC_BYTES_PER_PERSON, SYNC_REQUEST_WINDOW_MS);
@@ -617,6 +624,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     afterLoadDocument({ document }) {
       // Runs before any client or agent reaches the board, so the record is still the stored one (ADR-0092).
       history.retiredOf(document);
+      watch?.follow(document);
       return Promise.resolve();
     },
     beforeUnloadDocument({ documentName }) {
@@ -630,8 +638,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       history.forget(documentName);
       return Promise.resolve();
     },
-    onChange({ documentName }) {
+    onChange({ documentName, document, context }) {
       history.noteChange(documentName);
+      watch?.changed(documentName, document, (context as { user?: ConnectionUser } | undefined)?.user);
       return Promise.resolve();
     },
     stopOnSignals: false,
@@ -662,6 +671,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember, onRoleChange: closeForRole };
       const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries };
       if (await handleBoardListRoute(request, response, listRoute)) return responseSent();
+      if (notices && (await handleNoticeRoute(request, response, { ...listRoute, allowRequest: allowNoticeRequest, notices }))) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
       const pictureRoutes = {
         pictures,
@@ -818,6 +828,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     try {
       const count = await store?.purge?.(new Date(Date.now() - DELETED_BOARD_MS));
       if (count) logger.info({ count }, "deleted boards erased");
+      await notices?.expire(new Date(Date.now() - NOTICE_MS));
     } catch (err) {
       logger.error({ reason: err instanceof Error ? err.message : "unknown" }, "purge failed");
     }
@@ -850,6 +861,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       await storeUnstored().catch(logRetryFailure);
       // A removal that hasn't reached the voice service gets a last try while the server stops (ADR-0103).
       await Promise.all([hocuspocus.destroy(), options.proximity?.close()]);
+      await watch?.idle();
       return [...unstored];
     },
   };
