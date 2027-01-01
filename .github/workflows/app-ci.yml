@@ -437,7 +437,7 @@ jobs:
               && node --experimental-strip-types src/sync-server/scripts/build-images.ts deploy/production/compose.sh; then break; fi
             sleep "$pause"
           done
-          deploy/production/compose.sh up --no-build --detach --wait
+          .github/scripts/start-server-stack.sh
           deploy/production/compose.sh cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt"
       - name: Each public host answers as it should
         run: deploy/production/check.sh

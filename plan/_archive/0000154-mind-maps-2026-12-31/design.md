@@ -23,6 +23,7 @@
 - `canvas-web` holds the mind map layout, the sort of notes, the keys, and the buttons.
 
 ## Component Paths
+- .github/
 - src/board-model/
 - src/canvas-web/
 
