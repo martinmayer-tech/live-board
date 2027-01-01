@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addItem, updateItems, type BoxItem, type ConnectorItem } from "board-model";
+import { addFacts, addItem, updateItems, type BoxItem, type ConnectorItem } from "board-model";
 import { createHarness, type Harness } from "./editor-harness.ts";
 import { overlaps } from "./geometry.ts";
 import { mapLayout, nextSide, rootOf } from "./mind-map.ts";
@@ -235,11 +235,13 @@ describe("0000154 REQ-002: a layout with one press", () => {
   });
 
   it("AC-1: a diagram past the limit still gets its places", () => {
-    for (let i = 0; i < 201; i++) {
-      add(`n${i}`, i, 100);
-      join("a", `n${i}`);
-    }
-    h.editor.select(["a"]);
+    const names = Array.from({ length: 201 }, (_, i) => `n${i}`);
+    // One step, since a step for each object takes seconds on a busy computer.
+    const ids = addFacts(h.doc, [
+      ...["top", ...names].map((id, i) => ({ kind: "shape", id, x: i, y: 1000, w: 100, h: 60 })),
+      ...names.map((to) => ({ kind: "connector", from: "top", to })),
+    ]);
+    h.editor.select([ids[0] as string]);
     h.editor.layOut("down");
     expect([covered(), lines()[0]?.fromSide]).toEqual([[], "auto"]);
   });
