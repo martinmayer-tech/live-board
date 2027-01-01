@@ -3,6 +3,7 @@ import { KINDS, isElementKind, rulesOf } from "./elements.ts";
 import type { Rule } from "./elements.ts";
 import { NOTE_FIELDS, addItem, listItems, topZ, updateItems, type BoardItem, type ItemPatch, type NewItem } from "./items.ts";
 import { ID_PATTERN } from "./address.ts";
+import { cellsOf } from "./table-text.ts";
 import { BoardModelError, generateId, listNotes, type Note } from "./notes.ts";
 import { isPrivate, readSession } from "./session.ts";
 
@@ -15,7 +16,18 @@ const SIZES: Partial<Record<string, { w: number; h: number }>> = {
   text: { w: 240, h: 40 },
   frame: { w: 800, h: 600 },
   stamp: { w: 48, h: 48 },
+  card: { w: 240, h: 120 },
 };
+const COLUMN = 160;
+const ROW = 36;
+
+/** The size of a new object without one. A table is as large as its cells need. */
+function sizeOf({ kind, cells }: ItemPatch): { w: number; h: number } | undefined {
+  if (kind !== "table") return SIZES[String(kind)];
+  const rows = cellsOf(typeof cells === "string" ? cells : "");
+  return { w: (rows[0] as string[]).length * COLUMN, h: rows.length * ROW };
+}
+
 /** The server sets these. `by` marks private writing, and `z` follows from the order. */
 const OWN = new Set(["by", "z"]);
 /** An agent reads who wrote a note, and signs its own notes with its own name (ADR-0135). */
@@ -86,7 +98,7 @@ export function addFacts(doc: Y.Doc, inputs: readonly ItemPatch[], author = ""):
     return id;
   });
   const ready = inputs.map((input, index) => {
-    const { kind, ...given }: ItemPatch = { ...SIZES[String(input.kind)], ...input };
+    const { kind, ...given }: ItemPatch = { ...sizeOf(input), ...input };
     delete given.id;
     if (typeof kind !== "string" || CLOSED_KINDS.has(kind) || (kind !== "note" && !isElementKind(kind))) return refuse(index, "kind is not valid");
     const id = ids[index] as string;

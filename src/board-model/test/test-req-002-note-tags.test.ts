@@ -5,6 +5,7 @@ import { addFacts, changeFacts, createNote, fieldsOfKind, itemsFromJson, itemsTo
 describe("0000151 req-002-note-tags and req-003-note-author", () => {
   it("REQ-002 AC-1: cleans tags, and keeps five", () => {
     expect(joinTags([" risk ", "Risk", "", "a,b", "two\nlines", "x".repeat(30)])).toBe(`risk,a b,two lines,${"x".repeat(24)}`);
+    expect(joinTags([`  ${"y".repeat(24)}`, `${"z".repeat(23)} end`, "a , b"])).toBe(`${"y".repeat(24)},${"z".repeat(23)},a b`);
     expect(tagsOf(joinTags(["1", "2", "3", "4", "5", "6"]))).toEqual(["1", "2", "3", "4", "5"]);
     expect([tagsOf(""), joinTags([])]).toEqual([[], ""]);
   });

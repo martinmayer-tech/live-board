@@ -4,6 +4,8 @@ import type { Point } from "./camera.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk } from "./ink-line.ts";
 import { LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
+import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
+import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot } from "./note-foot.ts";
 import { LINK_COLOUR, layoutText } from "./rich-layout.ts";
 import { shapeDetails, shapeOutline } from "./shape-path.ts";
@@ -74,6 +76,43 @@ function noteSvg(item: Extract<BoardItem, { kind: "note" }>, measure: Measure): 
   ];
 }
 
+function cardSvg(item: CardItem, measure: Measure): SvgNode[] {
+  const { status, due, person, height } = cardFoot(item, measure);
+  const box = { x: item.x + CARD_EDGE + NOTE_PADDING, y: item.y + NOTE_PADDING, w: item.w - CARD_EDGE - 2 * NOTE_PADDING, h: item.h };
+  const [text] = letters({ ...item, align: "left", bold: false }, box, measure, false, NOTE_LINE_HEIGHT);
+  const inside = text?.children?.filter((line) => Number(line.attrs["y"]) <= item.y + item.h - height);
+  const small = (at: Point & { text: string }, fill: string, bold = false): SvgNode => ({ tag: "text", attrs: { x: round(item.x + at.x), y: round(item.y + at.y + status.h / 2 + FOOT_SIZE * 0.35), fontSize: FOOT_SIZE, fill, ...(bold ? { fontWeight: 700 } : {}) }, text: at.text });
+  return [
+    { tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, rx: 8, fill: paint(item.fill), stroke: "#1a1a1a", strokeOpacity: 0.25 } },
+    { tag: "rect", attrs: { x: item.x, y: item.y, width: CARD_EDGE, height: item.h, rx: CARD_EDGE / 2, fill: status.colour } },
+    ...(text && inside?.length ? [{ ...text, children: inside }] : []),
+    { tag: "rect", attrs: { x: round(item.x + status.x), y: round(item.y + status.y), width: round(status.w), height: status.h, rx: status.h / 2, fill: status.colour } },
+    small({ ...status, x: status.x + CHIP_PADDING }, "#ffffff"),
+    ...(due ? [small(due, due.late ? LATE_COLOUR : item.textColour, due.late)] : []),
+    ...(person ? [small(person, item.textColour)] : []),
+  ];
+}
+
+function tableSvg(item: TableItem, measure: Measure): SvgNode[] {
+  const { rows, xs, ys } = tableLayout(item, measure);
+  const height = ys.at(-1) as number;
+  const box = { x: item.x, y: item.y, width: item.w };
+  const line = (from: Point, to: Point): SvgNode => ({ tag: "polyline", attrs: { points: pointList([from, to]), fill: "none", stroke: item.stroke } });
+  return [
+    { tag: "rect", attrs: { ...box, height: round(height), fill: paint(item.fill) } },
+    ...(item.header ? [{ tag: "rect", attrs: { ...box, height: round(ys[1] as number), fill: item.textColour, fillOpacity: HEAD_ALPHA } } satisfies SvgNode] : []),
+    ...(item.stroke === NO_PAINT ? [] : [
+      ...xs.map((x) => line({ x: item.x + x, y: item.y }, { x: item.x + x, y: item.y + height })),
+      ...ys.map((y) => line({ x: item.x, y: item.y + y }, { x: item.x + item.w, y: item.y + y })),
+    ]),
+    ...rows.flatMap((row, r) => row.flatMap((text, c) => {
+      const x = xs[c] as number;
+      const { width: w, bold } = cellFrame(item, r, (xs[c + 1] as number) - x);
+      return letters({ ...item, text, align: "left", bold }, { x: item.x + x + CELL_PADDING.x, y: item.y + (ys[r] as number) + CELL_PADDING.y, w, h: 0 }, measure, false);
+    })),
+  ];
+}
+
 function shapeSvg(item: ElementOf<"shape">, measure: Measure): SvgNode[] {
   const at = (line: readonly Point[]) => pointList(line.map(({ x, y }) => ({ x: x + item.x, y: y + item.y })));
   const stroke = item.stroke === NO_PAINT || item.strokeWidth === 0 ? {} : { stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round", ...(item.dashed ? { strokeDasharray: DASHES } : {}) };
@@ -125,6 +164,8 @@ export function itemSvg(item: BoardItem, measure: Measure, addressOf: AddressOf 
     case "shape": return shapeSvg(item, measure);
     case "text": return letters(item, inset(item, LABEL_PADDING), measure, false);
     case "connector": return connectorSvg(item, measure);
+    case "table": return tableSvg(item, measure);
+    case "card": return cardSvg(item, measure);
     case "ink": return inkSvg(item);
     case "image": return imageSvg(item, addressOf);
     case "stamp": return [{ tag: "text", attrs: { x: item.x + item.w / 2, y: round(item.y + item.h * 0.78), fontSize: round(item.h * 0.8), textAnchor: "middle" }, text: item.stamp }];

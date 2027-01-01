@@ -9,6 +9,8 @@ import { coverCamera, screenToWorld, worldToScreen } from "./camera.ts";
 import type { Camera, Point } from "./camera.ts";
 import type { View } from "board-model";
 import type { Box, GuideLine } from "./geometry.ts";
+import { measureText } from "./item-text.ts";
+import { tableLayout } from "./table-layout.ts";
 import { drawItem, labelHeight, strokeInk } from "./item-draw.ts";
 import { isText } from "./rich-draw.ts";
 import { scaleFor, type Drawing } from "./board-export.ts";
@@ -106,7 +108,7 @@ export class BoardView {
       drawHelpers: (lines: readonly GuideLine[], box: Box | null) => this.drawHelpers(lines, box),
       drawStroke: (line: readonly Point[], look: Parameters<typeof strokeInk>[2]) => this.drawStroke(line, look),
       coverText: (id: string | null) => this.coverText(id),
-      textHeight: (item: BoardItem) => (item.kind === "text" ? labelHeight(item) : item.h),
+      textHeight: (item: BoardItem) => (item.kind === "text" ? labelHeight(item) : item.kind === "table" ? tableLayout(item, measureText).least : item.h),
     };
     return Object.defineProperties(methods, {
       canvas: read(() => this.app.canvas),

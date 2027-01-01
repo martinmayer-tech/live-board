@@ -1,5 +1,6 @@
 import type { BoardItem, ShapeName, Stamp } from "board-model";
 import type { EditorBox } from "./board-input.ts";
+import type { Cell } from "./table-layout.ts";
 
 export type InkTool = "pen" | "highlighter";
 export interface InkLook {
@@ -8,7 +9,7 @@ export interface InkLook {
 }
 
 /** What a press on the board does next. */
-export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" };
+export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" } | { name: "table" } | { name: "card" };
 export type ToolName = Tool["name"];
 
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */
@@ -19,6 +20,9 @@ export interface BoardState {
   selected: readonly BoardItem[];
   /** The screen box around the selection, while it rests. */
   selectionBox: Pick<EditorBox, "left" | "top" | "width" | "height"> | null;
+  /** The cell of the selected table that the buttons act on, and its place on the screen (ADR-0136). */
+  cell: Cell | null;
+  cellBox: Pick<EditorBox, "left" | "top" | "width" | "height"> | null;
   zoom: number;
   /** The next stroke of each drawing tool. */
   ink: Readonly<Record<InkTool, InkLook>>;
@@ -37,6 +41,8 @@ export const START_STATE: BoardState = {
   readOnly: false,
   selected: [],
   selectionBox: null,
+  cell: null,
+  cellBox: null,
   zoom: 1,
   ink: { pen: { stroke: "#1f2328", strokeWidth: 4 }, highlighter: { stroke: "#ffd60a", strokeWidth: 20 } },
   canUndo: false,

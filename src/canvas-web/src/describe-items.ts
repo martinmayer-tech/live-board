@@ -1,16 +1,27 @@
-import { plainText, tagsOf, type BoardItem, type ItemKind } from "board-model";
+import { cellsOf, plainText, tagsOf, type BoardItem, type ItemKind } from "board-model";
+import { STATUS_LOOK, dayText, isLate } from "./card-layout.ts";
 import { SHAPE_LABELS } from "./shape-labels.ts";
 
 const NAMES: Readonly<Record<ItemKind, string>> = {
-  note: "Sticky note", shape: "Shape", text: "Text", frame: "Frame", ink: "Drawing", stamp: "Stamp", image: "Picture", connector: "Connector",
+  note: "Sticky note", shape: "Shape", text: "Text", frame: "Frame", ink: "Drawing", stamp: "Stamp", image: "Picture", connector: "Connector", table: "Table", card: "Task",
 };
 const MAX_WORDS = 120;
 
+const short = (words: string): string => (words.length > MAX_WORDS ? `${words.slice(0, MAX_WORDS)}...` : words);
 const kindOf = (item: BoardItem): string => (item.kind === "shape" ? SHAPE_LABELS[item.shape] : NAMES[item.kind]);
 
 function wordsOf(item: BoardItem): string {
+  if (item.kind === "table") return short(cellsOf(item.cells).map((row) => row.map(plainText).join(", ")).join(". "));
   const words = item.kind === "stamp" ? item.stamp : item.kind === "image" ? item.alt : item.kind === "ink" ? "" : plainText(item.text);
-  return words.length > MAX_WORDS ? `${words.slice(0, MAX_WORDS)}...` : words;
+  return short(words);
+}
+
+/** What a task or a table says beside its words. */
+function factsOf(item: BoardItem): (string | false)[] {
+  if (item.kind === "card") return [STATUS_LOOK[item.status].label, item.person && `For ${item.person}`, item.due && `Due ${dayText(item.due, undefined, "long")}${isLate(item) ? ", late" : ""}`];
+  if (item.kind !== "table") return [];
+  const rows = cellsOf(item.cells);
+  return [`${rows.length} rows and ${(rows[0] as string[]).length} columns`];
 }
 
 const nameOf = (item: BoardItem): string => [kindOf(item), wordsOf(item)].filter(Boolean).join(": ");
@@ -24,5 +35,5 @@ export function describeSelection(selected: readonly BoardItem[], items: readonl
   const [from, to] = ends.map((id) => items.find((other) => other.id === id));
   const path = [from && `from ${nameOf(from)}`, to && `to ${nameOf(to)}`].filter(Boolean).join(" ");
   const note = item.kind === "note" ? [item.tags && `Tags: ${tagsOf(item.tags).join(", ")}`, item.author && `Written by ${item.author}`] : [];
-  return [nameOf(item), path, ...note, item.locked && "Locked"].filter(Boolean).join(". ");
+  return [nameOf(item), path, ...note, ...factsOf(item), item.locked && "Locked"].filter(Boolean).join(". ");
 }

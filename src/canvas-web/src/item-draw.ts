@@ -6,8 +6,10 @@ import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk, type InkItem } from "./ink-line.ts";
 import { drawRich, TextStack } from "./rich-draw.ts";
 import { layoutHeight, layoutText } from "./rich-layout.ts";
+import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
+import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot, type NoteFoot } from "./note-foot.ts";
-import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText } from "./item-text.ts";
+import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText, wrapText } from "./item-text.ts";
 import { FRAME_TITLE, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
@@ -30,6 +32,8 @@ export function drawItem(item: BoardItem, resolution: number, pictureOf: Picture
   else if (item.kind === "frame") container.addChild(...drawFrame(item, resolution));
   else if (item.kind === "ink") container.addChild(drawInk(item));
   else if (item.kind === "image") container.addChild(...drawPicture(item, resolution, pictureOf(item.picture)));
+  else if (item.kind === "table") container.addChild(...drawTable(item, resolution));
+  else if (item.kind === "card") container.addChild(...drawCard(item, resolution));
   else if (item.kind === "stamp") container.addChild(...drawStamp(item, resolution));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   if ("link" in item && item.link) container.addChild(new Graphics().circle(item.w, 0, 8).fill(LINK_COLOUR).stroke({ width: 1.5, color: 0xffffff }).poly([item.w - 3, 3, item.w + 3, -3, item.w - 1.5, -3, item.w + 3, -3, item.w + 3, 1.5], false).stroke({ width: 1.5, color: 0xffffff }));
@@ -84,12 +88,14 @@ function drawFoot({ chips, writer }: NoteFoot, resolution: number): TextStack {
   return new TextStack(words, grounds);
 }
 
-function noteText(note: NoteItem, resolution: number): Text | TextStack {
-  const { fontSize } = note;
-  const layout = layoutText(note.text, { width: note.w - 2 * NOTE_PADDING, fontSize, bold: false, align: "left" }, measureText);
+/** The text of a note or a card, from its left edge. */
+function noteText(note: Pick<NoteItem, "text" | "fontSize" | "w"> & { left?: number; letters?: string | number }, resolution: number): Text | TextStack {
+  const { fontSize, left = 0, letters = 0x222222 } = note;
+  const width = Math.max(1, note.w - left - 2 * NOTE_PADDING);
+  const layout = layoutText(note.text, { width, fontSize, bold: false, align: "left" }, measureText);
   if (layout) {
-    const text = drawRich(layout, { fontSize, bold: false, colour: 0x222222, lineHeight: Math.ceil(fontSize * NOTE_LINE) }, resolution);
-    text.position.set(NOTE_PADDING);
+    const text = drawRich(layout, { fontSize, bold: false, colour: letters, lineHeight: Math.ceil(fontSize * NOTE_LINE) }, resolution);
+    text.position.set(left + NOTE_PADDING, NOTE_PADDING);
     return text;
   }
   return new Text({
@@ -97,15 +103,70 @@ function noteText(note: NoteItem, resolution: number): Text | TextStack {
     style: {
       fontSize: note.fontSize,
       fontFamily: FONT,
-      fill: 0x222222,
+      fill: letters,
       wordWrap: true,
       breakWords: true,
-      wordWrapWidth: note.w - 2 * NOTE_PADDING,
+      wordWrapWidth: width,
     },
-    x: NOTE_PADDING,
+    x: left + NOTE_PADDING,
     y: NOTE_PADDING,
     resolution,
   });
+}
+
+/** Draws a task: its words, and its status, day, and person at the foot (ADR-0136). */
+function drawCard(card: CardItem, resolution: number): Container[] {
+  const foot = cardFoot(card, measureText);
+  const { status, due, person } = foot;
+  const text = noteText({ ...card, left: CARD_EDGE, letters: card.textColour }, resolution);
+  const body = new Graphics().roundRect(0, 0, card.w, card.h, NOTE_RADIUS);
+  if (card.fill !== NO_PAINT) body.fill(card.fill);
+  body.stroke({ width: 1, color: 0x1a1a1a, alpha: 0.25, alignment: 1 });
+  body.roundRect(0, 0, CARD_EDGE, card.h, CARD_EDGE / 2).fill(status.colour);
+  const grounds = new Graphics().roundRect(status.x, status.y, status.w, status.h, status.h / 2).fill(status.colour);
+  const words = (at: { text: string; x: number; y: number }, fill: string, bold = false) =>
+    new Text({ text: at.text, style: { fontSize: FOOT_SIZE, fontFamily: FONT, fill, fontWeight: bold ? "700" : "400" }, x: at.x, y: at.y + status.h / 2, anchor: { x: 0, y: 0.5 }, resolution });
+  const parts = [words({ ...status, x: status.x + CHIP_PADDING }, "#ffffff"), ...(due ? [words(due, due.late ? LATE_COLOUR : card.textColour, due.late)] : []), ...(person ? [words(person, card.textColour)] : [])];
+  const all = new TextStack([text, new TextStack(parts, grounds)]);
+  const room = card.h - foot.height;
+  if (mostTextHeight(card.text, card.fontSize, card.w - CARD_EDGE - 2 * NOTE_PADDING) <= room - NOTE_PADDING) return [body, all];
+  const mask = new Graphics().rect(0, 0, card.w, Math.max(0, room)).fill(0xffffff);
+  text.mask = mask;
+  return [body, all, mask];
+}
+
+/** Draws a table with a line around each cell. */
+function drawTable(item: TableItem, resolution: number): Container[] {
+  const { rows, xs, ys } = tableLayout(item, measureText);
+  const height = ys.at(-1) as number;
+  const body = new Graphics().rect(0, 0, item.w, height);
+  if (item.fill !== NO_PAINT) body.fill(item.fill);
+  if (item.header) body.rect(0, 0, item.w, ys[1] as number).fill({ color: item.textColour, alpha: HEAD_ALPHA });
+  if (item.stroke !== NO_PAINT) {
+    for (const x of xs) body.moveTo(x, 0).lineTo(x, height);
+    for (const y of ys) body.moveTo(0, y).lineTo(item.w, y);
+    body.stroke({ width: 1, color: item.stroke, cap: "square" });
+  }
+  const lineHeight = item.fontSize * LINE_HEIGHT;
+  const texts = rows.flatMap((row, r) =>
+    row.flatMap((text, c) => {
+      if (!text.trim()) return [];
+      const x = xs[c] as number;
+      const frame = cellFrame(item, r, (xs[c + 1] as number) - x);
+      const layout = layoutText(text, frame, measureText);
+      const drawn = layout
+        ? drawRich(layout, { ...frame, colour: item.textColour, lineHeight }, resolution)
+        : new Text({
+            // The layout already counted these lines, so the drawing breaks them alike.
+            text: wrapText(text, frame.width, (words) => measureText(words, frame.fontSize, frame.bold)).join("\n"),
+            style: { fontSize: frame.fontSize, fontFamily: FONT, fontWeight: frame.bold ? "700" : "400", fill: item.textColour, lineHeight },
+            resolution,
+          });
+      drawn.position.set(x + CELL_PADDING.x, (ys[r] as number) + CELL_PADDING.y);
+      return [drawn];
+    }),
+  );
+  return [body, new TextStack(texts)];
 }
 
 function drawNote(note: NoteItem, resolution: number): Container[] {

@@ -1,5 +1,5 @@
 import {
-  authorMark, castVote, clearTimer, clearVote, closeVote, isPrivate, pauseTimer, readBallots, readPresence, readSession, runTimer, setLeader, setPrivate, startVote, timeLeft,
+  authorMark, castVote, cellsOf, clearTimer, clearVote, closeVote, isPrivate, joinCells, pauseTimer, readBallots, readPresence, readSession, runTimer, setLeader, setPrivate, startVote, timeLeft,
   totalVotes, votesOf, BALLOTS_ROOT, SESSION_ROOT, type BoardItem, type Session, type View,
 } from "board-model";
 import type * as Y from "yjs";
@@ -37,7 +37,7 @@ const EMPTY: SessionView = { timer: null, round: "", vote: null, leader: 0, peop
 export const HIDDEN_TEXT = "Private for now";
 
 /** True for an item that a vote is about. An empty shape is often the ground of an area. */
-export const canVoteOn = (item: BoardItem): boolean => item.kind === "note" || (item.kind === "shape" && item.text.trim() !== "");
+export const canVoteOn = (item: BoardItem): boolean => item.kind === "note" || ((item.kind === "shape" || item.kind === "card") && item.text.trim() !== "");
 
 /** What the group does together, as this person sees it (ADR-0117). */
 export class BoardSession {
@@ -180,6 +180,8 @@ export class BoardSession {
     const { round } = this.state.get();
     if (!isPrivate(item, round, this.author)) return item;
     if (item.kind === "image") return { ...item, picture: NO_PICTURE, alt: HIDDEN_TEXT, locked: true };
+    if (item.kind === "table") return { ...item, cells: joinCells(cellsOf(item.cells).map((row) => row.map(() => ""))), locked: true };
+    if (item.kind === "card") return { ...item, text: HIDDEN_TEXT, person: "", due: "", status: "todo", locked: true };
     if (!("text" in item) || item.text.trim() === "") return item.kind === "note" && item.tags ? { ...item, tags: "" } : item;
     return { ...item, text: HIDDEN_TEXT, locked: true, ...(item.kind === "note" ? { tags: "", author: "" } : {}) };
   };

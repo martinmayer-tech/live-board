@@ -1,5 +1,7 @@
 import { ID_PATTERN, POSITION_LIMIT } from "./address.ts";
 import * as Y from "yjs";
+import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
+import { visibleName } from "./visible-text.ts";
 import {
   BoardModelError, COLOUR_PATTERN, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
 } from "./notes.ts";
@@ -22,6 +24,9 @@ export type LineHead = (typeof LINE_HEADS)[number];
 /** Emoji from a fixed list, so every page can name each one in words. */
 export const STAMPS = ["👍", "👎", "❤️", "🎉", "⭐", "✅", "❌", "❓", "🔥", "💡", "🚀", "👀", "😂", "😮", "🙏", "⚠️"] as const;
 export type Stamp = (typeof STAMPS)[number];
+/** Where a task stands (ADR-0136). */
+export const STATUSES = ["todo", "doing", "review", "blocked", "done"] as const;
+export type Status = (typeof STATUSES)[number];
 export const MAX_INK_POINTS = 2000;
 /** The hash of a picture, which `sync-server` keeps apart from the board document (ADR-0120). */
 export const PICTURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -34,6 +39,8 @@ export const NO_PAINT = "none";
 export interface Rule<T> {
   ok: (value: unknown) => boolean;
   fallback?: T;
+  /** The longest live text. The map then holds a `Y.Text`, so two people can write in it at once. */
+  live?: number;
 }
 
 const number = (min: number, max: number, fallback?: number): Rule<number> => ({
@@ -57,11 +64,16 @@ const reference: Rule<string> = {
   ok: (value) => value === "" || (typeof value === "string" && ID_PATTERN.test(value)),
   fallback: "",
 };
-/** Live text. The map holds a `Y.Text`, so two people can write in it at once. */
-const liveText: Rule<string> = { ok: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH, fallback: "" };
+const liveText: Rule<string> = { ok: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH, fallback: "", live: MAX_TEXT_LENGTH };
 
 /** The fields that a note shares with every element. A note stores them only once they differ from the fallback. */
 export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag, by: reference };
+
+/** A day as 2026-12-31, or nothing. */
+const day: Rule<string> = {
+  ok: (value) => value === "" || (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value),
+  fallback: "",
+};
 
 const PLACE = number(-POSITION_LIMIT, POSITION_LIMIT);
 const BOX = {
@@ -93,6 +105,29 @@ export const KINDS = {
     link: reference,
   },
   text: { ...BOX, ...LABEL, align: oneOf(ALIGNS, "left"), fontSize: number(6, 400, 24), link: reference },
+  // The cells are one live text, with a tab between cells and a new line between rows (ADR-0136).
+  table: {
+    ...BOX,
+    cells: { ok: isCells, fallback: "", live: MAX_TABLE_TEXT } as Rule<string>,
+    // How wide each column is next to the others. Nothing means equal widths.
+    columns: { ok: isShares, fallback: "" } as Rule<string>,
+    header: { ok: (value) => typeof value === "boolean", fallback: true } as Rule<boolean>,
+    textColour: colour("#1f2328"),
+    fontSize: number(6, 400, 14),
+    fill: paint("#ffffff"),
+    stroke: paint("#c9c9c2"),
+  },
+  // A task (ADR-0136).
+  card: {
+    ...BOX,
+    text: liveText,
+    textColour: colour("#1f2328"),
+    fontSize: number(6, 400, 14),
+    fill: paint("#ffffff"),
+    status: oneOf(STATUSES, "todo"),
+    person: { ok: (value) => typeof value === "string" && visibleName(value) === value, fallback: "" } as Rule<string>,
+    due: day,
+  },
   // A frame stores no list of its contents. It holds what lies inside it (ADR-0115).
   frame: { ...BOX, text: liveText, fill: paint("#ffffff") },
   ink: {
@@ -171,7 +206,7 @@ export function createElement(doc: Y.Doc, input: NewElement): string {
   for (const [field, rule] of rules) {
     const value = given[field] ?? rule.fallback;
     if (!rule.ok(value)) refuse(field);
-    if (rule === liveText) map.set(field, new Y.Text(wellFormed(value as string)));
+    if (rule.live) map.set(field, new Y.Text(wellFormed(value as string)));
     // A value that equals the fallback stays out, so boards stay small.
     else if (value !== rule.fallback) map.set(field, value);
   }
@@ -187,7 +222,7 @@ export function readElement(id: string, map: unknown): BoardElement | undefined 
   const element: Record<string, unknown> = { id, kind };
   for (const [field, rule] of rulesOf(kind)) {
     const stored: unknown = map.get(field);
-    if (rule === liveText) element[field] = isNoteText(stored) ? cutText(stored.toJSON()) : "";
+    if (rule.live) element[field] = isNoteText(stored) ? cutText(stored.toJSON(), rule.live) : "";
     else if (rule.ok(stored)) element[field] = stored;
     else if (rule.fallback === undefined) return undefined;
     else element[field] = rule.fallback;
@@ -209,12 +244,13 @@ export function writeFields(doc: Y.Doc, map: Y.Map<unknown>, rules: ReadonlyMap<
   const changes = Object.entries(patch).filter(([field, value]) => {
     const rule = rules.get(field);
     if (!rule?.ok(value)) refuse(field);
-    return rule === liveText || (map.get(field) ?? rule.fallback) !== value;
+    return rule.live !== undefined || (map.get(field) ?? rule.fallback) !== value;
   });
   let wrote = false;
   doc.transact(() => {
     for (const [field, value] of changes) {
-      if (rules.get(field) === liveText) wrote = setTextOf(doc, map, field, value as string) || wrote;
+      const live = rules.get(field)?.live;
+      if (live) wrote = setTextOf(doc, map, field, value as string, live) || wrote;
       else {
         map.set(field, value);
         wrote = true;

@@ -17,10 +17,15 @@ export class SelectionOutline {
   readonly element = document.createElement("div");
   private readonly ends: Record<"from" | "to", HTMLElement>;
 
+  private readonly cell = document.createElement("span");
+
   constructor(actions: OutlineActions) {
     this.element.className = "note-selection";
     this.element.dataset["testid"] = "note-selection";
     this.element.hidden = true;
+    this.cell.className = "cell-mark";
+    this.cell.dataset["testid"] = "cell-mark";
+    this.element.append(this.cell);
     const grip = (className: string, testId: string, press: (e: PointerEvent) => void) => {
       const element = document.createElement("span");
       element.className = className;
@@ -40,7 +45,7 @@ export class SelectionOutline {
     };
   }
 
-  show({ selected, selectionBox: box, zoom, readOnly }: BoardState): void {
+  show({ selected, selectionBox: box, cellBox, zoom, readOnly }: BoardState): void {
     this.element.hidden = !box || selected.length === 0;
     if (!box || selected.length === 0) return;
     const { style, classList } = this.element;
@@ -48,13 +53,15 @@ export class SelectionOutline {
     style.top = `${box.top}px`;
     style.width = `${box.width}px`;
     style.height = `${box.height}px`;
+    this.cell.hidden = !cellBox;
+    if (cellBox) Object.assign(this.cell.style, { left: `${cellBox.left - box.left}px`, top: `${cellBox.top - box.top}px`, width: `${cellBox.width}px`, height: `${cellBox.height}px` });
     const only = selected.length === 1 ? selected[0] : undefined;
     const line = only?.kind === "connector" ? only : undefined;
     classList.toggle("compact", isCompact(box));
     classList.toggle("locked", readOnly || selected.every((item) => item.locked));
     classList.toggle("line", selected.every((item) => item.kind === "connector"));
     classList.toggle("one-line", !readOnly && line !== undefined);
-    classList.toggle("linkable", !readOnly && only !== undefined && !line && hasText(only));
+    classList.toggle("linkable", !readOnly && only !== undefined && !line && (hasText(only) || only.kind === "table"));
     if (!line) return;
     for (const [end, x, y] of [["from", line.startX, line.startY], ["to", line.endX, line.endY]] as const) {
       this.ends[end].style.left = `${(x - line.x) * zoom}px`;

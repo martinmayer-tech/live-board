@@ -42,6 +42,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Return from registration to the invited board (0000096).
 - The member panel, invite links, and the refused page (0000095).
 - Bold, italic, lists, links, tags, and writers of notes (0000151 REQ-001 to REQ-003).
+- Tables, task cards, and a kanban board that sets the status (0000152 REQ-001 to REQ-003).
 
 ## Out of scope
 

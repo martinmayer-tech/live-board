@@ -24,9 +24,11 @@ export function mostTextHeight(text: string, fontSize: number, width: number): n
 function spillOf(item: BoardItem): number {
   const line = "strokeWidth" in item ? item.strokeWidth * 6 : 0;
   // A note cuts its text, and nothing else does.
-  if (item.kind === "note" || item.kind === "ink" || item.kind === "stamp") return EDGE + line;
+  if (item.kind === "note" || item.kind === "card" || item.kind === "ink" || item.kind === "stamp") return EDGE + line;
   if (item.kind === "image") return EDGE;
   if (item.kind === "frame") return EDGE + item.text.length * FRAME_TITLE.fontSize;
+  // An agent may give a table less height than its words need.
+  if (item.kind === "table") return EDGE + mostTextHeight(item.cells.replaceAll("\t", "\n"), item.fontSize, item.w / 20);
   if (!item.text) return EDGE + line;
   const width = item.kind === "connector" ? LABEL_WIDTH : item.w;
   return EDGE + line + width + mostTextHeight(item.text, item.fontSize, width - 2 * LABEL_PADDING);

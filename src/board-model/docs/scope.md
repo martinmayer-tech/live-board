@@ -25,6 +25,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Define the presence schema, the cursor checks, and the user colour rule.
 - Clean a name for display (0000121).
 - Marks in text, tags, and writers of notes (0000151).
+- Tables, their rows, columns, and cells, and tasks (0000152).
 
 ## Out of scope
 

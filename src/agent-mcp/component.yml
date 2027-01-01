@@ -1,8 +1,8 @@
 # RAVINTIO Component Manifest
 id: "agent-mcp"
 name: "Agent MCP Server"
-feature: "0000151-rich-notes"
-version: "0.110.0"
+feature: "0000152-tables-and-cards"
+version: "0.111.0"
 status: "active"
 type: "microservice"
 domain: "board"

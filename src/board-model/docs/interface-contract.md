@@ -80,6 +80,14 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `tagsOf(tags)` and `joinTags(list)` read and write the field `tags`: at most `MAX_TAGS` tags of `MAX_TAG_LENGTH` characters.
 - A note may hold `author`, the display name of its writer. `addFacts(doc, items, author)` signs the notes of an agent.
 
+## Tables and tasks (ADR-0136)
+
+- `cellsOf(text)` and `joinCells(rows)` read and write the field `cells` of a `table`. A table holds up to 100 rows, 20 columns, and 10,000 characters.
+- `columnShares(columns, count)` returns the share of each column. `joinShares(widths)` writes them.
+- `insertRow`, `deleteRow`, `insertColumn`, and `deleteColumn` take the document, the id, and a place. They return `false` when the table is full, or has one row or column left.
+- `beginCellEdit(doc, id, row, column)` edits one cell as `beginTextEdit` edits a text. Changes around the cell move it.
+- A `card` holds `status`, one of `STATUSES`, `person`, and `due`, a day such as 2026-12-31.
+
 ## Connectors (ADR-0114)
 
 - `ROUTES`, `LINE_HEADS`, and `LINK_SIDES` export the choices.

@@ -237,6 +237,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `text-tools` | Buttons that mark text: bold, italic, lists, and a link | A person writes in an object other than a frame |
 | `tag`, `new-tag`, `unsign` | The tags of the board, a new tag, and a button that takes the name off | The person opened **Tags and writer** on notes |
 | `web-link` | A web address from the text of an object | The person opened **Links in the text**, or a viewer chose the object |
+| `cell-mark` | An outline of the chosen cell | The person clicked a cell of a table |
+| `rowAbove`, `rowBelow`, `deleteRow`, `columnLeft`, `columnRight`, `deleteColumn`, `wider`, `narrower`, `table-head` | Buttons for rows, columns, and the head row | The person opened **Rows and columns** on a table |
+| `status-todo`, `status-doing`, `status-review`, `status-blocked`, `status-done`, `task-person`, `task-me`, `task-due` | The status, person, and day of a task | The person opened **Status, person, and day** on tasks |
 | `find-bar`, `find-words`, `find-count`, `find-next` | Search on the board | The person opened the search |
 | `talk-bar`, `talk-words`, `talk-send`, `my-words` | Words and reactions | The person opened the bar |
 | `find`, `talk`, `map` | Buttons for search, talk, and the small map | Always |

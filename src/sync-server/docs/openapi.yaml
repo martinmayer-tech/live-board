@@ -916,7 +916,7 @@ components:
       required: [id, kind]
       properties:
         id: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
-        kind: { type: string, enum: [note, shape, text, frame, ink, stamp, image, connector] }
+        kind: { type: string, enum: [note, shape, text, table, card, frame, ink, stamp, image, connector] }
       additionalProperties: { type: [string, number, boolean] }
     NewItems:
       type: object
@@ -933,7 +933,7 @@ components:
             required: [kind]
             properties:
               id: { type: string, description: "A name for from, to, and link inside this call. The server gives the real id." }
-              kind: { type: string, enum: [note, shape, text, frame, ink, stamp, connector] }
+              kind: { type: string, enum: [note, shape, text, table, card, frame, ink, stamp, connector] }
             additionalProperties: { type: [string, number, boolean] }
     ItemChanges:
       type: object
