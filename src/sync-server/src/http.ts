@@ -108,11 +108,11 @@ export function readBody(request: IncomingMessage, maxBytes: number, drainBytes 
 }
 
 /** Reads a JSON body of at most `maxBytes`. */
-export async function readJson(request: IncomingMessage, maxBytes: number): Promise<unknown> {
+export async function readJson(request: IncomingMessage, maxBytes: number, drainBytes?: number): Promise<unknown> {
   if (!/^application\/json(;|$)/i.test(request.headers["content-type"] ?? "")) {
     throw new RouteError(415, "unsupported-media-type");
   }
-  const body = await readBody(request, maxBytes);
+  const body = await readBody(request, maxBytes, drainBytes);
   try {
     return JSON.parse(body.toString("utf8"));
   } catch {

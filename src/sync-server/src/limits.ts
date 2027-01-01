@@ -113,8 +113,8 @@ export function createConnectionCount(limit: number): { open(key: string): boole
   };
 }
 
-/** The largest encoded state a board may reach (ADR-0016). 2000 notes of full text fit. */
-export const MAX_BOARD_BYTES = 4 * 1024 * 1024;
+/** The largest encoded state a board may reach (ADR-0016, ADR-0139). About 25,000 notes of a few lines fit. */
+export const MAX_BOARD_BYTES = 8 * 1024 * 1024;
 
 /** State bytes one struct or one delete range may add past the update's own bytes. A probe measured 13 (ADR-0030). */
 const SPLIT_WEIGHT_BYTES = 32;

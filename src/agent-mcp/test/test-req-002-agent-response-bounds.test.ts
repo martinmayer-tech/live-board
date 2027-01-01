@@ -20,15 +20,15 @@ async function client(body: string): Promise<ReturnType<typeof createBoardClient
 }
 
 describe("req-002-agent-response-bounds: agent-mcp bounds what the server sends", () => {
-  it("AC-1: the body cap is 8 MiB", () => {
-    expect(MAX_RESPONSE_BYTES).toBe(8 * 1024 * 1024);
+  it("AC-1: the body cap is 16 MiB", () => {
+    expect(MAX_RESPONSE_BYTES).toBe(16 * 1024 * 1024);
   });
 
   it("AC-1: a body past the cap gives bad-response", async () => {
     const server = await rawServer((_request, response) => {
       response.writeHead(200, { "Content-Type": "application/json" });
       const chunk = " ".repeat(1024 * 1024);
-      for (let i = 0; i < 9; i++) response.write(chunk);
+      for (let i = 0; i < 17; i++) response.write(chunk);
       response.end('{"notes":[]}');
     });
     servers.push(server);
@@ -36,7 +36,7 @@ describe("req-002-agent-response-bounds: agent-mcp bounds what the server sends"
     expect((await failure(api.listNotes("alpha"))).code).toBe("bad-response");
   });
 
-  it("AC-1: a body of exactly 8 MiB still parses", async () => {
+  it("AC-1: a body of exactly 16 MiB still parses", async () => {
     const json = JSON.stringify({ notes: [] });
     const api = await client(json + " ".repeat(MAX_RESPONSE_BYTES - json.length));
     expect(await api.listNotes("alpha")).toEqual([]);

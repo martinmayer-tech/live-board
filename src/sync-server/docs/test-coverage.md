@@ -74,7 +74,7 @@ Result: 35 test files and 106 tests. Without `TEST_DATABASE_URL`, 97 pass. The 4
 | 0000041 REQ-003 | A token opens 5 streams, the sixth gets 429 `too-many-streams`, and a closed stream frees its slot |
 | 0000041 REQ-004 | 80 parallel token issues leave 50 live tokens in the memory store and in PostgreSQL |
 | 0000055 REQ-001 | Scattered delete batches with the largest client id never pass the cap. The over-cap batch closes the board, and a shrinking delete still applies |
-| 0000055 REQ-002 | A first sync of about 1.5 MiB arrives under the 4 MiB cap. A state past a 100000-byte cap stays out |
+| 0000055 REQ-002 | A first sync of about 1.5 MiB arrives under the 8 MiB cap. A state past a 100000-byte cap stays out |
 | 0000042 REQ-001 | A state of `5` drops for peers, and the sender's next cursor arrives with no close |
 | 0000042 REQ-002 | A second connection on another's client id can't change it or clear it |
 | 0000042 REQ-003 | An agent token gets no space ticket, and a call offer over the board connection reaches nobody |
@@ -135,3 +135,5 @@ For 0000149, `test/test-req-001-versions.test.ts` holds 23 tests for the rules, 
 For 0000150, `test/test-req-001-production-stack.test.ts` covers the files under `deploy/production/`. The `compose` job of CI starts that stack.
 
 For 0000153, `test/test-req-002-notices.test.ts` covers the watch, both stores, and the routes.
+
+For 0000155, `test/test-req-001-own-templates.test.ts` covers both stores of templates and their routes.

@@ -3,6 +3,9 @@ import type { BoardEditor } from "./board-editor.ts";
 import { boardFile, drawingOf, picturesOf, readBoardFile, saveFile, svgFile, type Drawing } from "./board-export.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import { Icon } from "./Icon.tsx";
+import { whyNotKept, type TemplateClient } from "./own-templates.ts";
+import { jpegOf, pdfFile, type PdfPage } from "./pdf-file.ts";
+import { framesInOrder } from "./prototype.ts";
 import { measureText } from "./item-text.ts";
 
 export interface ShareProps {
@@ -12,20 +15,50 @@ export interface ShareProps {
   snapshot: (drawing: Drawing) => Promise<Blob | null>;
   /** The start of the name of each file. */
   name: string;
+  /** The templates of the person. Undefined without a sign-in. */
+  templates?: TemplateClient | undefined;
+  /** The name of the board, for the title of a PDF. */
+  title?: () => string;
   /** Opens a new board with the contents of a board file. */
   onCopy: (file: string) => void;
 }
 
-type Kind = "png" | "svg" | "json";
-const KINDS: [Kind, string][] = [["png", "Picture (PNG)"], ["svg", "Drawing (SVG)"], ["json", "Board file (JSON)"]];
+type Kind = "png" | "pdf" | "svg" | "json";
+const KINDS: [Kind, string][] = [["png", "Picture (PNG)"], ["pdf", "Pages (PDF)"], ["svg", "Drawing (SVG)"], ["json", "Board file (JSON)"]];
 
 /** Saves the board or the selection as a file, and adds the contents of a board file. */
-export function ShareMenu({ editor, pictures, snapshot, name, onCopy }: ShareProps) {
+export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates, title }: ShareProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const { selected, readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const { items } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
+  const [naming, setNaming] = useState<string | null>(null);
+  /** One page for each chosen frame, or for every frame, or else one page for the drawing. */
+  const pdf = async (drawing: Drawing): Promise<Blob | null> => {
+    const frames = framesInOrder(selected.length ? selected : items);
+    const sheets = frames.length && (selected.length === 0 || frames.length === selected.length) ? frames.map((frame) => drawingOf(items, [frame]) as Drawing) : [drawing];
+    await picturesOf(sheets.flatMap((sheet) => sheet.items), pictures);
+    const pages: PdfPage[] = [];
+    for (const sheet of sheets) {
+      const picture = await snapshot(sheet);
+      const page = picture && (await jpegOf(picture));
+      if (!page) return null;
+      pages.push({ ...page, size: sheet.box });
+    }
+    return pdfFile(pages, title?.() || name);
+  };
+  const keep = async (as: string) => {
+    const drawing = drawingOf(items, selected);
+    if (!drawing || !templates) return;
+    try {
+      await templates.add(as, await boardFile(drawing, pictures));
+      setNaming(null);
+      setNotice("Your template is in the gallery, under Yours.");
+    } catch (error) {
+      setNotice(whyNotKept(error));
+    }
+  };
   const save = async (kind: Kind) => {
     const drawing = drawingOf(items, selected);
     if (!drawing) return;
@@ -35,6 +68,7 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy }: SharePro
       await picturesOf(drawing.items, pictures);
       blob = await snapshot(drawing);
     }
+    else if (kind === "pdf") blob = await pdf(drawing);
     else if (kind === "json") blob = new Blob([await boardFile(drawing, pictures)], { type: "application/json" });
     else {
       const addresses = await picturesOf(drawing.items, pictures);
@@ -57,6 +91,7 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy }: SharePro
   };
   const toggle = () => {
     setNotice("");
+    setNaming(null);
     setOpen(!open);
   };
   return (
@@ -74,6 +109,23 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy }: SharePro
           <button type="button" className="text-button" data-testid="copy-board" disabled={items.length === 0} onClick={() => void copy()}>Copy to a new board</button>
           {!readOnly && (
             <button type="button" className="text-button" data-testid="open-file" onClick={() => file.current?.click()}>Add a board file</button>
+          )}
+          {templates && naming === null && (
+            <button type="button" className="text-button" data-testid="keep-template" disabled={items.length === 0} onClick={() => setNaming("")}>{selected.length ? "Keep the selection as a template" : "Keep as a template"}</button>
+          )}
+          {naming !== null && (
+            <form
+              className="template-name" onSubmit={(e) => {
+                e.preventDefault();
+                if (naming.trim()) void keep(naming.trim());
+              }}
+            >
+              <label>
+                Name of the template
+                <input data-testid="template-name" autoFocus maxLength={64} value={naming} onChange={(e) => setNaming(e.target.value)} />
+              </label>
+              <button type="submit" className="text-button strong" data-testid="template-keep">Keep</button>
+            </form>
           )}
           {notice && <p role="alert">{notice}</p>}
         </div>

@@ -97,4 +97,36 @@ test.describe("req-002-export: a board leaves and comes back as a file", () => {
     await expect.poll(() => kinds(other)).toEqual(["image"]);
     await expect.poll(() => middleColour(other)).toEqual([255, 0, 0]);
   });
+
+  test("0000155 REQ-002 AC-3: the built page saves a PDF with a page for each frame", async ({ browser }) => {
+    const { page, violations } = await openBuiltBoard(browser, boardId());
+    await page.getByTestId("tool-frame").click();
+    await page.getByTestId("board-canvas").click({ position: { x: 640, y: 360 } });
+    await page.keyboard.press("Escape");
+    // A frame has a style bar too, so the bar that shows next belongs to the picture.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("style-bar")).toBeHidden();
+    await page.getByTestId("picture-file").setInputFiles({ name: "red.png", mimeType: "image/png", buffer: await redPicture(page) });
+    await expect(page.getByTestId("style-bar")).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ControlOrMeta+d");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("share").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save-pdf").click()]);
+    expect(download.suggestedFilename()).toMatch(/^board-.*\.pdf$/);
+    const file = await readFile(await download.path());
+    if (process.env.SHOTS) await download.saveAs(`${process.env.SHOTS}/board.pdf`);
+    const text = file.toString("latin1");
+    expect(text).toContain("/Count 2 ");
+    const start = text.indexOf("stream\n", text.indexOf("/DCTDecode")) + 7;
+    const colour = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: "image/jpeg" }));
+      const context = Object.assign(document.createElement("canvas"), { width: bitmap.width, height: bitmap.height }).getContext("2d")!;
+      context.drawImage(bitmap, 0, 0);
+      return [...context.getImageData(bitmap.width / 2, bitmap.height / 2, 1, 1).data.slice(0, 3)];
+    }, file.subarray(start, text.indexOf("\nendstream", start)).toString("base64"));
+    expect(colour[0]).toBeGreaterThan(240);
+    expect((colour[1] ?? 255) + (colour[2] ?? 255)).toBeLessThan(20);
+    expect(violations).toEqual([]);
+  });
 });

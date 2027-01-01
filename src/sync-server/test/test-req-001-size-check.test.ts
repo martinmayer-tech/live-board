@@ -30,7 +30,7 @@ function fullBoard(doc: Y.Doc, allows: (doc: Y.Doc, update: Uint8Array) => boole
 
 describe("req-001-size-check", () => {
   it("AC-1: refuses an update that grows a board past the cap", () => {
-    expect(MAX_BOARD_BYTES).toBe(4 * 1024 * 1024);
+    expect(MAX_BOARD_BYTES).toBe(8 * 1024 * 1024);
     const allows = createSizeCap(CAP);
     const doc = new Y.Doc();
     fullBoard(doc, allows);

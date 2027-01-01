@@ -19,6 +19,8 @@ import { createByteBudget, createConnectionCount, createSizeCap, createSyncReque
 import { BoardRefused, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
 import { handleBoardListRoute } from "./board-list-route.ts";
 import { handleMemberRoute } from "./member-routes.ts";
+import { handleTemplateRoute } from "./template-routes.ts";
+import { createMemoryTemplates } from "./templates.ts";
 import { handleNoticeRoute } from "./notice-routes.ts";
 import { createMemoryNotices, createNoticeWatch, NOTICE_MS } from "./notices.ts";
 import { handlePictureRoute } from "./picture-routes.ts";
@@ -144,6 +146,8 @@ const SPACE_TICKETS_PER_MINUTE = 10;
 /** Invites, joins, and removals per person in each minute (ADR-0103). */
 const MEMBER_CHANGES_PER_MINUTE = 30;
 const BOARD_LISTS_PER_MINUTE = 60;
+/** The requests for the templates of one person. A gallery reads each file for its picture (ADR-0139). */
+const TEMPLATE_REQUESTS_PER_MINUTE = 120;
 /** A page asks when it shows again, and clears a thread that the person reads (ADR-0137). */
 const NOTICE_REQUESTS_PER_MINUTE = 120;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
@@ -213,6 +217,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   // Without PostgreSQL, board states live in a map until the process ends (ADR-0027).
   const memoryVersions = createMemoryVersions();
   const boards: BoardStates = store ?? createMemoryBoardStates(memoryVersions);
+  const templates = store ? store.templates : createMemoryTemplates();
   const notices = store ? store.notices : createMemoryNotices();
   const watch = members && notices && createNoticeWatch({ store: notices, members, logger });
   const versions = store ? store.versions : memoryVersions;
@@ -240,6 +245,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowVersionRequest = createKeyRateCap(VERSION_REQUESTS_PER_MINUTE, 60_000);
   const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
   const allowNoticeRequest = createKeyRateCap(NOTICE_REQUESTS_PER_MINUTE, 60_000);
+  const allowTemplateRequest = createKeyRateCap(TEMPLATE_REQUESTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
   const syncBytes = createByteBudget(options.syncBytes ?? SYNC_BYTES_PER_PERSON, SYNC_REQUEST_WINDOW_MS);
@@ -672,6 +678,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries };
       if (await handleBoardListRoute(request, response, listRoute)) return responseSent();
       if (notices && (await handleNoticeRoute(request, response, { ...listRoute, allowRequest: allowNoticeRequest, notices }))) return responseSent();
+      if (templates && (await handleTemplateRoute(request, response, { ...listRoute, allowRequest: allowTemplateRequest, templates }))) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
       const pictureRoutes = {
         pictures,

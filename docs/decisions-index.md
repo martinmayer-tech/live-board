@@ -144,6 +144,7 @@
 | [ADR-0136](adr/0136-tables-and-task-cards.md) | Tables in one live text, and task cards | |
 | [ADR-0137](adr/0137-notices-for-named-people.md) | Notices for people whom a comment names | |
 | [ADR-0138](adr/0138-branches-and-layouts-of-plain-objects.md) | Branches and layouts of plain boxes | |
+| [ADR-0139](adr/0139-own-templates-pdf-and-larger-boards.md) | Own templates, a PDF of frames, and larger boards | |
 
 ## Status key
 

@@ -82,8 +82,8 @@ export interface BoardClientOptions {
 
 const CODE = /^[a-z0-9-]{1,64}$/;
 
-/** Largest response body agent-mcp reads, twice the 4 MiB board cap (ADR-0084). */
-export const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+/** Largest response body agent-mcp reads, twice the 8 MiB board cap (ADR-0084, ADR-0139). */
+export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 // Notes keep the board-model limits, so the agent never sees a value a page would refuse (ADR-0084).
 const position = z.number().min(-POSITION_LIMIT).max(POSITION_LIMIT);

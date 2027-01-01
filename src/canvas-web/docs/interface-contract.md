@@ -206,6 +206,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `home`, `new-board`, `start-{template}`, `board-card` | The home page, its starts, and one card per board | The address names no board |
 | `home-link`, `board-title` | The way home, and the board name | The board draws |
 | `board-remove`, `board-remove-yes`, `board-remove-no` | Delete, leave, or forget a board, and the question before it | The home page lists a board |
+| `save-png`, `save-pdf`, `save-svg`, `save-json` | Saves the selection or the board. The PDF has a page for each frame | The menu for files is open |
+| `keep-template`, `template-name`, `template-keep` | Keeps the selection or the board as a template | A signed-in person opened the menu for files |
+| `own-templates`, `own-template`, `template-remove`, `template-remove-yes` | The templates of the person | The gallery is open and the person has some |
 | `copy-board` | Copies the board to a new one | The menu for files is open |
 | `view-only` | The words "View only" | The person is a viewer |
 | `diagram-open`, `diagram-dialog`, `diagram-text`, `diagram-add` | A flowchart from text | The gallery of a board is open |

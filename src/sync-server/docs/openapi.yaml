@@ -292,6 +292,116 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/templates:
+    options:
+      summary: Answer the browser's preflight for the templates
+      operationId: preflightTemplates
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the caller's own templates by name, without their files (ADR-0139)
+      operationId: listTemplates
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The templates of the caller, up to 30.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    maxItems: 30
+                    items:
+                      type: object
+                      required: [id, name, createdAt]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string, maxLength: 64 }
+                        createdAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Keep a board file as a template of the caller
+      description: A person sends at most 120 requests a minute to the template paths.
+      operationId: addTemplate
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, file]
+              properties:
+                name: { type: string, minLength: 1, description: "Cut to 64 characters." }
+                file: { type: string, minLength: 1, maxLength: 5242880, description: "A board file with its pictures." }
+      responses:
+        "201":
+          description: The server keeps the template.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string, maxLength: 64 }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/templates/{templateId}:
+    parameters:
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    options:
+      summary: Answer the browser's preflight for one template
+      operationId: preflightTemplate
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read the board file of a template
+      operationId: readTemplate
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The board file.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file]
+                properties:
+                  file: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a template of the caller
+      operationId: deleteTemplate
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The template is gone. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/items:
     parameters:
       - $ref: "#/components/parameters/BoardId"

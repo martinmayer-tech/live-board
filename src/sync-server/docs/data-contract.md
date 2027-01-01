@@ -174,6 +174,22 @@ One row per comment that a person hasn't seen yet (ADR-0137).
 - `board_notices_user` on `(user_id, created_at)`.
 - `board_notices_age` on `created_at`.
 
+### Table `personal_templates`
+
+One row per template that a person keeps (ADR-0139).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| id | uuid | no | none | primary key |
+| user_id | text | no | none | the account of the person |
+| name | text | no | none | 1 to 64 characters |
+| file | text | no | none | a board file with its pictures, at most 5 MiB |
+| created_at | timestamptz | no | `now()` | none |
+
+**Indexes:**
+- Primary key on `id`.
+- `personal_templates_user` on `(user_id, created_at)`.
+
 ### Table `board_deletions`
 
 One row per board that its owner deleted (ADR-0125).
@@ -207,6 +223,7 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 - A store copies the row that it replaces to `board_versions`, unless the board has an automatic version from the last 5 minutes.
 - A board holds at most 32 automatic versions and 30 named ones.
 - A person has at most 100 rows in `board_notices`. A row goes after 30 days, or with its message.
+- A person has at most 30 rows in `personal_templates`, and only they read or delete them.
 - Nobody opens or joins a board with a row in `board_deletions`. The row stays for good.
 - A server erases the state, the archive, the pictures, and the versions of a board 30 days after its deletion.
 
@@ -224,3 +241,4 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 | M-008 | 0.8.0 | Create `board_deletions` (migration `0007`) | applied | no |
 | M-009 | 0.9.0 | Create `board_versions` (migration `0008`) | applied | no |
 | M-010 | 0.10.0 | Create `board_notices` (migration `0009`) | applied | no |
+| M-011 | 0.11.0 | Create `personal_templates` (migration `0010`) | applied | no |

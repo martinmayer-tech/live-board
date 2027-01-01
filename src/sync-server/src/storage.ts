@@ -7,6 +7,7 @@ import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type Board
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import type { AgentTokenStore } from "./token-store.ts";
+import { MAX_TEMPLATES, type TemplateStore } from "./templates.ts";
 import { MAX_NOTICES, type Notice, type NoticeStore } from "./notices.ts";
 import { expiredVersions, MAX_NAMED_VERSIONS, VERSION_EVERY_MS, type BoardVersion, type VersionStore } from "./versions.ts";
 
@@ -40,6 +41,8 @@ export interface BoardStore {
   versions?: VersionStore;
   /** Comments that people haven't seen yet (ADR-0137). */
   notices?: NoticeStore;
+  /** The templates that people keep (ADR-0139). Optional for stores that predate them. */
+  templates?: TemplateStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -434,6 +437,31 @@ function postgresNotices(pool: pg.Pool): NoticeStore {
   };
 }
 
+function postgresTemplates(pool: pg.Pool): TemplateStore {
+  return {
+    async list(userId) {
+      const { rows } = await pool.query<{ id: string; name: string; created_at: Date }>("SELECT id, name, created_at FROM personal_templates WHERE user_id = $1 ORDER BY lower(name), created_at", [userId]);
+      return rows.map(({ id, name, created_at }) => ({ id, name, createdAt: created_at }));
+    },
+    add: (userId, id, name, file) =>
+      transact(pool, async (client) => {
+        await lockKey(client, `templates:${userId}`);
+        const { rows } = await client.query<{ count: string }>("SELECT count(*) FROM personal_templates WHERE user_id = $1", [userId]);
+        if (Number(rows[0]?.count) >= MAX_TEMPLATES) return { commit: false, result: false };
+        await client.query("INSERT INTO personal_templates (id, user_id, name, file) VALUES ($1, $2, $3, $4)", [id, userId, name, file]);
+        return { commit: true, result: true };
+      }),
+    async file(userId, id) {
+      const { rows } = await pool.query<{ file: string }>("SELECT file FROM personal_templates WHERE user_id = $1 AND id = $2", [userId, id]);
+      return rows[0]?.file;
+    },
+    async remove(userId, id) {
+      const { rowCount } = await pool.query("DELETE FROM personal_templates WHERE user_id = $1 AND id = $2", [userId, id]);
+      return rowCount === 1;
+    },
+  };
+}
+
 async function migrate(pool: pg.Pool, logger: Logger): Promise<void> {
   const files = (await readdir(MIGRATIONS_DIR)).filter((file) => MIGRATION_FILE.test(file)).sort();
   const client = await pool.connect();
@@ -549,6 +577,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     pictures: postgresPictures(pool),
     versions: postgresVersions(pool),
     notices: postgresNotices(pool),
+    templates: postgresTemplates(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

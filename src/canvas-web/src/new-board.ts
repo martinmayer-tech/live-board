@@ -35,10 +35,12 @@ export function startNewBoard(template?: Template): void {
 }
 
 /** Opens a new board, which takes the contents of a board file once the server lets the person in. */
-export function startCopy(title: string, file: string): void {
+export function startFromFile(title: string, file: string): void {
   startNewBoard();
-  copy = { board: boardNameFromHash(location.hash), title: `Copy of ${title || "a board"}`, file };
+  copy = { board: boardNameFromHash(location.hash), title, file };
 }
+
+export const startCopy = (title: string, file: string): void => startFromFile(`Copy of ${title || "a board"}`, file);
 
 /** The contents that a new board waits for. Each call after the first finds none. */
 export function takeCopy(board: string): BoardCopy | undefined {

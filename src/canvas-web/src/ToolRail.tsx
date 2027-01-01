@@ -3,6 +3,8 @@ import { InkPanel, StampPanel } from "./InkPanel.tsx";
 import { useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
+import { readBoardFile } from "./board-export.ts";
+import type { TemplateClient } from "./own-templates.ts";
 import { PictureButton } from "./PictureButton.tsx";
 import type { Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
@@ -66,7 +68,7 @@ function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
 }
 
 /** The tools at the left edge. A press on the board then uses the chosen one. */
-export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: BoardPictures }) {
+export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor; pictures: BoardPictures; templates?: TemplateClient | undefined }) {
   const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
   const [dialog, setDialog] = useState<"gallery" | "diagram" | null>(null);
@@ -77,6 +79,10 @@ export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: 
     editor.focus();
   };
   const drawing = tool.name === "pen" || tool.name === "highlighter" || tool.name === "eraser" ? tool.name : null;
+  const addOwn = (_: string, file: string) =>
+    void readBoardFile(file, pictures).then((found) => {
+      if (found) editor.insertTemplate(found);
+    });
   const toggle = (panel: "shapes" | "stamps" | "parts") => {
     if (drawing) editor.setTool({ name: "select" });
     setOpen(open === panel ? null : panel);
@@ -105,7 +111,7 @@ export function ToolRail({ editor, pictures }: { editor: BoardEditor; pictures: 
       <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setDialog("gallery")}>
         <Icon name="templates" />
       </button>
-      {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => setDialog("diagram")} />}
+      {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => setDialog("diagram")} own={templates && { client: templates, onPick: addOwn }} />}
       {dialog === "diagram" && <DiagramDialog onAdd={(items) => editor.insertTemplate(items)} onClose={close} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}
       {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}

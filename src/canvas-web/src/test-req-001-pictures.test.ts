@@ -50,6 +50,28 @@ describe("req-001-pictures: the pictures of a page (ADR-0120)", () => {
     expect(pictures.state.get()).toEqual({ loaded: 1, busy: 0, notice: "" });
   });
 
+  it("0000155 REQ-003 AC-1: brings each picture from another board once, with its bytes as they are", async () => {
+    const [other, third] = ["b".repeat(43), "c".repeat(43)];
+    const { pictures } = open((method) => (method === "GET" ? answer(200, new Uint8Array(6)) : ok()));
+    await pictures.bring("beta", [other, other, third, NO_PICTURE]);
+    const [here, there] = ["alpha", "beta"].map((board) => `https://sync.example/api/v1/boards/${board}/pictures`);
+    expect(calls.map(({ url, init }) => [init?.method ?? "GET", url])).toEqual([["GET", `${there}/${other}`], ["POST", here], ["GET", `${there}/${third}`], ["POST", here]]);
+    expect((calls[1]?.init?.body as Blob).size).toBe(6);
+    expect(pictures.bitmapOf(other)?.width).toBe(800);
+    expect(pictures.state.get()).toMatchObject({ busy: 0, notice: "" });
+    await pictures.bring("beta", [other]);
+    expect(calls).toHaveLength(4);
+  });
+
+  it("0000155 REQ-003 AC-2: says so when a picture can't come along", async () => {
+    const replies: ((method: string) => Promise<Response>)[] = [() => answer(403), (method) => (method === "GET" ? answer(200, "x") : answer(413)), () => Promise.reject(new Error("offline"))];
+    for (const reply of replies) {
+      const { pictures } = open(reply);
+      await pictures.bring("beta", [ID]);
+      expect(pictures.state.get()).toMatchObject({ busy: 0, notice: PICTURE_ERRORS.other });
+    }
+  });
+
   it("makes a large picture smaller first", async () => {
     size = { width: 2 * MAX_SIDE, height: 1000 };
     const { pictures } = open(ok);

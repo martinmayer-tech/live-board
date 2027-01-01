@@ -12,7 +12,7 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | R-005 | security | A client writes malformed notes into the shared map | medium | low | `listNotes` validates each note and skips malformed ones | open |
 | P2-R-002 | technical | Two servers start at once and race on migrations | low | medium | `pg_advisory_lock` around the runner | open |
 | P2-R-003 | technical | A crash drops edits that the debounce has not stored | medium | low | `maxDebounce` 10 s bounds the loss | accepted |
-| P2-R-004 | security | A client grows a stored board without limit | medium | medium | A 4 MiB cap per board (ADR-0016) | mitigated |
+| P2-R-004 | security | A client grows a stored board without limit | medium | medium | An 8 MiB cap per board (ADR-0016, ADR-0139) | mitigated |
 | P25-R-001 | security | Many boards each up to the cap still fill the disk | low | medium | Sign-in limits who can open boards. A quota stays out of scope | open |
 | P2-R-005 | security | A database password lands in the repo | low | high | `trust` auth on a private network with no host port | open |
 | P3-R-001 | technical | The browser and the container see different Keycloak URLs | medium | high | `KC_HOSTNAME` fixes the issuer. `OIDC_JWKS_URL` names the internal host | open |
@@ -22,7 +22,7 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | P30-R-003 | security | A token outlives its owner's account | medium | medium | Every token expires within 90 days, and its owner can revoke it | open |
 | P30-R-004 | operational | An open agent connection stays past its token's expiry | medium | low | A revoke closes it | open |
 | P31-R-001 | security | A REST edit passes the size cap | low | high | The same `createSizeCap` check on a copy, and a test with a small cap | mitigated |
-| P31-R-002 | operational | Copies of a large board per edit load the server | low | medium | 20 requests per second per token, 60 requests and 8 MiB per second per owner (ADR-0096), one working copy per board (ADR-0129), and the 4 MiB cap | mitigated |
+| P31-R-002 | operational | Copies of a large board per edit load the server | low | medium | 20 requests per second per token, 60 requests and 8 MiB per second per owner (ADR-0096), one working copy per board (ADR-0129), and the 8 MiB cap | mitigated |
 | P31-R-003 | operational | Open streams keep boards in memory | medium | low | Revocation closes them. Each stream holds one board | open |
 | P3-R-005 | security | A token stays valid on an open socket after sign-out | medium | low | Tokens expire after 5 minutes. A new socket needs a new token | accepted |
 | P4-R-001 | security | A client claims another person's name on its cursor | medium | high | `beforeHandleAwareness` replaces `user` from the connection context | open |
@@ -33,7 +33,9 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | P74-R-003 | security | A removed person keeps a socket on another server instance | low | medium | A PostgreSQL notice closes it on every instance (ADR-0099) | mitigated |
 | P90-R-001 | security | The server stops or crashes before a removal reaches the voice service, so the person stays in voice while their sign-in lasts | low | medium | Tries until one works, and once more at a clean stop. A crash during the tries loses them, which is a known limit. The owner can repeat the removal. The page of a removed person leaves by itself | open |
 | P90-R-002 | security | A leaked backend secret lets someone issue tickets for any board space | low | high | It reaches only this server and Keycloak, and no log holds it. The service still needs a person's own token for a join | open |
-| P149-R-001 | operational | Versions fill the disk of a server with many large boards | medium | medium | At most 62 versions of up to 4 MiB per board, 60 requests a minute per person, and an erase 30 days after a board is deleted (ADR-0133) | open |
+| P149-R-001 | operational | Versions fill the disk of a server with many large boards | medium | medium | At most 62 versions of up to 8 MiB per board, 60 requests a minute per person, and an erase 30 days after a board is deleted (ADR-0133) | open |
+| P155-R-001 | operational | Templates fill the disk | low | medium | 30 templates of up to 5 MiB per person, and 120 requests a minute (ADR-0139) | mitigated |
+| P155-R-002 | operational | A size check near the 8 MiB cap holds up other boards for a moment | low | medium | The server measures only a board near its cap. A higher cap needs a new measure first (ADR-0139) | open |
 | P150-R-001 | operational | A server is lost with every board on it | low | high | `deploy/production/backup.sh` saves both databases. Only the operator can copy them to another computer (ADR-0134) | open |
 | P150-R-002 | security | A person on a shared computer unticks the choice, and enters with the Keycloak session of the last person | low | medium | The page asks people to sign out. The session ends when the browser closes | accepted |
 

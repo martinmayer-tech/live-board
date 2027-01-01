@@ -955,6 +955,11 @@ textarea:focus-visible {
   margin-right: 6px;
 }
 
+/* The open menu takes the place of the button of the comments. */
+body:has(.share-menu) .comments-toggle {
+  visibility: hidden;
+}
+
 .share-menu {
   z-index: 2;
   position: absolute;
@@ -1096,6 +1101,36 @@ textarea:focus-visible {
   top: 6px;
   right: 6px;
   color: var(--text-muted);
+}
+
+.own-template {
+  display: grid;
+  position: relative;
+}
+
+.own-template .board-remove {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  color: var(--text-muted);
+}
+
+.template-name {
+  display: grid;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.template-name input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
 }
 
 .board-ask {

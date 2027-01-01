@@ -21,6 +21,7 @@ import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
 import { BoardComments, pinned } from "./board-comments.ts";
+import { createTemplateClient } from "./own-templates.ts";
 import { createNoticeClient } from "./board-notices.ts";
 import { BoardPictures, uncachedParts } from "./board-pictures.ts";
 import { addPictures, watchDrops } from "./add-pictures.ts";
@@ -92,6 +93,7 @@ interface BoardProps {
 }
 
 function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: BoardProps) {
+  const templates = useMemo(() => token && createTemplateClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), token), [token]);
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
@@ -137,6 +139,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       setBoardError(null);
       const { editor } = created;
       editor.onPick = session.vote;
+      editor.board = boardIdOf(boardName);
+      editor.onForeign = (from, ids) => pictures.bring(from, ids);
       // Without a sign-in, everyone is the same guest.
       editor.writer = signedIn ? me.name : "";
       session.onView = (seen) => created.follow(seen);
@@ -320,9 +324,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       <div className="overlay" ref={overlayRef} />
       {tools && (
         <>
-          {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} />}
+          {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} templates={templates} />}
           {viewOnly ? <ViewerLinks editor={tools.editor} /> : <StyleBar editor={tools.editor} />}
-          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
+          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
           <FindBar editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
@@ -507,6 +511,11 @@ function SignedInApp({ config }: { config: AuthConfig }) {
     [syncAuth],
   );
 
+  const templates = useMemo(
+    () => (syncAuth ? createTemplateClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.token) : undefined),
+    [syncAuth],
+  );
+
   if (auth.status === "loading") return null;
   if (auth.status === "signed-out") {
     return <SignedOut startedElsewhere={auth.startedElsewhere} signIn={auth.signIn} />;
@@ -514,7 +523,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   if (isHome(hash) && loadBoards && removeBoard) {
     return (
       <>
-        <HomePage load={loadBoards} remove={removeBoard} notices={notices} />
+        <HomePage load={loadBoards} remove={removeBoard} notices={notices} templates={templates} />
         <div className="account-bar" data-testid="account-bar">
           <span data-testid="user-name">{displayName(auth.user)}</span>
           <button type="button" data-testid="sign-out" onClick={auth.signOut}>

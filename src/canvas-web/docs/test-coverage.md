@@ -135,3 +135,11 @@ For 0000152, `src/test-req-001-tables.test.ts`, `src/test-req-002-cards.test.ts`
 For 0000153, `src/test-req-001-mentions.test.ts`, `src/test-req-001-home-and-session-controls.test.ts`, and `e2e-auth/test-req-002-mentions.spec.ts` cover names and notices.
 
 For 0000154, `src/test-req-001-branches.test.ts` and `e2e/test-req-001-mind-maps.spec.ts` cover branches, layouts, and sorted notes.
+
+For 0000155, these tests cover templates, the PDF, and pictures from another board:
+
+- `src/test-req-001-own-templates.test.ts`
+- `src/test-req-002-pdf-file.test.ts`
+- `src/test-req-001-pictures.test.ts`
+- `e2e/test-req-001-pictures-and-files.spec.ts`
+- `e2e-auth/test-req-001-own-templates.spec.ts`
