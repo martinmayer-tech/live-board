@@ -2,7 +2,7 @@
 id: "canvas-web"
 name: "Canvas Web"
 feature: "0000157-quiet-upkeep"
-version: "0.119.0"
+version: "0.120.0"
 status: "active"
 type: "microfrontend"
 domain: "board"

@@ -170,6 +170,27 @@ One row per older state of a board (ADR-0133).
 - Primary key on `id`.
 - `board_versions_board` on `(board, created_at)`.
 
+### Table `board_walks`
+
+One row per recorded walk through a board (ADR-0146).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| id | uuid | no | none | primary key |
+| board | text | no | none | a board name `board:{id}` |
+| title | text | no | none | at most 80 characters |
+| author_id | text | no | none | the account or the guest that recorded it |
+| author | text | no | `''` | the name of that person |
+| length_ms | integer | no | none | at most 300,000 |
+| track | jsonb | no | none | the steps, as `readTrack` of `board-model` reads them |
+| sound_type | text | yes | none | `audio/webm`, `audio/ogg`, or `audio/mp4` |
+| sound | bytea | yes | none | the voice, at most 8 MiB |
+| created_at | timestamptz | no | `now()` | when the server got it |
+
+**Indexes:**
+
+- `board_walks_board` on `(board, created_at)`.
+
 ### Table `board_notices`
 
 One row per comment that a person hasn't seen yet (ADR-0137).
@@ -238,10 +259,11 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 - The pictures of one board weigh at most 200 MiB.
 - A store copies the row that it replaces to `board_versions`, unless the board has an automatic version from the last 5 minutes.
 - A board holds at most 32 automatic versions and 30 named ones.
+- A board holds at most 20 walks. Only the author gives a walk its sound, and only once.
 - A person has at most 100 rows in `board_notices`. A row goes after 30 days, or with its message.
 - A person has at most 30 rows in `personal_templates`, and only they read or delete them.
 - Nobody opens or joins a board with a row in `board_deletions`. The row stays for good.
-- A server erases the state, the archive, the pictures, and the versions of a board 30 days after its deletion.
+- A server erases the state, the archive, the pictures, the versions, and the walks of a board 30 days after its deletion.
 
 ## Migration History
 
@@ -259,3 +281,4 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 | M-010 | 0.10.0 | Create `board_notices` (migration `0009`) | applied | no |
 | M-011 | 0.11.0 | Create `personal_templates` (migration `0010`) | applied | no |
 | M-012 | 0.12.0 | Create `board_links`, and add the role `commenter` (migration `0011`) | applied | no |
+| M-013 | 0.13.0 | Create `board_walks` (migration `0012`) | applied | no |

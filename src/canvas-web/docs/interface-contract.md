@@ -213,6 +213,11 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `turns`, `room`, `music`, `nameless-note` | The pills of turns, of the group, of music, and of hidden names | The activity runs |
 | `show-pointers` | The choice to show the pointers of others | The list of keys is open |
 | `more-emoji`, `emoji-search` | The way to any emoji as a reaction | The bar of words is open |
+| `present`, `present-panel`, `slide-notes`, `notes-field`, `slide-plays` | The list of slides, and what each one holds | Always, and the rest in the open panel |
+| `player-laser`, `player-notes`, `player-everyone`, `speaker` | The red light, the window of the speaker, and the talk for everyone | Frames play |
+| `talk-screen`, `talk-place`, `talk-leave`, `talk-note`, `talk-join` | The talk of someone else, and the way back to it | Someone presents to everyone |
+| `walk`, `walk-record`, `walk-bar`, `walk-pause`, `walk-place`, `walk-pointer` | The recorded walks, and the controls while one records or plays | The panel is open, or a walk runs |
+| `link-code` | The QR code of the open link | The board has one |
 | `grid`, `grid-snap` | The look of the grid, and the choice to snap | The list of keys is open |
 | `guest-door`, `guest-name`, `guest-password`, `guest-enter` | The questions to a visitor of an open link | The link is in the address, and no guest token is |
 | `link-panel`, `open-link`, `save-link`, `close-link`, `copy-link`, `copy-embed` | The form for the open link | The owner opens **Share**. The embed code needs `VITE_EMBED_ORIGINS` |

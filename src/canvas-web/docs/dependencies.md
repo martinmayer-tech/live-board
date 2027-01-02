@@ -19,6 +19,7 @@ summary: "Runtime packages, the sync-server connection, and build and test tools
 | `lucide-static` | 1.98.0 | The build reads its icons and their words (ADR-0144) |
 | `unicode-emoji-json` | 0.9.0 | The build reads the names of emoji (ADR-0144) |
 | `emojilib` | 4.0.3 | The build reads more words for emoji (ADR-0144) |
+| `uqr` | 0.1.3 | The page draws the QR code of a link with it (ADR-0146) |
 | `oidc-client-ts` | 3.5.0 | Signs people in through Keycloak |
 
 ## Services

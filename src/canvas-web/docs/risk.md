@@ -29,6 +29,7 @@ canvas-web carries a medium risk level. The rows come from `plan/_archive/000000
 | P156-R-001 | A page from an older release stays after an update | low | high | The worker asks the network for the page first, and each release has its own copy (ADR-0140) | mitigated |
 | P159-R-003 | Another site frames the page and tricks a person into clicks on it | low | medium | No site can frame it until the operator names one. The build checks each name (ADR-0143) | mitigated |
 | P161-R-001 | A person reads the answers of an open poll, or a hidden name, in the board data | low | low | The page shows neither. Groups trust each other, as for votes (ADR-0145) | accepted |
+| P162-R-001 | A browser can't play the sound that another one recorded | medium | low | The walk plays without its voice, and the page says so (ADR-0146) | open |
 | P90-R-004 | A person opens more than 10 tabs, and the newest has no voice | low | low | The bar says so. The other tabs keep voice | accepted |
 
 Assumption A-001 also applies. Headless Chromium renders WebGL through SwiftShader. If it does not, the end-to-end tests need the PixiJS canvas fallback.

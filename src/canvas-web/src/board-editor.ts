@@ -235,6 +235,11 @@ export class BoardEditor {
   }
 
   /** Opens a bar, or closes the open one and gives the board the keyboard back. */
+  /** Writes some fields of objects by their ids, as one step to undo. */
+  change(patches: ReadonlyMap<string, ItemPatch>): void {
+    if (patches.size) this.step(() => updateItems(this.doc, patches));
+  }
+
   showPanel(panel: BoardState["panel"]): void {
     this.state.set({ panel });
     if (!panel) this.focus();

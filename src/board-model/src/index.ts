@@ -11,7 +11,7 @@ export {
 export type { TextEdit } from "./notes.ts";
 export type { NewNote, Note } from "./notes.ts";
 export {
-  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, LANGUAGES, MAX_CODE_LENGTH, isEmoji, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH, STATUSES,
+  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, LANGUAGES, MAX_CODE_LENGTH, isEmoji, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH, MAX_SPEAKER_NOTES, STATUSES,
 } from "./elements.ts";
 export type { BoardElement, ElementKind, ElementOf, Language, LineHead, NewElement, RouteName, ShapeName, Stamp, Status } from "./elements.ts";
 export {
@@ -39,9 +39,9 @@ export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson, picturesFro
 export { anchorOf, connectorPoints, middleOf, sideToward } from "./connect.ts";
 export {
   BALLOTS_ROOT, MAX_DOTS, SESSION_ROOT, authorMark, castVote, clearTimer, clearVote, closeVote, isPrivate, pauseTimer, readBallots, readSession, runTimer, setLeader,
-  setPrivate, startVote, timeLeft, totalVotes, votesOf,
+  setPrivate, startVote, timeLeft, totalVotes, votesOf, setTalk,
 } from "./session.ts";
-export type { Session, Timer, Vote } from "./session.ts";
+export type { Session, Talk, Timer, Vote } from "./session.ts";
 export {
   ANSWERS_ROOT, MAX_CHOICE_LENGTH, MAX_CHOICES, MAX_OWN_WORDS, MAX_QUESTION_LENGTH, MAX_ROOMS, MAX_TURNS, MUSIC, POLL_KINDS, answerPoll, clearPoll, clearRooms, clearTurns, closePoll, nextTurn, rangeOf,
   readPollResult, roomOf, setMusic, setNameless, shuffled, startPoll, startRooms, startTurns,
@@ -51,6 +51,8 @@ export {
   COMMENTS_ROOT, MAX_COMMENT_LENGTH, MAX_MENTIONS, MAX_THREAD_LENGTH, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread,
 } from "./comments.ts";
 export type { Author, Message, Pin, Thread } from "./comments.ts";
+export { MAX_WALK_MS, MAX_WALK_TITLE, readTrack, walkAt, walkStep, walkTitle } from "./walk.ts";
+export type { WalkStep, WalkTrack } from "./walk.ts";
 export { MAX_ICON_PATH, isIconPath } from "./icon-path.ts";
 export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";

@@ -137,8 +137,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 123 | 0000158-one-address | One address | The proxy of a server can take one address, and CI uses it. | shipped | [#39](https://github.com/martinmayer-tech/live-board/pull/39) |
 | 124 | 0000159-open-links | Open links | A link opens a board to look, comment, or edit, with an end date. A guest needs no account. Members can hold a comment-only role, and other sites can show a board. | shipped | [#40](https://github.com/martinmayer-tech/live-board/pull/40) |
 | 125 | 0000160-more-to-place | More to place | Shapes for flowcharts, BPMN, UML, and networks. Code blocks, tape, icons, and any emoji. Many notes from a list, and a grid. | shipped | [#41](https://github.com/martinmayer-tech/live-board/pull/41) |
-| 126 | 0000161-workshop-activities | Workshop activities | Polls, estimates, a person picker, breakout areas, music, hidden names, hidden cursors, and high fives. | active | pending |
-| 127 | 0000162-present-and-record | Present and record | Frames play as slides with speaker notes, and a person records a walk through the board with their voice. | planned | pending |
+| 126 | 0000161-workshop-activities | Workshop activities | Polls, estimates, a person picker, breakout areas, music, hidden names, hidden cursors, and high fives. | shipped | [#42](https://github.com/martinmayer-tech/live-board/pull/42) |
+| 127 | 0000162-present-and-record | Present and record | Frames play as slides with speaker notes, and a person records a walk through the board with their voice. | active | pending |
 | 128 | 0000163-boards-in-order | Boards in order | Spaces for a group with shared boards and templates, stars, sorting, pictures of boards, a bin, and a search over all boards. | planned | pending |
 | 129 | 0000164-mail-and-activity | Mail and activity | A mention reaches a person by mail, a board text can name a person, and a board shows who did what. | planned | pending |
 | 130 | 0000165-documents | Documents | A document on the board with headings, lists, tasks, and tables, which opens in a wide view and reads Markdown. | planned | pending |
@@ -424,3 +424,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-02T07:39:49Z: 0000160-more-to-place set to active (first planned row).
 - 2027-01-02T08:42:45Z: 0000160-more-to-place set to shipped (PR 41).
 - 2027-01-02T08:42:58Z: 0000161-workshop-activities set to active (first planned row).
+- 2027-01-02T09:22:21Z: 0000161-workshop-activities set to shipped (PR 42).
+- 2027-01-02T09:23:04Z: 0000162-present-and-record set to active (first planned row).

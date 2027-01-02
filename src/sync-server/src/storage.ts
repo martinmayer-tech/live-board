@@ -12,6 +12,7 @@ import { MAX_LISTED_TOKENS, type AgentTokenStore } from "./token-store.ts";
 import { MAX_TEMPLATES, type TemplateStore } from "./templates.ts";
 import { MAX_NOTICES, type Notice, type NoticeStore } from "./notices.ts";
 import { expiredVersions, MAX_NAMED_VERSIONS, VERSION_EVERY_MS, type BoardVersion, type VersionStore } from "./versions.ts";
+import { MAX_WALKS, type WalkStore } from "./walks.ts";
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations/", import.meta.url));
 const MIGRATION_FILE = /^(\d{4})-[a-z0-9-]+\.sql$/;
@@ -47,6 +48,8 @@ export interface BoardStore {
   templates?: TemplateStore;
   /** The open link of each board (ADR-0143). Optional for stores that predate them. */
   links?: LinkStore;
+  /** Recorded walks through each board (ADR-0146). Optional for stores that predate them. */
+  walks?: WalkStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -484,6 +487,50 @@ function postgresNotices(pool: pg.Pool): NoticeStore {
   };
 }
 
+interface WalkRow {
+  id: string;
+  title: string;
+  author_id: string;
+  author: string;
+  length_ms: number;
+  has_sound: boolean;
+  created_at: Date;
+}
+
+function postgresWalks(pool: pg.Pool): WalkStore {
+  return {
+    async list(board) {
+      const { rows } = await pool.query<WalkRow>("SELECT id, title, author_id, author, length_ms, sound IS NOT NULL AS has_sound, created_at FROM board_walks WHERE board = $1 ORDER BY created_at DESC, id", [board]);
+      return rows.map(({ id, title, author_id, author, length_ms, has_sound, created_at }) => ({ id, title, authorId: author_id, author, ms: length_ms, hasSound: has_sound, createdAt: created_at }));
+    },
+    add: (board, { id, title, authorId, author, ms }, track) =>
+      transact(pool, async (client) => {
+        // Parallel adds to one board count one at a time.
+        await lockKey(client, `walks:${board}`);
+        const { rows } = await client.query<{ count: string }>("SELECT count(*) FROM board_walks WHERE board = $1", [board]);
+        if (Number(rows[0]?.count) >= MAX_WALKS) return { commit: false, result: false };
+        await client.query("INSERT INTO board_walks (id, board, title, author_id, author, length_ms, track) VALUES ($1, $2, $3, $4, $5, $6, $7)", [id, board, title, authorId, author, ms, JSON.stringify(track)]);
+        return { commit: true, result: true };
+      }),
+    async track(board, id) {
+      const { rows } = await pool.query<{ track: unknown }>("SELECT track FROM board_walks WHERE board = $1 AND id = $2", [board, id]);
+      return rows[0]?.track ?? null;
+    },
+    async setSound(board, id, authorId, { type, bytes }) {
+      const { rowCount } = await pool.query("UPDATE board_walks SET sound_type = $4, sound = $5 WHERE board = $1 AND id = $2 AND author_id = $3 AND sound IS NULL", [board, id, authorId, type, bytes]);
+      return rowCount === 1;
+    },
+    async sound(board, id) {
+      const { rows } = await pool.query<{ type: string; bytes: Buffer }>("SELECT sound_type AS type, sound AS bytes FROM board_walks WHERE board = $1 AND id = $2 AND sound IS NOT NULL", [board, id]);
+      return rows[0] ?? null;
+    },
+    async remove(board, id, authorId) {
+      const { rowCount } = await pool.query("DELETE FROM board_walks WHERE board = $1 AND id = $2 AND ($3::text IS NULL OR author_id = $3)", [board, id, authorId ?? null]);
+      return rowCount === 1;
+    },
+  };
+}
+
 function postgresTemplates(pool: pg.Pool): TemplateStore {
   return {
     async list(userId) {
@@ -615,6 +662,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("DELETE FROM board_pictures WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_versions WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_notices WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_walks WHERE board = ANY($1)", [boards]);
         return { commit: true, result: boards };
       });
       return names.length;
@@ -626,6 +674,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     notices: postgresNotices(pool),
     templates: postgresTemplates(pool),
     links: postgresLinks(pool),
+    walks: postgresWalks(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

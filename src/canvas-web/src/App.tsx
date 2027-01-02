@@ -45,6 +45,13 @@ import { BoardVoice } from "./board-voice.ts";
 import { screenToWorld, worldToScreen, type Camera, type Point } from "./camera.ts";
 import { createCursorThrottle, CursorLayer, Peers, riseFrom } from "./cursors.ts";
 import { BoardTalk } from "./board-talk.ts";
+import { BoardWalks } from "./board-walks.ts";
+import { createWalkClient } from "./walk-client.ts";
+import { WalkPointer } from "./walk-pointer.ts";
+import { WalkBar } from "./WalkBar.tsx";
+import { PresentPanel } from "./PresentPanel.tsx";
+import { TalkScreen } from "./TalkScreen.tsx";
+import type { Stage } from "./Player.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { centreOf, unionOf } from "./geometry.ts";
 import { mapWasOpen } from "./small-map.ts";
@@ -105,7 +112,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
-  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView; peers: Peers; talk: BoardTalk; onTimeUp: () => void } | null>(null);
+  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView; peers: Peers; talk: BoardTalk; walks: BoardWalks; stage: Stage; onTimeUp: () => void } | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
   const viewOnly = useSyncExternalStore(sync.subscribeViewOnly, sync.viewOnly);
@@ -154,7 +161,22 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
         const frame = session.item(id);
         if (frame) editor.zoomFit([frame]);
       };
-      created.onOwnMove = () => session.state.get().following && session.follow(0);
+      walks = new BoardWalks(createWalkClient(base, boardName, pass), {
+        view: () => created.visible,
+        pointer: () => pointer,
+        show: (seen, cursor) => {
+          if (session.state.get().following) session.follow(0);
+          created.follow(seen);
+          walkPointer.place(cursor, created.currentCamera);
+        },
+        clear: () => walkPointer.place(null, created.currentCamera),
+      });
+      const played = walks;
+      created.onOwnMove = () => {
+        if (session.state.get().following) session.follow(0);
+        played.pause();
+      };
+      const stage = { session, point: (at: Point | null) => created.onPointerWorld?.(at) };
       let covers = "";
       stopSession = session.state.subscribe(() => {
         editor.author = session.author;
@@ -174,7 +196,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       created.setMask(session.mask);
       session.goToRoom();
       editor.showMap(mapWasOpen(() => localStorage));
-      setTools({ editor, session, comments, view: created, peers, talk, onTimeUp: () => music.chime() });
+      setTools({ editor, session, comments, view: created, peers, talk, walks: played, stage, onTimeUp: () => music.chime() });
       editor.onComment = comments.begin;
       editor.mayComment = comments.state.get().through;
       viewThrottle.push({ x: 0, y: 0 });
@@ -251,6 +273,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       created.onCameraChange = () => {
         drawCursors();
         drawVotes();
+        walkPointer.draw(created.currentCamera);
         // The view goes out with the cursor. Without one, it goes out alone.
         share();
         voice.position.cameraMoved();
@@ -283,6 +306,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       setBoardError(BOARD_START_FAILED);
     });
     const layer = new CursorLayer(overlay);
+    const walkPointer = new WalkPointer(overlay);
+    let walks: BoardWalks | undefined;
     const peers = new Peers(sync.provider.awareness);
     const talk = new BoardTalk();
     const music = new BoardMusic();
@@ -355,6 +380,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       stopCursors();
       peers.destroy();
       talk.destroy();
+      walks?.destroy();
       stopVolume();
       stopMusic();
       for (const press of ["pointerdown", "keydown"] as const) window.removeEventListener(press, music.wake);
@@ -381,10 +407,13 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
         <>
           {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} templates={templates} />}
           {viewOnly ? <ViewerLinks editor={tools.editor} /> : <StyleBar editor={tools.editor} />}
-          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={guestToken ? undefined : (file) => startCopy(readTitle(sync.doc), file)} />
+          <ViewBar editor={tools.editor} stage={tools.stage} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={guestToken ? undefined : (file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
           <FindBar editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
+          <PresentPanel editor={tools.editor} walks={tools.walks} />
+          <WalkBar walks={tools.walks} editor={tools.editor} />
+          <TalkScreen editor={tools.editor} pictures={pictures} session={tools.session} peers={tools.peers} />
           <SmallMap editor={tools.editor} peers={tools.peers} />
           <Comments comments={tools.comments} editor={tools.editor} />
           <SessionBar session={tools.session} editor={tools.editor} comments={tools.comments} onTimeUp={tools.onTimeUp}>

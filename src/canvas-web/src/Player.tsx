@@ -1,76 +1,90 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
+import type { BoardSession } from "./board-session.ts";
+import type { Point } from "./camera.ts";
 import { Icon } from "./Icon.tsx";
-import { frameName, framesInOrder, hotspots, screenOf } from "./prototype.ts";
-import { FONT } from "./item-text.ts";
-import { SvgItems } from "./SvgItems.tsx";
+import { NotesWindow } from "./NotesWindow.tsx";
+import { frameName, framesInOrder, slideBeside, slidePlace } from "./prototype.ts";
+import { Light, Slide } from "./Slide.tsx";
 
-/** Shows one frame at a time over the whole window. A press on a linked object opens its frame (ADR-0118). */
-export function Player({ editor, pictures, onClose }: { editor: BoardEditor; pictures: BoardPictures; onClose: () => void }) {
-  // A picture that comes while a frame shows draws it again.
-  useSyncExternalStore(pictures.state.subscribe, () => pictures.state.get().loaded);
+/** What a talk needs beside the board: the people, and a way to send the pointer. */
+export interface Stage {
+  session: BoardSession;
+  /** Sends the place of the pointer to the others, as if it were on the board. */
+  point: (at: Point | null) => void;
+}
+
+/** Shows one frame at a time over the whole window, for this person or for everyone (ADR-0118, ADR-0146). */
+export function Player({ editor, pictures, stage, onClose }: { editor: BoardEditor; pictures: BoardPictures; stage?: Stage | undefined; onClose: () => void }) {
   const { items } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
+  const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const presents = useSyncExternalStore(stage?.session.state.subscribe ?? never, () => stage?.session.presents ?? false);
   const dialog = useRef<HTMLDialogElement>(null);
   const frames = framesInOrder(items);
-  const [start] = useState(() => (frames.find((frame) => editor.state.get().selected.some((item) => item.id === frame.id)) ?? frames[0])?.id ?? "");
+  const [start] = useState(() => (frames.find((frame) => editor.state.get().selected.some((item) => item.id === frame.id)) ?? frames.find(({ skip }) => !skip) ?? frames[0])?.id ?? "");
   /** The frames that led here. The last one shows now. */
   const [trail, setTrail] = useState([start]);
-  const [hint, setHint] = useState(0);
+  const [began] = useState(() => Date.now());
+  const [notes, setNotes] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [laser, setLaser] = useState(false);
+  const [at, setAt] = useState<Point | null>(null);
   useEffect(() => {
     dialog.current?.showModal();
     // The keys work at once, with no ring around the first link.
     dialog.current?.focus();
   }, []);
   // Someone may delete the frame while it plays.
-  const at = Math.max(0, frames.findIndex((frame) => frame.id === trail.at(-1)));
-  const frame = frames[at];
-  const open = (id: string) => {
-    setHint(0);
-    setTrail([...trail, id]);
-  };
-  const turn = (by: number) => {
-    const next = frames[at + by];
-    if (next) open(next.id);
-  };
+  const place = Math.max(0, frames.findIndex((frame) => frame.id === trail.at(-1)));
+  const frame = frames[place];
+  const shown = frame?.id ?? "";
+  useEffect(() => {
+    if (presents && shown) stage?.session.present(shown);
+  }, [stage, presents, shown]);
+  useEffect(() => () => {
+    stage?.session.present("");
+    stage?.point(null);
+  }, [stage]);
+  const [before, after] = [slideBeside(frames, place, -1), slideBeside(frames, place, 1)];
+  const open = (id: string) => setTrail([...trail, id]);
   const back = () => trail.length > 1 && setTrail(trail.slice(0, -1));
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = { ArrowRight: () => turn(1), PageDown: () => turn(1), ArrowLeft: () => turn(-1), PageUp: () => turn(-1), Backspace: back }[e.key];
+  const onKeyDown = (e: Pick<React.KeyboardEvent, "key" | "preventDefault">) => {
+    const [next, previous] = [() => after && open(after.id), () => before && open(before.id)];
+    const step = { ArrowRight: next, PageDown: next, ArrowLeft: previous, PageUp: previous, Backspace: back, l: () => setLaser(!laser) }[e.key];
     if (!step) return;
     e.preventDefault();
     step();
   };
-  const spots = frame ? hotspots(items, frame) : [];
+  const onPoint = (next: Point | null) => {
+    if (laser) setAt(next);
+    if (presents) stage?.point(next);
+  };
+  const everyone = stage && !readOnly;
   return (
     <dialog ref={dialog} className="player" tabIndex={-1} aria-label="Play the frames" data-testid="player" onClose={onClose} onKeyDown={onKeyDown}>
       {frame ? (
-        <svg className="player-screen" viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`} fontFamily={FONT} onClick={() => setHint(hint + 1)} data-testid="player-screen">
-          {/* The inner drawing cuts off what crosses the edge of the frame. */}
-          <svg x={frame.x} y={frame.y} width={frame.w} height={frame.h} viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}>
-            <SvgItems items={screenOf(items, frame)} addressOf={pictures.addressOf} />
-            {spots.map(({ item, to }) => (
-              <rect
-                key={`${item.id}:${hint}`} className={hint ? "hotspot hinted" : "hotspot"} data-testid="hotspot" x={item.x} y={item.y} width={item.w} height={item.h} rx={4} role="button" tabIndex={0} aria-label={`Go to ${frameName(to)}`}
-                onClick={(e) => { e.stopPropagation(); open(to.id); }}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" && e.key !== " ") return;
-                  e.preventDefault();
-                  open(to.id);
-                }}
-              />
-            ))}
-          </svg>
-        </svg>
+        <Slide key={frame.id} items={items} frame={frame} pictures={pictures} onOpen={open} onPoint={onPoint} className={laser ? "player-screen lit" : "player-screen"}>
+          {laser && at && <Light at={at} frame={frame} />}
+        </Slide>
       ) : <p role="status">No frame is left on this board.</p>}
       <div className="player-bar bar" role="toolbar" aria-label="Play the frames">
         <button type="button" className="icon-button" data-testid="player-back" aria-label="Back" title="Back (Backspace)" disabled={trail.length < 2} onClick={back}><Icon name="undo" /></button>
         <span className="bar-line" />
-        <button type="button" className="icon-button" data-testid="player-previous" aria-label="Previous frame" title="Previous frame (left arrow)" disabled={at === 0} onClick={() => turn(-1)}><Icon name="previous" /></button>
-        <span className="player-place" role="status" data-testid="player-place">{frame && `${frameName(frame)} (${at + 1} of ${frames.length})`}</span>
-        <button type="button" className="icon-button" data-testid="player-next" aria-label="Next frame" title="Next frame (right arrow)" disabled={at >= frames.length - 1} onClick={() => turn(1)}><Icon name="next" /></button>
+        <button type="button" className="icon-button" data-testid="player-previous" aria-label="Previous frame" title="Previous frame (left arrow)" disabled={!before} onClick={() => before && open(before.id)}><Icon name="previous" /></button>
+        <span className="player-place" role="status" data-testid="player-place">{frame && `${frameName(frame)} (${slidePlace(frames, frame)})`}</span>
+        <button type="button" className="icon-button" data-testid="player-next" aria-label="Next frame" title="Next frame (right arrow)" disabled={!after} onClick={() => after && open(after.id)}><Icon name="next" /></button>
         <span className="bar-line" />
+        <button type="button" className="icon-button" data-testid="player-laser" aria-label="Red light" title="Red light at the pointer (L)" aria-pressed={laser} onClick={() => setLaser(!laser)}><Icon name="laser" /></button>
+        <button type="button" className="text-button" data-testid="player-notes" aria-pressed={notes} title="Your notes and the next slide, in a window of their own" onClick={() => { setBlocked(false); setNotes(!notes); }}>Notes</button>
+        {everyone && <button type="button" className="text-button" data-testid="player-everyone" aria-pressed={presents} title="Every page shows these slides" onClick={() => stage.session.present(presents ? "" : shown)}>{presents ? "Stop for everyone" : "Show everyone"}</button>}
         <button type="button" className="icon-button" data-testid="player-close" aria-label="Stop" title="Stop (Escape)" onClick={onClose}><Icon name="close" /></button>
       </div>
+      {blocked && <p className="player-message" role="alert">Your browser blocked the window with the notes. Allow windows for this page, and press Notes again.</p>}
+      {notes && frame && (
+        <NotesWindow frame={frame} next={after} items={items} pictures={pictures} began={began} place={slidePlace(frames, frame)} onKeyDown={onKeyDown} onClose={(why) => { setNotes(false); setBlocked(why === "blocked"); }} />
+      )}
     </dialog>
   );
 }
+const never = () => () => undefined;

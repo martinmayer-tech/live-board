@@ -153,3 +153,5 @@ For 0000159, `src/test-req-001-open-links.test.ts` covers the address, the door 
 For 0000160, four files cover the new shapes, the code blocks, the icons and emoji, and the notes and grid: `src/test-req-001-more-shapes.test.ts`, `test-req-002-code-blocks.test.ts`, `test-req-003-icons-and-emoji.test.ts`, and `test-req-004-notes-and-grid.test.ts`. `e2e/test-req-001-more-to-place.spec.ts` holds 5 tests.
 
 For 0000161, `src/test-req-001-activities.test.ts` covers the polls, turns, groups, names, and high fives, and `src/test-req-004-board-music.test.ts` the music. `e2e/test-req-001-activities.spec.ts` holds 3 tests with two browsers.
+
+For 0000162, `src/test-req-001-slides.test.ts` covers the slides, the talk, and the window of the speaker. `src/test-req-003-walks.test.ts` covers the recorded walks. `e2e/test-req-001-present-and-record.spec.ts` holds 4 tests, one with a test microphone.

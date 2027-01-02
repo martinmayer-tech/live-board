@@ -66,7 +66,7 @@ function pickerLists(): Plugin {
     name: "picker-lists",
     // The licences of the lists ask that their words go along.
     generateBundle() {
-      const source = ["lucide-static", "unicode-emoji-json", "emojilib"].map((name) => `${name}\n\n${readFileSync(new URL(`node_modules/${name}/LICENSE`, import.meta.url), "utf8")}`).join("\n\n");
+      const source = ["lucide-static", "unicode-emoji-json", "emojilib", "uqr"].map((name) => `${name}\n\n${readFileSync(new URL(`node_modules/${name}/LICENSE`, import.meta.url), "utf8")}`).join("\n\n");
       this.emitFile({ type: "asset", fileName: "assets/picker-licences.txt", source });
     },
     resolveId: (id) => (Object.hasOwn(lists, id) ? `\0${id}` : undefined),

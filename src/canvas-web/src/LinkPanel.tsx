@@ -1,3 +1,4 @@
+import { encode } from "uqr";
 import { useEffect, useState } from "react";
 import type { BoardLink, GivenRole, MemberClient } from "./board-members.ts";
 import { embedCode, openLink } from "./board-name.ts";
@@ -21,6 +22,21 @@ interface LinkPanelProps {
 }
 
 /** Opens the board to everyone with a link, for its owner (ADR-0143). */
+/** The address as a code that a phone reads from a screen. The page draws it, so no other service learns the link (ADR-0146). */
+export function LinkCode({ address }: { address: string }) {
+  const { size, data } = encode(address, { ecc: "M", border: 4 });
+  const path = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : []))).join("");
+  return (
+    <details className="link-code" data-testid="link-code">
+      <summary>Show a QR code</summary>
+      <svg role="img" aria-label="QR code of the link" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
+        <rect width={size} height={size} fill="#fff" />
+        <path d={path} fill="#000" />
+      </svg>
+    </details>
+  );
+}
+
 export function LinkPanel({ client, boardName, canEmbed }: LinkPanelProps) {
   const [link, setLink] = useState<BoardLink | null | undefined>(undefined);
   const [role, setRole] = useState<GivenRole>("viewer");
@@ -57,6 +73,7 @@ export function LinkPanel({ client, boardName, canEmbed }: LinkPanelProps) {
       {address && (
         <>
           <code data-testid="open-link">{address}</code>
+          <LinkCode address={address} />
           <button type="button" data-testid="copy-link" onClick={() => copy(address)}>Copy the link</button>{" "}
           {canEmbed && <button type="button" data-testid="copy-embed" title="HTML that shows this board on another site" onClick={() => copy(embedCode(address))}>Copy the embed code</button>}
         </>

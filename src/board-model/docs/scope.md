@@ -30,6 +30,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - The layout of boxes and links, for flowcharts and for any board (0000154).
 - Code blocks, icons, and the rule for their path data (0000160).
 - Polls, turns, groups, music, and work without names (0000161).
+- Slides with notes, a talk for everyone, and the rules of a recorded walk (0000162).
 
 ## Out of scope
 
