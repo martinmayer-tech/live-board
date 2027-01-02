@@ -13,7 +13,7 @@
     "soak": "vitest run --config vitest.soak.config.ts"
   },
   "dependencies": {
-    "@hocuspocus/extension-database": "4.10.0",
+    "@hocuspocus/extension-database": "4.11.0",
     "@hocuspocus/server": "4.10.0",
     "board-model": "workspace:*",
     "jose": "6.3.1",
