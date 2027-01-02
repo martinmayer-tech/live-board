@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { SpaceEntry } from "./home-client.ts";
 import { Icon } from "./Icon.tsx";
 import { OwnTemplates } from "./OwnTemplates.tsx";
 import type { TemplateClient } from "./own-templates.ts";
@@ -22,7 +23,21 @@ interface GalleryProps {
 export function TemplateGallery({ onPick, onClose, onDiagram, own }: GalleryProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
+  const [spaces, setSpaces] = useState<readonly SpaceEntry[]>([]);
   useEffect(() => dialog.current?.showModal(), []);
+  const client = own?.client;
+  useEffect(() => {
+    let active = true;
+    // Without this list, the gallery still has the other templates.
+    client?.spaces().then((found) => active && setSpaces(found), () => undefined);
+    return () => void (active = false);
+  }, [client]);
+  // Each client stays the same while the gallery is open, so a list loads once.
+  const shelves = useMemo(() => (client ? spaces.map(({ id, name, role }) => ({ id, name, client: client.ofSpace(id), mayRemove: role === "owner" || role === "member" })) : []), [client, spaces]);
+  const pickFile = (name: string, file: string) => {
+    onClose();
+    own?.onPick(name, file);
+  };
   const found = findTemplates(search);
   const pick = (template: Template) => {
     onClose();
@@ -39,14 +54,8 @@ export function TemplateGallery({ onPick, onClose, onDiagram, own }: GalleryProp
             <Icon name="close" />
           </button>
         </header>
-        {own && (
-          <OwnTemplates
-            client={own.client} search={search} onPick={(name, file) => {
-              onClose();
-              own.onPick(name, file);
-            }}
-          />
-        )}
+        {own && <OwnTemplates client={own.client} search={search} onPick={pickFile} />}
+        {shelves.map((shelf) => <OwnTemplates key={shelf.id} client={shelf.client} title={`From ${shelf.name}`} mayRemove={shelf.mayRemove} search={search} onPick={pickFile} />)}
         {found.length === 0 && <p role="status">No template matches. Try another word.</p>}
         {TEMPLATE_GROUPS.map((group) => {
           const list = found.filter((template) => template.group === group);

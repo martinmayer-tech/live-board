@@ -39,6 +39,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Audio and voice states.
 - Storing or transmitting documents.
 - Rendering.
+- The sketch and the words of a board, for lists and a search (0000163).
 
 ## Deferred
 

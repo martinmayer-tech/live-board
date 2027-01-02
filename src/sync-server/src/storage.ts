@@ -3,11 +3,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import type { Logger } from "pino";
+import type { Digest, Sketch } from "board-model";
 import type { AgentAccess, AgentTokenRecord } from "./agent-tokens.ts";
 import type { BoardLink, LinkStore } from "./links.ts";
-import { canWrite, MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
+import { canWrite, MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardMember, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
+import { MAX_OWNED_SPACES, MAX_SPACE_BOARDS, MAX_SPACE_MEMBERS, templateKey, type SpaceStore, type StarStore } from "./spaces.ts";
 import { MAX_LISTED_TOKENS, type AgentTokenStore } from "./token-store.ts";
 import { MAX_TEMPLATES, type TemplateStore } from "./templates.ts";
 import { MAX_NOTICES, type Notice, type NoticeStore } from "./notices.ts";
@@ -22,15 +24,32 @@ const MIGRATION_LOCK_KEY = 7_340_021;
 export interface BoardSummary {
   title: string;
   updatedAt: Date;
+  /** Missing until the board gets its first store since ADR-0147. */
+  sketch?: Sketch;
+}
+
+/** A board that holds the words of a search. */
+export interface BoardWords {
+  name: string;
+  title: string;
+  words: string;
+  /** The id of the object of each line of `words`. */
+  items: string;
 }
 
 /** The PostgreSQL store for board state, board members, pictures, and agent token records. `sync-server` owns every table. */
 export interface BoardStore {
   fetch(name: string): Promise<Uint8Array | null>;
   /** `title` is the title inside the state, for a list that opens no board (ADR-0121). */
-  store(name: string, state: Uint8Array, title?: string): Promise<void>;
+  store(name: string, state: Uint8Array, title?: string, digest?: Digest): Promise<void>;
   /** The title and the last change of each stored board. Optional for stores that predate titles. */
   summaries?(names: readonly string[]): Promise<Map<string, BoardSummary>>;
+  /** The boards of the list whose title and objects hold every word, the last changed first (ADR-0147). `words` are in lower case. */
+  search?(names: readonly string[], words: readonly string[], limit: number): Promise<BoardWords[]>;
+  /** The name of a stored board without a digest, or null. */
+  undigested?(): Promise<string | null>;
+  /** Gives a board without a digest its first one. */
+  setDigest?(name: string, digest: Digest): Promise<void>;
   /** Archives `oldState` and stores `newState` in one transaction (ADR-0078). Optional for stores that predate resets. */
   reset?(name: string, oldState: Uint8Array, newState: Uint8Array): Promise<void>;
   /** Erases what is left of the boards that people deleted before a time, and returns their number (ADR-0125). Optional for stores that predate it. */
@@ -50,6 +69,9 @@ export interface BoardStore {
   links?: LinkStore;
   /** Recorded walks through each board (ADR-0146). Optional for stores that predate them. */
   walks?: WalkStore;
+  /** Groups with shared boards (ADR-0147). Optional for stores that predate them. */
+  spaces?: SpaceStore;
+  stars?: StarStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -174,9 +196,9 @@ async function lockKey(client: pg.PoolClient, key: string): Promise<void> {
 }
 
 function postgresMembership(pool: pg.Pool): MembershipStore {
-  const roleSql = "SELECT role FROM board_members WHERE board = $1 AND user_id = $2";
+  // The view adds the people of the space of a board (ADR-0147).
   const role = async (board: string, userId: string): Promise<BoardRole | null> => {
-    const result = await pool.query<{ role: BoardRole }>(roleSql, [board, userId]);
+    const result = await pool.query<{ role: BoardRole }>("SELECT role FROM board_access WHERE board = $1 AND user_id = $2", [board, userId]);
     return result.rows[0]?.role ?? null;
   };
   return {
@@ -210,15 +232,19 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
       return row.user_id === person.userId ? row.role : "not-a-member";
     },
     async rolesOf(userId, boards) {
-      const result = await pool.query<{ board: string; role: BoardRole }>("SELECT board, role FROM board_members WHERE user_id = $1 AND board = ANY($2)", [
+      const result = await pool.query<{ board: string; role: BoardRole }>("SELECT board, role FROM board_access WHERE user_id = $1 AND board = ANY($2)", [
         userId,
         boards,
       ]);
       return new Map(result.rows.map((row) => [row.board, row.role]));
     },
     async boardsOf(userId) {
-      const result = await pool.query<{ board: string; role: BoardRole }>("SELECT board, role FROM board_members WHERE user_id = $1 ORDER BY added_at DESC, board", [userId]);
-      return result.rows;
+      const result = await pool.query<{ board: string; role: BoardRole; space: string | null }>("SELECT board, role, space FROM board_access WHERE user_id = $1 ORDER BY added_at DESC, board", [userId]);
+      return result.rows.map(({ board, role: own, space }) => ({ board, role: own, ...(space === null ? {} : { space }) }));
+    },
+    async ownersOf(boards) {
+      const { rows } = await pool.query<{ board: string; name: string }>("SELECT board, name FROM board_members WHERE role = 'owner' AND board = ANY($1)", [boards]);
+      return new Map(rows.map(({ board, name }) => [board, name]));
     },
     async setRole(board, userId, role) {
       // One statement, so the notice goes out exactly when the change commits (ADR-0099).
@@ -250,11 +276,8 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
       });
     },
     async list(board) {
-      const result = await pool.query<{ user_id: string; name: string; role: BoardRole; added_at: Date }>(
-        "SELECT user_id, name, role, added_at FROM board_members WHERE board = $1 ORDER BY (role = 'owner') DESC, added_at, user_id",
-        [board],
-      );
-      return result.rows.map((row) => ({ userId: row.user_id, name: row.name, role: row.role, addedAt: row.added_at }));
+      const { rows } = await pool.query<PersonRow>("SELECT user_id, name, role, added_at, space FROM board_access WHERE board = $1 ORDER BY (role = 'owner') DESC, added_at, user_id", [board]);
+      return rows.map(personOf);
     },
     remove(board, userId) {
       return transact(pool, async (client) => {
@@ -272,14 +295,49 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         await lockKey(client, board);
         const owner = await client.query("SELECT 1 FROM board_members WHERE board = $1 AND user_id = $2 AND role = 'owner'", [board, ownerId]);
         if (owner.rowCount !== 1) return { commit: false, result: null };
-        await client.query("INSERT INTO board_deletions (board, deleted_by) VALUES ($1, $2) ON CONFLICT DO NOTHING", [board, ownerId]);
+        const former = await client.query<{ user_id: string }>("SELECT user_id FROM board_access WHERE board = $1", [board]);
+        // The record keeps the people and the space, so the board can come back whole (ADR-0147).
+        await client.query(
+          `INSERT INTO board_deletions (board, deleted_by, people, space)
+           SELECT $1, $2, (SELECT jsonb_agg(m) FROM board_members m WHERE board = $1), (SELECT space FROM space_boards WHERE board = $1) ON CONFLICT DO NOTHING`,
+          [board, ownerId],
+        );
+        await client.query("DELETE FROM space_boards WHERE board = $1", [board]);
         await client.query("DELETE FROM board_invites WHERE board = $1", [board]);
         await client.query("DELETE FROM board_links WHERE board = $1", [board]);
         await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, link: true })]);
-        const former = await client.query<{ user_id: string }>("DELETE FROM board_members WHERE board = $1 RETURNING user_id", [board]);
+        await client.query("DELETE FROM board_members WHERE board = $1", [board]);
         const userIds = former.rows.map((row) => row.user_id);
         for (const userId of userIds) await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, userId })]);
         return { commit: true, result: userIds };
+      });
+    },
+    async deletedBy(userId) {
+      const { rows } = await pool.query<{ board: string; deleted_at: Date }>("SELECT board, deleted_at FROM board_deletions WHERE deleted_by = $1 AND purged_at IS NULL ORDER BY deleted_at DESC, board", [userId]);
+      return rows.map(({ board, deleted_at }) => ({ board, deletedAt: deleted_at }));
+    },
+    restore(board, ownerId) {
+      return transact<boolean | "too-many-boards">(pool, async (client) => {
+        await lockKey(client, ownerId);
+        await lockKey(client, board);
+        const gone = await client.query<{ people: PersonRow[] | null; space: string | null }>("DELETE FROM board_deletions WHERE board = $1 AND deleted_by = $2 AND purged_at IS NULL RETURNING people, space", [board, ownerId]);
+        const record = gone.rows[0];
+        if (!record) return { commit: false, result: false };
+        const owned = await client.query<{ count: string }>("SELECT count(*) FROM board_members WHERE user_id = $1 AND role = 'owner'", [ownerId]);
+        if (Number(owned.rows[0]?.count) >= MAX_OWNED_BOARDS) return { commit: false, result: "too-many-boards" };
+        // A record from before ADR-0147 names nobody but the owner.
+        const people = record.people ?? [{ user_id: ownerId, name: "", role: "owner", added_at: new Date() }];
+        for (const { user_id, name, role: own, added_at } of people) {
+          await client.query("INSERT INTO board_members (board, user_id, name, role, added_at) VALUES ($1, $2, $3, $4, $5)", [board, user_id, name, own, added_at]);
+        }
+        if (record.space) {
+          await client.query(
+            `INSERT INTO space_boards (board, space) SELECT $1, id FROM spaces
+             WHERE id = $2 AND (SELECT count(*) FROM space_boards WHERE space = $2) < $3`,
+            [board, record.space, MAX_SPACE_BOARDS],
+          );
+        }
+        return { commit: true, result: true };
       });
     },
     createInvite(board, codeHash, expiresAt, role = "member") {
@@ -298,7 +356,7 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
     acceptInvite(board, codeHash, person) {
       return transact<BoardRole | "invite-invalid" | "board-full">(pool, async (client) => {
         await lockKey(client, board);
-        const known = await client.query<{ role: BoardRole }>(roleSql, [board, person.userId]);
+        const known = await client.query<{ role: BoardRole }>("SELECT role FROM board_members WHERE board = $1 AND user_id = $2", [board, person.userId]);
         if (known.rows[0]) return { commit: false, result: known.rows[0].role };
         const used = await client.query<{ role: GivenRole }>("DELETE FROM board_invites WHERE code_hash = $1 AND board = $2 AND expires_at > $3 RETURNING role", [
           codeHash,
@@ -320,6 +378,135 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         ]);
         return { commit: true, result: given };
       });
+    },
+  };
+}
+
+type SpaceRow = { id: string; name: string; role: BoardRole };
+interface PersonRow {
+  user_id: string;
+  name: string;
+  role: BoardRole;
+  added_at: Date;
+  space?: string | null;
+}
+const personOf = ({ user_id, name, role, added_at, space }: PersonRow): BoardMember => ({ userId: user_id, name, role, addedAt: added_at, ...(space ? { space } : {}) });
+
+/** Every server checks its open connections again, since a space can change many boards at once (ADR-0147). */
+const noticeSpaces = (client: Pick<pg.PoolClient, "query">) => client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ spaces: true })]);
+
+function postgresSpaces(pool: pg.Pool): SpaceStore {
+  const countOf = async (client: pg.PoolClient, sql: string, key: string) => Number((await client.query<{ count: string }>(sql, [key])).rows[0]?.count);
+  const owned = (client: pg.PoolClient, userId: string) => countOf(client, "SELECT count(*) FROM space_members WHERE user_id = $1 AND role = 'owner'", userId);
+  return {
+    create: (id, name, person) =>
+      transact(pool, async (client) => {
+        await lockKey(client, `spaces:${person.userId}`);
+        if ((await owned(client, person.userId)) >= MAX_OWNED_SPACES) return { commit: false, result: false };
+        await client.query("INSERT INTO spaces (id, name) VALUES ($1, $2)", [id, name]);
+        await client.query("INSERT INTO space_members (space, user_id, name, role) VALUES ($1, $2, $3, 'owner')", [id, person.userId, memberName(person.name)]);
+        return { commit: true, result: true };
+      }),
+    async list(userId) {
+      return (await pool.query<SpaceRow>("SELECT id, s.name, role FROM spaces s JOIN space_members m ON m.space = s.id WHERE user_id = $1 ORDER BY lower(s.name), id", [userId])).rows;
+    },
+    async get(id, userId) {
+      return (await pool.query<SpaceRow>("SELECT id, s.name, role FROM spaces s JOIN space_members m ON m.space = s.id WHERE id = $1 AND user_id = $2", [id, userId])).rows[0] ?? null;
+    },
+    async rename(id, name) {
+      await pool.query("UPDATE spaces SET name = $2 WHERE id = $1", [id, name]);
+    },
+    remove: (id) =>
+      transact(pool, async (client) => {
+        await client.query("DELETE FROM personal_templates WHERE user_id = $1", [templateKey(id)]);
+        await client.query("DELETE FROM spaces WHERE id = $1", [id]);
+        await noticeSpaces(client);
+        return { commit: true, result: undefined };
+      }),
+    async people(id) {
+      return (await pool.query<PersonRow>("SELECT user_id, name, role, added_at FROM space_members WHERE space = $1 ORDER BY (role = 'owner') DESC, added_at, user_id", [id])).rows.map(personOf);
+    },
+    setRole: (id, userId, role) =>
+      transact(pool, async (client) => {
+        const { rowCount } = await client.query("UPDATE space_members SET role = $3 WHERE space = $1 AND user_id = $2 AND role <> 'owner'", [id, userId, role]);
+        await noticeSpaces(client);
+        return { commit: rowCount === 1, result: rowCount === 1 };
+      }),
+    transfer: (id, ownerId, userId) =>
+      transact<"done" | "not-found" | "too-many-spaces">(pool, async (client) => {
+        await lockKey(client, `spaces:${userId}`);
+        if ((await owned(client, userId)) >= MAX_OWNED_SPACES) return { commit: false, result: "too-many-spaces" };
+        // The unique owner index allows one owner at each moment, so the old one steps back first.
+        const before = await client.query("UPDATE space_members SET role = 'member' WHERE space = $1 AND user_id = $2 AND role = 'owner'", [id, ownerId]);
+        const after = await client.query("UPDATE space_members SET role = 'owner' WHERE space = $1 AND user_id = $2 AND user_id <> $3", [id, userId, ownerId]);
+        if (before.rowCount !== 1 || after.rowCount !== 1) return { commit: false, result: "not-found" };
+        await noticeSpaces(client);
+        return { commit: true, result: "done" };
+      }),
+    leave: (id, userId) =>
+      transact(pool, async (client) => {
+        await lockKey(client, `space:${id}`);
+        const { rowCount } = await client.query("DELETE FROM space_members WHERE space = $1 AND user_id = $2 AND role <> 'owner'", [id, userId]);
+        await client.query("DELETE FROM space_invites WHERE space = $1", [id]);
+        await noticeSpaces(client);
+        return { commit: rowCount === 1, result: rowCount === 1 };
+      }),
+    invite: (id, codeHash, role, expiresAt) =>
+      transact(pool, async (client) => {
+        await lockKey(client, `space:${id}`);
+        await client.query("DELETE FROM space_invites WHERE space = $1 AND expires_at <= $2", [id, new Date()]);
+        if ((await countOf(client, "SELECT count(*) FROM space_invites WHERE space = $1", id)) >= MAX_OPEN_INVITES) return { commit: false, result: false };
+        await client.query("INSERT INTO space_invites (code_hash, space, role, expires_at) VALUES ($1, $2, $3, $4)", [codeHash, id, role, expiresAt]);
+        return { commit: true, result: true };
+      }),
+    async cancelInvites(id) {
+      await pool.query("DELETE FROM space_invites WHERE space = $1", [id]);
+    },
+    join: (id, codeHash, person) =>
+      transact<BoardRole | "invite-invalid" | "space-full">(pool, async (client) => {
+        await lockKey(client, `space:${id}`);
+        const known = (await client.query<{ role: BoardRole }>("SELECT role FROM space_members WHERE space = $1 AND user_id = $2", [id, person.userId])).rows[0];
+        if (known) return { commit: false, result: known.role };
+        const used = await client.query<{ role: GivenRole }>("DELETE FROM space_invites WHERE code_hash = $1 AND space = $2 AND expires_at > $3 RETURNING role", [codeHash, id, new Date()]);
+        const given = used.rows[0]?.role;
+        if (!given) return { commit: false, result: "invite-invalid" };
+        // The rollback keeps the invite open, so a full space doesn't spend it.
+        if ((await countOf(client, "SELECT count(*) FROM space_members WHERE space = $1", id)) >= MAX_SPACE_MEMBERS) return { commit: false, result: "space-full" };
+        await client.query("INSERT INTO space_members (space, user_id, name, role) VALUES ($1, $2, $3, $4)", [id, person.userId, memberName(person.name), given]);
+        await noticeSpaces(client);
+        return { commit: true, result: given };
+      }),
+    async boardsFor(userId) {
+      const { rows } = await pool.query<{ board: string; space: string }>("SELECT board, b.space FROM space_boards b JOIN space_members m ON m.space = b.space WHERE user_id = $1", [userId]);
+      return new Map(rows.map(({ board, space }) => [board, space]));
+    },
+    addBoard: (id, board) =>
+      transact(pool, async (client) => {
+        await lockKey(client, `space:${id}`);
+        const { rows } = await client.query<{ count: string }>("SELECT count(*) FROM space_boards WHERE space = $1 AND board <> $2", [id, board]);
+        // The space or the board may have gone while the route checked both.
+        const whole = await client.query("SELECT 1 FROM spaces WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM board_deletions WHERE board = $2)", [id, board]);
+        if (Number(rows[0]?.count) >= MAX_SPACE_BOARDS || whole.rowCount !== 1) return { commit: false, result: false };
+        await client.query("INSERT INTO space_boards (board, space) VALUES ($1, $2) ON CONFLICT (board) DO UPDATE SET space = $2, added_at = now()", [board, id]);
+        await noticeSpaces(client);
+        return { commit: true, result: true };
+      }),
+    dropBoard: (id, board) =>
+      transact(pool, async (client) => {
+        const { rowCount } = await client.query("DELETE FROM space_boards WHERE space = $1 AND board = $2", [id, board]);
+        await noticeSpaces(client);
+        return { commit: rowCount === 1, result: rowCount === 1 };
+      }),
+  };
+}
+
+function postgresStars(pool: pg.Pool): StarStore {
+  return {
+    async of(userId) {
+      return new Set((await pool.query<{ board: string }>("SELECT board FROM board_stars WHERE user_id = $1", [userId])).rows.map(({ board }) => board));
+    },
+    async set(userId, board, on) {
+      await pool.query(on ? "INSERT INTO board_stars (user_id, board) VALUES ($1, $2) ON CONFLICT DO NOTHING" : "DELETE FROM board_stars WHERE user_id = $1 AND board = $2", [userId, board]);
     },
   };
 }
@@ -612,14 +799,15 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     await pool.end();
     throw err;
   }
-  const storeSql = `INSERT INTO board_documents (name, state, updated_at, title) VALUES ($1, $2, now(), COALESCE($3::text, ''))
-         ON CONFLICT (name) DO UPDATE SET state = EXCLUDED.state, updated_at = now(), title = COALESCE($3::text, board_documents.title)`;
+  const storeSql = `INSERT INTO board_documents (name, state, updated_at, title, sketch, words, word_items) VALUES ($1, $2, now(), COALESCE($3::text, ''), $4::jsonb, $5::text, $6::text)
+         ON CONFLICT (name) DO UPDATE SET state = EXCLUDED.state, updated_at = now(), title = COALESCE($3::text, board_documents.title),
+           sketch = COALESCE($4::jsonb, board_documents.sketch), words = COALESCE($5::text, board_documents.words), word_items = COALESCE($6::text, board_documents.word_items)`;
   // One statement sees the row as it was before, so the version holds what this store replaces (ADR-0133).
   const storeAndKeepSql = `WITH kept AS (
       INSERT INTO board_versions (board, state, created_at)
       SELECT name, state, updated_at FROM board_documents AS d
       WHERE name = $1 AND NOT EXISTS (
-        SELECT 1 FROM board_versions WHERE board = $1 AND name = '' AND created_at > d.updated_at - $4 * interval '1 millisecond'
+        SELECT 1 FROM board_versions WHERE board = $1 AND name = '' AND created_at > d.updated_at - $7 * interval '1 millisecond'
       ) RETURNING id
     ) ${storeSql} RETURNING (SELECT count(*) FROM kept) AS kept`;
   return {
@@ -628,14 +816,30 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
       const row = result.rows[0];
       return row ? new Uint8Array(row.state) : null;
     },
-    async store(name, state, title) {
-      const { rows } = await pool.query<{ kept: string }>(storeAndKeepSql, [name, Buffer.from(state), title ?? null, VERSION_EVERY_MS]);
+    async store(name, state, title, digest) {
+      const { rows } = await pool.query<{ kept: string }>(storeAndKeepSql, [name, Buffer.from(state), title ?? null, digest ? JSON.stringify(digest.sketch) : null, digest?.words ?? null, digest?.items ?? null, VERSION_EVERY_MS]);
       // The board is safe by now. Versions that stay too long go with the next one.
       if (rows[0]?.kept === "1") await trimVersions(pool, name).catch((err: unknown) => logger.warn({ err, documentName: name }, "old versions stay"));
     },
     async summaries(names) {
-      const result = await pool.query<{ name: string; title: string; updated_at: Date }>("SELECT name, title, updated_at FROM board_documents WHERE name = ANY($1)", [names]);
-      return new Map(result.rows.map((row) => [row.name, { title: row.title, updatedAt: row.updated_at }]));
+      const result = await pool.query<{ name: string; title: string; updated_at: Date; sketch: Sketch | null }>("SELECT name, title, updated_at, sketch FROM board_documents WHERE name = ANY($1)", [names]);
+      return new Map(result.rows.map((row) => [row.name, { title: row.title, updatedAt: row.updated_at, ...(row.sketch ? { sketch: row.sketch } : {}) }]));
+    },
+    async search(names, words, limit) {
+      // `position` takes each word as it is, so no sign of a person acts as a pattern.
+      const { rows } = await pool.query<BoardWords>(
+        `SELECT name, title, COALESCE(words, '') AS words, COALESCE(word_items, '') AS items FROM board_documents
+         WHERE name = ANY($1) AND (SELECT bool_and(position(word IN lower(title || ' ' || COALESCE(words, ''))) > 0) FROM unnest($2::text[]) AS word)
+         ORDER BY updated_at DESC LIMIT $3`,
+        [names, words, limit],
+      );
+      return rows;
+    },
+    async undigested() {
+      return (await pool.query<{ name: string }>("SELECT name FROM board_documents WHERE words IS NULL LIMIT 1")).rows[0]?.name ?? null;
+    },
+    async setDigest(name, digest) {
+      await pool.query("UPDATE board_documents SET sketch = $2, words = $3, word_items = $4 WHERE name = $1 AND words IS NULL", [name, JSON.stringify(digest.sketch), digest.words, digest.items]);
     },
     async reset(name, oldState, newState) {
       // The archive and the new state commit together, or neither does.
@@ -644,7 +848,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("BEGIN");
         await client.query("INSERT INTO board_history_archive (name, state) VALUES ($1, $2)", [name, Buffer.from(oldState)]);
         await client.query(TRIM_ARCHIVE_SQL, [name]);
-        await client.query(storeSql, [name, Buffer.from(newState), null]);
+        await client.query(storeSql, [name, Buffer.from(newState), null, null, null, null]);
         await client.query("COMMIT");
       } catch (err) {
         await client.query("ROLLBACK").catch(() => undefined);
@@ -655,7 +859,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     },
     async purge(before) {
       const names = await transact(pool, async (client) => {
-        const due = await client.query<{ board: string }>("UPDATE board_deletions SET purged_at = now() WHERE purged_at IS NULL AND deleted_at < $1 RETURNING board", [before]);
+        const due = await client.query<{ board: string }>("UPDATE board_deletions SET purged_at = now(), people = NULL, space = NULL WHERE purged_at IS NULL AND deleted_at < $1 RETURNING board", [before]);
         const boards = due.rows.map((row) => row.board);
         await client.query("DELETE FROM board_documents WHERE name = ANY($1)", [boards]);
         await client.query("DELETE FROM board_history_archive WHERE name = ANY($1)", [boards]);
@@ -663,6 +867,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("DELETE FROM board_versions WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_notices WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_walks WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_stars WHERE board = ANY($1)", [boards]);
         return { commit: true, result: boards };
       });
       return names.length;
@@ -675,6 +880,8 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     templates: postgresTemplates(pool),
     links: postgresLinks(pool),
     walks: postgresWalks(pool),
+    spaces: postgresSpaces(pool),
+    stars: postgresStars(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

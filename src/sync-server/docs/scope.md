@@ -39,6 +39,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - Note deletion.
 - Roles other than owner, member, commenter, and viewer.
 - Rendering the board.
+- Spaces, stars, the bin, and the search over boards (0000163).
 
 ## Deferred
 

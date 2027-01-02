@@ -33,7 +33,8 @@ export function MemberList({ role, members, onRemove, onRole, onHandOver }: Memb
           {member.name || member.userId}
           {member.role === "owner" && " (owner)"}
           {role !== "owner" && (member.role === "viewer" || member.role === "commenter") && ` (${roleLabel(member.role).toLowerCase()})`}{" "}
-          {role === "owner" && member.role !== "owner" && (
+          {member.space && "(through the space)"}
+          {role === "owner" && member.role !== "owner" && !member.space && (
             <>
               <RoleChoice label={`Role of ${member.name || member.userId}`} value={member.role} onChange={(next) => onRole(member.userId, next)} />{" "}
               <button type="button" onClick={() => onRemove(member.userId)}>

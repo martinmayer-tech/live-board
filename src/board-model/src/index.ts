@@ -58,6 +58,8 @@ export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";
 export { AGENT_KINDS, addFacts, changeFacts, factsOf, fieldsOfKind, listFacts, listOpenNotes } from "./facts.ts";
 export type { FactsChange, ItemFacts } from "./facts.ts";
+export { MAX_MARKS, MAX_WORDS, SKETCH_SIZE, digestOf, placesOf } from "./digest.ts";
+export type { Digest, Mark, Sketch } from "./digest.ts";
 export { isStyled, linksIn, parseText, plainText } from "./rich-text.ts";
 export type { TextLine, TextRun } from "./rich-text.ts";
 export { MAX_TAGS, MAX_TAG_LENGTH, joinTags, tagsOf } from "./tags.ts";

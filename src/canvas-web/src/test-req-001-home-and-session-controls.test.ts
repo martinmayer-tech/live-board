@@ -333,7 +333,7 @@ describe("req-001-home-and-session-controls: the home page", () => {
   });
 
   it("0000143 REQ-001 AC-1 to AC-3: asks before a board goes, and keeps it after a failure", async () => {
-    const local = { id: "c-3", title: "Local", at: 5 };
+    const local = { id: "c-3", title: "Local", at: -1 };
     const remove = vi.fn<(board: BoardEntry) => Promise<void>>().mockRejectedValueOnce(new Error("down")).mockResolvedValue();
     const home = await open(() => Promise.resolve([...boards, local]), remove);
     const buttons = () => home.all((props) => props["data-testid"] === "board-remove");

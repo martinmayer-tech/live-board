@@ -12,9 +12,10 @@ interface CardProps {
   client: TemplateClient;
   onPick: (name: string, file: string) => void;
   onRemoved: () => void;
+  mayRemove: boolean;
 }
 
-function OwnCard({ template: { id, name }, client, onPick, onRemoved }: CardProps) {
+function OwnCard({ template: { id, name }, client, onPick, onRemoved, mayRemove }: CardProps) {
   const [file, setFile] = useState<{ text: string; items: BoardItem[] } | null>(null);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -40,7 +41,7 @@ function OwnCard({ template: { id, name }, client, onPick, onRemoved }: CardProp
           <button type="button" className="text-button danger" data-testid="template-remove-yes" onClick={() => void remove()}>Delete</button>
           <button type="button" className="text-button" autoFocus onClick={() => setAsking(false)}>Keep</button>
         </div>
-      ) : (
+      ) : mayRemove && (
         <button type="button" className="icon-button board-remove" data-testid="template-remove" aria-label={`Delete ${name}`} title="Delete" onClick={() => setAsking(true)}>
           <Icon name="trash" />
         </button>
@@ -49,8 +50,16 @@ function OwnCard({ template: { id, name }, client, onPick, onRemoved }: CardProp
   );
 }
 
-/** The templates that the person kept, at the top of the gallery (ADR-0139). */
-export function OwnTemplates({ client, search, onPick }: { client: TemplateClient; search: string; onPick: CardProps["onPick"] }) {
+interface OwnProps {
+  client: TemplateClient;
+  search: string;
+  onPick: CardProps["onPick"];
+  title?: string;
+  mayRemove?: boolean;
+}
+
+/** The templates that the person kept (ADR-0139), or those of a space (ADR-0147). */
+export function OwnTemplates({ client, search, onPick, title = "Yours", mayRemove = true }: OwnProps) {
   const [own, setOwn] = useState<readonly OwnTemplate[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -66,11 +75,11 @@ export function OwnTemplates({ client, search, onPick }: { client: TemplateClien
   if (failed) return <p role="alert">Your own templates didn&apos;t load. The others are below.</p>;
   if (shown.length === 0) return null;
   return (
-    <section aria-label="Yours" data-testid="own-templates">
-      <h3>Yours</h3>
+    <section aria-label={title} data-testid="own-templates">
+      <h3>{title}</h3>
       <div className="gallery-grid">
         {shown.map((template) => (
-          <OwnCard key={template.id} template={template} client={client} onPick={onPick} onRemoved={() => setOwn((list) => list.filter(({ id }) => id !== template.id))} />
+          <OwnCard key={template.id} template={template} client={client} mayRemove={mayRemove} onPick={onPick} onRemoved={() => setOwn((list) => list.filter(({ id }) => id !== template.id))} />
         ))}
       </div>
     </section>

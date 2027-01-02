@@ -119,7 +119,7 @@ describe("req-001-home-page: a person lists their boards", () => {
     await vi.waitFor(async () => expect((await list(ada))[0]?.title).toBe("Plan 2027"));
     page.leave();
     // The store of the last leave carries the title on.
-    await vi.waitFor(async () => expect(await list(grace)).toEqual([{ id: "alpha", role: "viewer", title: "Plan 2027", updatedAt: expect.any(String) as string }, { id: "beta", role: "owner", title: "", updatedAt: null }]));
+    await vi.waitFor(async () => expect(await list(grace)).toEqual([{ id: "alpha", role: "viewer", title: "Plan 2027", updatedAt: expect.any(String) as string, owner: "ada", sketch: { w: 0, h: 0, marks: [] } }, { id: "beta", role: "owner", title: "", updatedAt: null, owner: "grace" }]));
   });
 
   it("AC-1: refuses a bad caller, method, or origin", async () => {
@@ -134,7 +134,7 @@ describe("req-001-home-page: a person lists their boards", () => {
 
   it("AC-1: caps the calls of one person", async () => {
     const { ada, grace } = await start();
-    const statuses = await Promise.all(Array.from({ length: 61 }, async () => (await call("GET", "", ada)).status));
+    const statuses = await Promise.all(Array.from({ length: 121 }, async () => (await call("GET", "", ada)).status));
     expect(statuses.filter((status) => status === 429)).toHaveLength(1);
     expect((await call("GET", "", grace)).status).toBe(200);
   });

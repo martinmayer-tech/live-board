@@ -4,7 +4,7 @@ import { Server, type Connection } from "@hocuspocus/server";
 import type { Duplex } from "node:stream";
 import type { Logger } from "pino";
 import pino from "pino";
-import { BOARD_ID, holdsRetired, readTitle } from "board-model";
+import { BOARD_ID, digestOf, holdsRetired, readTitle, type Digest } from "board-model";
 import * as Y from "yjs";
 import { allowsBoard, isAgentToken, isGuestToken, verifyAgentToken } from "./agent-tokens.ts";
 import { createKeyRateCap } from "./board-api.ts";
@@ -21,7 +21,7 @@ import { createMemoryLinks, isOpen, verifyGuest, type BoardLink } from "./links.
 import { BoardRefused, canWrite, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
 import { handleBoardListRoute } from "./board-list-route.ts";
 import { handleMemberRoute } from "./member-routes.ts";
-import { handleTemplateRoute } from "./template-routes.ts";
+import { handleSpaceTemplateRoute, handleTemplateRoute } from "./template-routes.ts";
 import { createMemoryTemplates } from "./templates.ts";
 import { handleNoticeRoute } from "./notice-routes.ts";
 import { createMemoryNotices, createNoticeWatch, NOTICE_MS } from "./notices.ts";
@@ -29,12 +29,15 @@ import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
 import { handleWalkRoute } from "./walk-routes.ts";
 import { createMemoryWalks } from "./walks.ts";
+import { handleShelfRoute } from "./shelf-routes.ts";
+import { handleSpaceRoute } from "./space-routes.ts";
+import { createMemorySpaces, createMemoryStars } from "./spaces.ts";
 import { createPresenceStamp } from "./presence.ts";
 import type { ProximityClient } from "./proximity.ts";
 import { handleVersionRoute } from "./version-routes.ts";
 import { createMemoryVersions, type MemoryVersions } from "./versions.ts";
 import { handleSpaceTicketRoute } from "./space-ticket-route.ts";
-import type { BoardStore, BoardSummary } from "./storage.ts";
+import type { BoardStore, BoardSummary, BoardWords } from "./storage.ts";
 import { handleThreadRoute } from "./thread-routes.ts";
 import { handleTokenRoute } from "./token-routes.ts";
 import { createTokenSession, type TokenSession } from "./token-session.ts";
@@ -141,6 +144,9 @@ const NOT_A_MEMBER = { code: 4403, reason: "not-a-member" };
 /** An operator can bring a deleted board back within this time (ADR-0125). */
 export const DELETED_BOARD_MS = 30 * 86_400_000;
 const PURGE_EVERY_MS = 86_400_000;
+const NO_DIGEST: Digest = { sketch: { w: 0, h: 0, marks: [] }, words: "", items: "" };
+/** The rest between two old boards that get a digest at the start. */
+const DIGEST_REST_MS = 20;
 /** Requests per second per agent token on the board routes (ADR-0023). */
 const AGENT_REQUESTS_PER_SECOND = 20;
 /** Requests and handled board bytes per second for all agent tokens of one person (ADR-0096). */
@@ -150,7 +156,11 @@ const OWNER_BYTES_PER_SECOND = 8 * 1024 * 1024;
 const SPACE_TICKETS_PER_MINUTE = 10;
 /** Invites, joins, and removals per person in each minute (ADR-0103). */
 const MEMBER_CHANGES_PER_MINUTE = 30;
-const BOARD_LISTS_PER_MINUTE = 60;
+const BOARD_LISTS_PER_MINUTE = 120;
+/** Changes of spaces and stars, and searches, per person in each minute (ADR-0147). */
+const SPACE_CHANGES_PER_MINUTE = 60;
+/** The wait before another try, after the check of a space change failed. */
+const SPACE_RETRY_MS = 5000;
 /** The requests for the templates of one person. A gallery reads each file for its picture (ADR-0139). */
 const TEMPLATE_REQUESTS_PER_MINUTE = 120;
 /** A page asks when it shows again, and clears a thread that the person reads (ADR-0137). */
@@ -173,21 +183,31 @@ const COMMENTS_PER_MINUTE = 60;
 const VERSION_REQUESTS_PER_MINUTE = 60;
 
 /** Where board states rest between loads: PostgreSQL, or a map in this process. */
-type BoardStates = Pick<BoardStore, "fetch" | "store" | "reset" | "summaries">;
+type BoardStates = Pick<BoardStore, "fetch" | "store" | "reset" | "summaries" | "search">;
 
 function createMemoryBoardStates(versions: MemoryVersions): BoardStates {
   const states = new Map<string, Uint8Array>();
   const summaries = new Map<string, BoardSummary>();
+  const digests = new Map<string, Digest>();
   return {
     fetch(name) {
       return Promise.resolve(states.get(name) ?? null);
     },
-    store(name, state, title = "") {
+    store(name, state, title = "", digest?: Digest) {
       const [before, at] = [states.get(name), summaries.get(name)?.updatedAt];
       if (before && at) versions.keep(name, before, at);
       states.set(name, state);
-      summaries.set(name, { title, updatedAt: new Date() });
+      summaries.set(name, { title, updatedAt: new Date(), ...(digest && { sketch: digest.sketch }) });
+      digests.set(name, digest ?? NO_DIGEST);
       return Promise.resolve();
+    },
+    search(names, wanted, limit) {
+      const holds = ({ title, words: text }: BoardWords) => wanted.every((word) => `${title} ${text}`.toLowerCase().includes(word));
+      const all = names.flatMap((name) => {
+        const digest = digests.get(name);
+        return digest ? [{ name, title: summaries.get(name)?.title ?? "", words: digest.words, items: digest.items }] : [];
+      });
+      return Promise.resolve(all.filter(holds).slice(0, limit));
     },
     summaries: () => Promise.resolve(new Map(summaries)),
     // Memory mode keeps no archive, so old states don't pile up until restart (ADR-0083).
@@ -229,8 +249,11 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const guestConnections = createConnectionCount(MAX_GUEST_CONNECTIONS);
   // Without PostgreSQL, token records live in memory, so a restart voids every agent token.
   const agentTokens = store?.agentTokens ?? createMemoryTokenStore();
+  const memorySpaces = createMemorySpaces();
+  const spaces = store ? store.spaces : memorySpaces;
+  const stars = store ? store.stars : createMemoryStars();
   // With auth off, every client is one anonymous user, so nobody owns a board (ADR-0093).
-  const members = "disabled" in options.auth ? undefined : (options.members ?? store?.members ?? createMemoryMembership());
+  const members = "disabled" in options.auth ? undefined : (options.members ?? store?.members ?? createMemoryMembership(memorySpaces.access));
   // Without PostgreSQL, board states live in a map until the process ends (ADR-0027).
   const memoryVersions = createMemoryVersions();
   const boards: BoardStates = store ?? createMemoryBoardStates(memoryVersions);
@@ -242,10 +265,19 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   // Boards whose last store failed. They stay loaded until a store works (ADR-0038).
   const unstored = new Set<string>();
   let stopping = false;
+  /** The digest of a board. A board that breaks it still gets its store. */
+  const digestIn = (document: Y.Doc, documentName: string): Digest | undefined => {
+    try {
+      return digestOf(document);
+    } catch (err) {
+      logger.error({ err, documentName }, "no digest");
+      return undefined;
+    }
+  };
   const storeBoard = async (documentName: string, state: Uint8Array): Promise<void> => {
     try {
       const document = hocuspocus.hocuspocus.documents.get(documentName);
-      await boards.store(documentName, state, document && readTitle(document));
+      await boards.store(documentName, state, document && readTitle(document), document && digestIn(document, documentName));
       unstored.delete(documentName);
     } catch (err) {
       unstored.add(documentName);
@@ -264,6 +296,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowPictureAdd = createKeyRateCap(PICTURE_ADDS_PER_MINUTE, 60_000);
   const allowPictureRead = createKeyRateCap(PICTURE_READS_PER_MINUTE, 60_000);
   const allowVersionRequest = createKeyRateCap(VERSION_REQUESTS_PER_MINUTE, 60_000);
+  const allowSpaceChange = createKeyRateCap(SPACE_CHANGES_PER_MINUTE, 60_000);
   const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
   const allowNoticeRequest = createKeyRateCap(NOTICE_REQUESTS_PER_MINUTE, 60_000);
   const allowTemplateRequest = createKeyRateCap(TEMPLATE_REQUESTS_PER_MINUTE, 60_000);
@@ -556,7 +589,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     const found = new Map(await boards.summaries?.(names));
     for (const name of names) {
       const document = hocuspocus.hocuspocus.documents.get(name);
-      if (document) found.set(name, { title: readTitle(document), updatedAt: found.get(name)?.updatedAt ?? new Date() });
+      const known = found.get(name);
+      if (document) found.set(name, { ...known, title: readTitle(document), updatedAt: known?.updatedAt ?? new Date() });
     }
     return found;
   }
@@ -633,7 +667,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
    * Checks the token and the membership behind every open connection and stream, and closes those that lost
    * their right (ADR-0099). A connection that joins meanwhile runs its own check. Throws AuthUnavailable.
    */
-  async function checkAll(): Promise<void> {
+  async function checkAll(close: (documentName: string, userId: string) => void = closeMember): Promise<void> {
     const tokenIds = new Set<string>();
     const boardsOf = new Map<string, Set<string>>();
     const add = (documentName: string, userId: string, tokenId?: string): void => {
@@ -662,11 +696,34 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     for (const [userId, names] of boardsOf) {
       const roles = await boardsOfPerson(members, userId, [...names]);
       for (const name of names) {
-        if (!roles.has(name)) closeMember(name, userId);
+        if (!roles.has(name)) close(name, userId);
         else closeForRole(name, userId, (connection, user) => holdsOldRole(connection, user, roles.get(name)));
       }
     }
   }
+
+  let checking: Promise<void> | undefined;
+  let checkAgain = false;
+  /** Checks each open connection after a space changed. Changes meanwhile share one more run, and a failed run gets another try. */
+  function checkSpaces(): void {
+    if (checking) {
+      checkAgain = true;
+      return;
+    }
+    checking = checkAll(removeMember)
+      .catch(async () => {
+        logger.error("space change not checked");
+        checkAgain = true;
+        await delay(SPACE_RETRY_MS, undefined, { ref: false });
+      })
+      .finally(() => {
+        checking = undefined;
+        if (!checkAgain || stopping) return;
+        checkAgain = false;
+        checkSpaces();
+      });
+  }
+
   const boardRoutes: BoardRouteOptions = {
     secret: options.agentTokenSecret,
     allowedOrigins,
@@ -765,10 +822,15 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       });
       if (handled) return responseSent();
       const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember, onRoleChange: closeForRole, onDelete: closeLink };
-      const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries };
+      const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries, stars, spaces };
       if (await handleBoardListRoute(request, response, listRoute)) return responseSent();
       if (notices && (await handleNoticeRoute(request, response, { ...listRoute, allowRequest: allowNoticeRequest, notices }))) return responseSent();
       if (templates && (await handleTemplateRoute(request, response, { ...listRoute, allowRequest: allowTemplateRequest, templates }))) return responseSent();
+      const personRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: (userId: string, changes: boolean) => (changes ? allowSpaceChange : allowBoardList)(userId), logger };
+      if (spaces && (await handleSpaceRoute(request, response, { ...personRoute, spaces, onChange: checkSpaces }))) return responseSent();
+      if (spaces && templates && (await handleSpaceTemplateRoute(request, response, { ...listRoute, allowRequest: allowTemplateRequest, templates, spaces }))) return responseSent();
+      const search = async (names: readonly string[], words: readonly string[], limit: number) => (await boards.search?.(names, words, limit)) ?? [];
+      if (stars && (await handleShelfRoute(request, response, { ...personRoute, stars, summaries: boardSummaries, search, keptMs: DELETED_BOARD_MS }))) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
       const visitorRoutes = { checkVisitor, roleOf, allowedOrigins, logger };
       const linkRoutes = { ...visitorRoutes, links, secret: options.agentTokenSecret, allowChange: allowMemberChange, allowAccess, allowVisit, allowPassword, onChange: closeGuests };
@@ -947,6 +1009,26 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       logger.error({ reason: err instanceof Error ? err.message : "unknown" }, "purge failed");
     }
   }
+  /** Gives each board from before ADR-0147 its digest, one at a time, so that people wait for none of it. */
+  async function digestOld(): Promise<void> {
+    try {
+      for (let name = await store?.undigested?.(); name && !stopping; name = await store?.undigested?.()) {
+        const document = new Y.Doc();
+        try {
+          Y.applyUpdate(document, (await store?.fetch(name)) ?? new Uint8Array([0, 0]));
+        } catch {
+          logger.warn({ documentName: name }, "a stored board can't be read");
+        }
+        // An empty digest marks a board that has none to give.
+        await store?.setDigest?.(name, digestIn(document, name) ?? NO_DIGEST);
+        document.destroy();
+        await delay(DIGEST_REST_MS, undefined, { ref: false });
+      }
+    } catch (err) {
+      // The next start goes on. A board that someone changes gets its digest with the store.
+      if (!stopping) logger.error({ reason: err instanceof Error ? err.message : "unknown" }, "old boards have no digest yet");
+    }
+  }
   const purges = setInterval(() => void purge(), PURGE_EVERY_MS);
   purges.unref();
   let stopListening: (() => Promise<void>) | undefined;
@@ -957,9 +1039,10 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     },
     async listen() {
       // Revokes and removals of other servers on the same database (ADR-0099).
-      stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, onRoleChange: closeForRole, onLinkChange: closeGuests, checkAll });
+      stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, onRoleChange: closeForRole, onLinkChange: closeGuests, onSpaces: checkSpaces, checkAll });
       await hocuspocus.listen();
       await purge();
+      void digestOld();
     },
     historyResets: () => history.count(),
     openBoards: () => hocuspocus.hocuspocus.getDocumentsCount(),

@@ -132,7 +132,9 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
         throw new RouteError(404, "not-found");
       }
       log(leaves ? "leave" : "remove", route.userId);
-      options.onRemove(documentName, route.userId);
+      // The space of the board may still let them in, with another role (ADR-0147).
+      if ((await stored(members.role(documentName, route.userId))) === null) options.onRemove(documentName, route.userId);
+      else options.onRoleChange(documentName, route.userId);
       send(response, 204);
     } else if (route.kind === "invites" && request.method === "POST") {
       await needsOwner();

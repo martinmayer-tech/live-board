@@ -61,12 +61,15 @@ export function listOpenNotes(doc: Y.Doc): Note[] {
   return listNotes(doc).filter((note) => !hidden.has(note.id));
 }
 
-/** Every object that an agent may read, from back to front. */
-export function listFacts(doc: Y.Doc): ItemFacts[] {
+/** Every object except what people write in private at this moment, from back to front. */
+export function openItems(doc: Y.Doc): BoardItem[] {
   const items = listItems(doc);
   const hidden = privateIds(doc, items);
-  return items.filter((item) => !hidden.has(item.id)).map(factsOf);
+  return items.filter((item) => !hidden.has(item.id));
 }
+
+/** Every object that an agent may read, from back to front. */
+export const listFacts = (doc: Y.Doc): ItemFacts[] => openItems(doc).map(factsOf);
 
 const refuse = (index: number, reason: string): never => {
   throw new BoardModelError(`item ${index + 1}: ${reason}`);
