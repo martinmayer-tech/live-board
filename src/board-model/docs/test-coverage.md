@@ -70,3 +70,5 @@ For 0000153, `test/test-req-001-mentions.test.ts` covers the people whom a messa
 For 0000154, `test/test-req-002-layouts.test.ts` covers the places and the ways of joined boxes.
 
 For 0000160, `test/test-req-001-outlines-and-bounds.test.ts` also holds where a line meets each outline, and the limits of a comment.
+
+For 0000163, `test/test-req-004-digest.test.ts` covers the sketch and the words of a board.

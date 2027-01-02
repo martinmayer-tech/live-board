@@ -5,6 +5,7 @@ import { AuthUnavailable, type TokenCheck } from "./auth.ts";
 import { tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
 import type { MembershipStore } from "./membership.ts";
+import type { SpaceStore, StarStore } from "./spaces.ts";
 import type { BoardSummary } from "./storage.ts";
 
 const PATH = "/api/v1/boards";
@@ -17,6 +18,9 @@ export interface BoardListOptions {
   allowRequest(userId: string): boolean;
   summaries(names: readonly string[]): Promise<Map<string, BoardSummary>>;
   logger: Logger;
+  /** What the home page shows beside each board (ADR-0147). */
+  stars?: StarStore | undefined;
+  spaces?: SpaceStore | undefined;
 }
 
 /** Lists the boards of a signed-in person, the last changed first (ADR-0121). Returns false for any other path. */
@@ -37,11 +41,28 @@ export async function handleBoardListRoute(request: IncomingMessage, response: S
     if (!options.allowRequest(userId)) throw tooManyRequests();
     const unavailable = () => refuseCheck(new AuthUnavailable());
     const own = await members.boardsOf(userId).catch(unavailable);
-    const summaries = await options.summaries(own.map(({ board }) => board)).catch(unavailable);
-    const boards = own.map(({ board, role }) => {
+    const [summaries, stars, placed, owners] = await Promise.all([
+      options.summaries(own.map(({ board }) => board)),
+      options.stars?.of(userId),
+      options.spaces?.boardsFor(userId),
+      members.ownersOf(own.map(({ board }) => board)),
+    ]).catch(unavailable);
+    const boards = own.map(({ board, role, space: via }) => {
       const summary = summaries.get(board);
-      // Nobody wrote on a board without a summary yet.
-      return { id: board.slice("board:".length), role, title: summary?.title ?? "", updatedAt: summary?.updatedAt.toISOString() ?? null };
+      const space = placed?.get(board);
+      return {
+        id: board.slice("board:".length),
+        role,
+        owner: owners.get(board) ?? "",
+        // Nobody wrote on a board without a summary yet.
+        title: summary?.title ?? "",
+        updatedAt: summary?.updatedAt.toISOString() ?? null,
+        ...(stars?.has(board) && { starred: true }),
+        ...(space !== undefined && { space }),
+        // Such a person has no role of their own to give up.
+        ...(via !== undefined && { viaSpace: true }),
+        ...(summary?.sketch && { sketch: summary.sketch }),
+      };
     });
     boards.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
     send(response, 200, { boards });

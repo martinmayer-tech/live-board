@@ -51,6 +51,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Shapes for diagrams, code blocks, icons, any emoji, notes from a list, and a grid to choose (0000160 REQ-001 to REQ-004).
 - Polls, estimates, turns, groups, hidden names, music, and high fives (0000161 REQ-001 to REQ-004).
 - Slides with notes, a talk for everyone, recorded walks, and a QR code of the open link (0000162 REQ-001 to REQ-004).
+- Spaces, stars, an order, small pictures, the bin, and a search inside the boards (0000163 REQ-001 to REQ-004).
 
 ## Out of scope
 

@@ -12,8 +12,10 @@ import { Icon } from "./Icon.tsx";
 import { SignedOut } from "./SignedOut.tsx";
 import { isShared } from "./shared-computer.ts";
 import { BoardTitle } from "./BoardTitle.tsx";
+import { createHomeClient, spaceInviteFromHash } from "./home-client.ts";
+import { JoinSpace } from "./JoinSpace.tsx";
 import { HomePage } from "./HomePage.tsx";
-import { startCopy, startNewBoard, takeCopy, takeTemplate, takeThread } from "./new-board.ts";
+import { startCopy, startNewBoard, takeCopy, takeItem, takeSpace, takeTemplate, takeThread } from "./new-board.ts";
 import { templateItems } from "./templates.ts";
 import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, isHome, linkFromHash, openLink } from "./board-name.ts";
@@ -213,6 +215,17 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           const at = pinned([found], listItems(sync.doc), true, "")[0]?.at;
           if (at) editor.lookAt(at);
         });
+      }
+      const item = takeItem(boardName);
+      if (item) {
+        // The object shows once its board is here.
+        const look = () => {
+          if (!editor.shown.get().items.some(({ id }) => id === item)) return;
+          stopLook();
+          editor.show(item);
+        };
+        const stopLook = editor.shown.subscribe(look);
+        look();
       }
       const template = takeTemplate(boardName);
       if (template) {
@@ -631,6 +644,24 @@ function SignedInApp({ config }: { config: AuthConfig }) {
     [syncAuth],
   );
 
+  const home = useMemo(
+    () => (syncAuth ? createHomeClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.subject, syncAuth.token) : undefined),
+    [syncAuth],
+  );
+  const [space, setSpace] = useState<string | undefined>();
+  const goHome = useCallback((joined?: string) => {
+    setSpace(joined);
+    history.replaceState(null, "", location.pathname);
+    readHash();
+  }, [readHash]);
+  const open = useCallback((name: string) => {
+    setOpened(name);
+    const into = takeSpace(name);
+    // The board stays with its owner when this fails, and the home page can move it.
+    if (into) void home?.addBoard(into, boardIdOf(name)).catch(() => undefined);
+  }, [home]);
+  const spaceInvite = spaceInviteFromHash(hash);
+
   if (auth.status === "loading") return null;
   if (link) {
     return (
@@ -642,10 +673,11 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   if (auth.status === "signed-out") {
     return <SignedOut startedElsewhere={auth.startedElsewhere} signIn={auth.signIn} />;
   }
+  if (spaceInvite && home) return <JoinSpace client={home} space={spaceInvite.space} code={spaceInvite.code} onDone={goHome} />;
   if (isHome(hash) && loadBoards && removeBoard) {
     return (
       <>
-        <HomePage load={loadBoards} remove={removeBoard} notices={notices} templates={templates} />
+        <HomePage load={loadBoards} remove={removeBoard} notices={notices} templates={templates} home={home} space={space} />
         <div className="account-bar" data-testid="account-bar">
           <span data-testid="user-name">{displayName(auth.user)}</span>
           <button type="button" data-testid="sign-out" onClick={auth.signOut}>
@@ -661,7 +693,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
       {invite !== null && memberClient ? (
         <JoinBoard key={hash} client={memberClient} invite={invite} onJoined={readHash} onNewBoard={() => startNewBoard()} />
       ) : (
-        <BoardPage key={boardName} boardName={boardName} auth={syncAuth} onOpened={setOpened} />
+        <BoardPage key={boardName} boardName={boardName} auth={syncAuth} onOpened={open} />
       )}
       <div className="account-bar" data-testid="account-bar">
         <span data-testid="user-name">{displayName(auth.user)}</span>

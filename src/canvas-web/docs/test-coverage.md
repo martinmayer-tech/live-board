@@ -43,7 +43,7 @@ For 0000027, `src/test-req-002-note-selection.test.ts` holds 3 tests for `select
 
 For 0000028, `src/test-req-001-notice-rules.test.ts` holds 6 tests. They cover REQ-001 AC-1 to AC-3, the size cap close, and both paths of `startWithin`. `e2e/test-req-002-refused-banner.spec.ts` holds 2 tests for REQ-002 AC-1 and AC-2, with the refusal at `localhost`. `e2e/test-req-003-board-start-message.spec.ts` holds 3 tests for REQ-003 AC-1 to AC-3: no context, no WebGL, and a lost context.
 
-For 0000029, `src/test-req-001-chunk-groups.test.ts` holds 3 tests. They check the size rule, the three named chunks, and the 500 kB limit on a real build. `src/test-req-002-renderers-on-demand.test.ts` holds 2 tests. They check that the built page preloads no renderer chunk. `e2e/test-req-003-split-page-board.spec.ts` holds 2 tests. One checks the page fetches each library chunk, and one syncs a note between two split pages.
+For 0000029, `src/test-req-001-chunk-groups.test.ts` and its `.built` file check the size rule, the three named chunks, and the 500 kB limit on a real build. `src/test-req-002-renderers-on-demand.test.ts` and its `.built` file check that the built page preloads no renderer chunk. A `*.built.test.ts` file builds the page. It runs with the unit tests and stays out of mutation runs, because Stryker makes the code larger. `e2e/test-req-003-split-page-board.spec.ts` holds 2 tests. One checks the page fetches each library chunk, and one syncs a note between two split pages.
 
 The end-to-end run starts sync-server, Vite, and `vite preview` with a fresh build. Its logged sync p95 is 74 ms over 20 edits. The limit is 500 ms.
 
@@ -155,3 +155,5 @@ For 0000160, four files cover the new shapes, the code blocks, the icons and emo
 For 0000161, `src/test-req-001-activities.test.ts` covers the polls, turns, groups, names, and high fives, and `src/test-req-004-board-music.test.ts` the music. `e2e/test-req-001-activities.spec.ts` holds 3 tests with two browsers.
 
 For 0000162, `src/test-req-001-slides.test.ts` covers the slides, the talk, and the window of the speaker. `src/test-req-003-walks.test.ts` covers the recorded walks. `e2e/test-req-001-present-and-record.spec.ts` holds 4 tests, one with a test microphone.
+
+For 0000163, `src/test-req-002-board-shelf.test.ts` covers the home page with its spaces, stars, bin, and search. `e2e-auth/test-req-001-spaces.spec.ts` holds 2 tests with signed-in people.

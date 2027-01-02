@@ -27,6 +27,35 @@ export function takeThread(board: string): string | undefined {
   return id;
 }
 
+let item: { board: string; id: string } | null = null;
+let space: { board: string; id: string } | null = null;
+
+/** Goes to an object on a board, once the board holds it. */
+export function openItem(board: string, id: string): void {
+  item = { board: `board:${board}`, id };
+  location.hash = `#${board}`;
+}
+
+/** The object that a board shows first. Each call after the first finds none. */
+export function takeItem(board: string): string | undefined {
+  if (item?.board !== board) return undefined;
+  const { id } = item;
+  item = null;
+  return id;
+}
+
+/** The space that the new board on the screen goes into, once the server knows its owner (ADR-0147). */
+export function putInSpace(id: string): void {
+  space = { board: boardNameFromHash(location.hash), id };
+}
+
+export function takeSpace(board: string): string | undefined {
+  if (space?.board !== board) return undefined;
+  const { id } = space;
+  space = null;
+  return id;
+}
+
 /** Opens a new board. The board takes its template once it can draw. */
 export function startNewBoard(template?: Template): void {
   const hash = newBoardHash();

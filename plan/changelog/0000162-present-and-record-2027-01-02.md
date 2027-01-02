@@ -2,7 +2,7 @@
 
 **Feature:** Present and record
 **Version:** 0.120.0
-**PR:** pending
+**PR:** [#43](https://github.com/martinmayer-tech/live-board/pull/43)
 
 ## What changed
 

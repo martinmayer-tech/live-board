@@ -95,10 +95,11 @@ describe("req-001-board-access: a failed query leaves no half-made change and no
 
   it("an outage never reads as a missing member", async () => {
     const store = await openStore();
-    failOn("board_members");
+    failOn("board_access");
     await expect(store.members.role(BOARD, "ada")).rejects.toThrow("connection lost");
     await expect(store.members.rolesOf("ada", [BOARD])).rejects.toThrow("connection lost");
     await expect(store.members.list(BOARD)).rejects.toThrow("connection lost");
+    await expect(store.members.boardsOf("ada")).rejects.toThrow("connection lost");
   });
 
   it("a failed migration rolls back, frees its lock, and closes the pool", async () => {

@@ -259,6 +259,14 @@ Clients send cursors as Yjs awareness states on the board connection. The `befor
 - With `AUTH_DISABLED=true`, the user id becomes `anonymous-{clientId}` and the name `Anonymous`.
 - Nothing stores presence. Hocuspocus removes a state when its connection closes.
 
+## Spaces, the bin, and the search
+
+- A person opens a board with the higher one of their own role and their role in its space (ADR-0147). The owner of a space edits its boards, and owns none of them.
+- After each change of a space, every server checks its open connections again. It closes those without a way in, and changes the role of the others.
+- The server writes a sketch and the words of a board with each store. Older boards get theirs in the background after a start, one by one.
+- A search reads the boards that the person can open. It ignores letter case, and not accents.
+- A deleted board stays in the bin of the person who deleted it for 30 days.
+
 ## Storage
 
 - The server loads a board from `board_documents` when the first client opens it.
@@ -287,6 +295,7 @@ Each log line is one JSON object written by `pino` to standard output. The `msg`
 - `agent token route failed`: `err`. Level `error`.
 - `board members`: `userId`, `documentName`, `action`, and `memberId` for a removal or a change of role. The action is `join`, `remove`, `role-member`, `role-viewer`, `invite`, or `cancel-invites`. The log never holds a code or a name.
 - `revocation listener ready` and `revocation listener lost`, the latter with `reason`. `bad revocation notice` marks a message that the server ignored.
+- `space`: `userId`, `space`, and `action`, with `memberId` or `board` where one applies. The log never holds a name or a code.
 - `member route failed`: `err`. Level `error`.
 - `agent edit`: `tokenId`, `documentName`, and `action` `create`, `update`, or `delete`. The log never holds note text.
 - `agent stream open` and `agent stream closed`: `tokenId` and `documentName`.

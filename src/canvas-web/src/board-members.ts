@@ -11,6 +11,8 @@ export interface BoardMember {
   name: string;
   role: BoardRole;
   addedAt: string;
+  /** The space that lets the person in (ADR-0147). Only the space changes their role then. */
+  space?: string;
 }
 
 /** The open link of a board, as its owner sees it (ADR-0143). */

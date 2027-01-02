@@ -109,8 +109,6 @@
 | [ADR-0103](adr/0103-whiteboard-voice-on-service.md) | Whiteboard on the service | |
 | [ADR-0104](adr/0104-shared-server-deployment.md) | Shared server deployment | |
 | [ADR-0105](adr/0105-service-load-check.md) | Service load check | |
-| [ADR-0105](adr/0105-service-load-check.md) | Service load check | |
-| [ADR-0106](adr/0106-sdk-package.md) | SDK package | |
 | [ADR-0106](adr/0106-sdk-package.md) | SDK package | |
 | [ADR-0107](adr/0107-app-owned-setup.md) | App-owned setup | |
 | [ADR-0108](adr/0108-versioned-contract.md) | Versioned contract | |
@@ -131,27 +129,28 @@
 | [ADR-0123](adr/0123-draw-only-what-shows.md) | Draw only what shows | |
 | [ADR-0124](adr/0124-two-fingers-move-the-board.md) | Two fingers move the board | |
 | [ADR-0125](adr/0125-a-deleted-board-keeps-its-name.md) | A deleted board keeps its name | |
-| [ADR-0126](adr/0126-mutation-run-in-parts.md) | The mutation run of the page in parts | |
-| [ADR-0127](adr/0127-backlog-in-four-bundles.md) | The backlog in four bundles | |
-| [ADR-0128](adr/0128-server-mutation-run-in-parts.md) | The mutation run of the server in parts | |
-| [ADR-0129](adr/0129-a-working-copy-for-agent-edits.md) | A working copy for agent edits | |
-| [ADR-0130](adr/0130-limits-on-streams-and-update-bytes.md) | Limits on streams and update bytes | |
+| [ADR-0126](adr/0126-mutation-run-in-parts.md) | Page mutation in parts | |
+| [ADR-0127](adr/0127-backlog-in-four-bundles.md) | Four backlog bundles | |
+| [ADR-0128](adr/0128-server-mutation-run-in-parts.md) | Server mutation in parts | |
+| [ADR-0129](adr/0129-a-working-copy-for-agent-edits.md) | Working copy for agent edits | |
+| [ADR-0130](adr/0130-limits-on-streams-and-update-bytes.md) | Stream and byte limits | |
 | [ADR-0131](adr/0131-what-people-need-first.md) | What people need first | |
-| [ADR-0132](adr/0132-search-map-and-short-words.md) | Search, a small map, and short words | |
-| [ADR-0133](adr/0133-versions-that-the-server-keeps.md) | Versions that the server keeps by itself | |
-| [ADR-0134](adr/0134-a-stack-for-a-server.md) | A stack for a server, new owners, and shared computers | |
-| [ADR-0135](adr/0135-marks-in-plain-text.md) | Marks in plain text, tags, and writers | |
-| [ADR-0136](adr/0136-tables-and-task-cards.md) | Tables in one live text, and task cards | |
-| [ADR-0137](adr/0137-notices-for-named-people.md) | Notices for people whom a comment names | |
-| [ADR-0138](adr/0138-branches-and-layouts-of-plain-objects.md) | Branches and layouts of plain boxes | |
-| [ADR-0139](adr/0139-own-templates-pdf-and-larger-boards.md) | Own templates, a PDF of frames, and larger boards | |
-| [ADR-0140](adr/0140-a-dark-page-around-a-light-board.md) | A dark page around a light board, and an app that opens offline | |
-| [ADR-0141](adr/0141-old-token-records-go.md) | The record of an agent token goes 30 days after its last day | |
+| [ADR-0132](adr/0132-search-map-and-short-words.md) | Search and small map | |
+| [ADR-0133](adr/0133-versions-that-the-server-keeps.md) | Server-kept versions | |
+| [ADR-0134](adr/0134-a-stack-for-a-server.md) | Server stack | |
+| [ADR-0135](adr/0135-marks-in-plain-text.md) | Marks in plain text | |
+| [ADR-0136](adr/0136-tables-and-task-cards.md) | Tables and task cards | |
+| [ADR-0137](adr/0137-notices-for-named-people.md) | Notices for named people | |
+| [ADR-0138](adr/0138-branches-and-layouts-of-plain-objects.md) | Branches and layouts | |
+| [ADR-0139](adr/0139-own-templates-pdf-and-larger-boards.md) | Own templates and PDF | |
+| [ADR-0140](adr/0140-a-dark-page-around-a-light-board.md) | Dark page and offline app | |
+| [ADR-0141](adr/0141-old-token-records-go.md) | Old token records | |
 | [ADR-0142](adr/0142-every-feature-of-the-two.md) | Every feature of Miro and FigJam | |
-| [ADR-0143](adr/0143-open-links-and-guests.md) | A link lets anyone in, with a signed guest token | |
-| [ADR-0144](adr/0144-more-to-place.md) | An icon brings its own lines, and code is a kind of its own | |
-| [ADR-0145](adr/0145-session-activities.md) | Activities live in the board, and the page makes its own music | |
-| [ADR-0146](adr/0146-present-and-record.md) | A talk plays on every page, and a walk records the view and a voice | |
+| [ADR-0143](adr/0143-open-links-and-guests.md) | Open links and guests | |
+| [ADR-0144](adr/0144-more-to-place.md) | Icons and code | |
+| [ADR-0145](adr/0145-session-activities.md) | Session activities | |
+| [ADR-0146](adr/0146-present-and-record.md) | Talks and walks | |
+| [ADR-0147](adr/0147-boards-in-order.md) | Spaces and digests | |
 
 ## Status key
 

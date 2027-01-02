@@ -25,6 +25,9 @@ Each board is one Yjs document. PostgreSQL stores its encoded state in `board_do
 | state | bytea | no | none | a Yjs update that holds the whole board |
 | updated_at | timestamptz | no | `now()` | set on each store |
 | title | text | no | `''` | a copy of the title inside `state` |
+| sketch | jsonb | yes | none | a small drawing of the board without its words (ADR-0147) |
+| words | text | yes | none | the words of each object on a line of its own, without private writing |
+| word_items | text | yes | none | the id of the object of each line in `words` |
 
 **Indexes:**
 - Primary key on `name`.
@@ -218,7 +221,7 @@ One row per template that a person keeps (ADR-0139).
 | Column | Type | Nullable | Default | Constraints |
 |--------|------|----------|---------|------------|
 | id | uuid | no | none | primary key |
-| user_id | text | no | none | the account of the person |
+| user_id | text | no | none | the account of the person, or `space:{id}` for a template of a space |
 | name | text | no | none | 1 to 64 characters |
 | file | text | no | none | a board file with its pictures, at most 5 MiB |
 | created_at | timestamptz | no | `now()` | none |
@@ -226,6 +229,58 @@ One row per template that a person keeps (ADR-0139).
 **Indexes:**
 - Primary key on `id`.
 - `personal_templates_user` on `(user_id, created_at)`.
+
+### Table `spaces`
+
+A group with shared boards and templates (ADR-0147).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| id | uuid | no | none | primary key |
+| name | text | no | none | 1 to 64 characters |
+| created_at | timestamptz | no | `now()` | none |
+
+### Table `space_members`
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| space | uuid | no | none | primary key with `user_id`, and goes with the space |
+| user_id | text | no | none | the account of the person |
+| name | text | no | none | the person's name when they joined |
+| role | text | no | none | `owner`, `member`, `commenter`, or `viewer` |
+| added_at | timestamptz | no | `now()` | none |
+
+**Indexes:**
+- `space_members_one_owner`, unique on `space` where the role is `owner`.
+- `space_members_user` on `user_id`.
+
+### Table `space_invites`
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| code_hash | bytea | no | none | primary key, the SHA-256 hash of the code |
+| space | uuid | no | none | goes with the space |
+| role | text | no | none | `member`, `commenter`, or `viewer` |
+| expires_at | timestamptz | no | none | 7 days after the owner creates it |
+
+### Table `space_boards`
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | primary key, so a board is in one space at most |
+| space | uuid | no | none | goes with the space |
+| added_at | timestamptz | no | `now()` | none |
+
+### Table `board_stars`
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| user_id | text | no | none | primary key with `board` |
+| board | text | no | none | a board name `board:{id}` |
+
+### View `board_access`
+
+One row per person and board. It holds the higher one of their own role and their role through the space. The owner of a space counts as a member of its boards. Every check of a role reads this view.
 
 ### Table `board_deletions`
 
@@ -237,12 +292,15 @@ One row per board that its owner deleted (ADR-0125).
 | deleted_by | text | no | none | the account of the owner |
 | deleted_at | timestamptz | no | `now()` | none |
 | purged_at | timestamptz | yes | none | the time when a server erased the contents |
+| people | jsonb | yes | none | the members at the deletion, for the way back. The erase empties it |
+| space | uuid | yes | none | the space that held the board |
 
 **Indexes:**
 - Primary key on `board`.
 - `board_deletions_due` on `deleted_at`, for rows without `purged_at`.
+- `board_deletions_by` on `deleted_by`, for rows without `purged_at`.
 
-To bring a board back while `purged_at` is empty, an operator deletes its row. The operator then adds the owner to `board_members` in the same transaction.
+The person who deleted the board brings it back from their bin, while `purged_at` is empty (ADR-0147). One transaction deletes the row, and writes its people to `board_members` and its space to `space_boards`.
 
 ## Invariants
 
@@ -261,8 +319,10 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 - A board holds at most 32 automatic versions and 30 named ones.
 - A board holds at most 20 walks. Only the author gives a walk its sound, and only once.
 - A person has at most 100 rows in `board_notices`. A row goes after 30 days, or with its message.
-- A person has at most 30 rows in `personal_templates`, and only they read or delete them.
-- Nobody opens or joins a board with a row in `board_deletions`. The row stays for good.
+- A person has at most 30 rows in `personal_templates`, and only they read or delete them. A space has 30 as well, for everyone in it.
+- An account owns at most 20 spaces. A space holds at most 200 people, 200 boards, and 20 open invites.
+- Nobody owns a board through a space.
+- Nobody opens or joins a board with a row in `board_deletions`. The row stays for good, unless the board comes back within 30 days.
 - A server erases the state, the archive, the pictures, the versions, and the walks of a board 30 days after its deletion.
 
 ## Migration History
@@ -282,3 +342,4 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 | M-011 | 0.11.0 | Create `personal_templates` (migration `0010`) | applied | no |
 | M-012 | 0.12.0 | Create `board_links`, and add the role `commenter` (migration `0011`) | applied | no |
 | M-013 | 0.13.0 | Create `board_walks` (migration `0012`) | applied | no |
+| M-014 | 0.14.0 | Create `spaces`, `space_members`, `space_invites`, `space_boards`, `board_stars`, and the view `board_access`. Add the digest to `board_documents`, and the people to `board_deletions` (migration `0013`) | applied | no |

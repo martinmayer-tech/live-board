@@ -9,6 +9,7 @@ summary: "Inputs, outputs, cursors, voice, test identifiers, and the test hooks 
 `boardNameFromHash` in `src/board-name.ts` reads `location.hash`. It removes the leading `#` and lowercases the rest. If the result matches `^[a-z0-9-]{1,64}$`, the board name is `board:{id}`. Otherwise the board name is `board:lobby`.
 
 - `#team-a` gives `board:team-a`.
+- `#space={id}&invite={code}` joins a space (ADR-0147).
 - An empty hash shows the home page (ADR-0121). `#lobby` opens `board:lobby`.
 
 - `#team-a?invite={code}` names the same board and carries an invite code (ADR-0093).
@@ -238,6 +239,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `board-remove`, `board-remove-yes`, `board-remove-no` | Delete, leave, or forget a board, and the question before it | The home page lists a board |
 | `save-png`, `save-pdf`, `save-svg`, `save-json` | Saves the selection or the board. The PDF has a page for each frame | The menu for files is open |
 | `keep-template`, `template-name`, `template-keep` | Keeps the selection or the board as a template | A signed-in person opened the menu for files |
+| `view-all`, `view-starred`, `view-space`, `view-bin`, `board-order`, `board-star`, `board-move`, `board-space` | Which boards show, their order, their stars, and the space of a board | A person is signed in. The order shows for everyone |
+| `space-new`, `space-name`, `space-board`, `space-more`, `space-panel`, `space-invite`, `space-link`, `space-rename`, `space-delete`, `space-leave`, `space-sure`, `space-refused` | A space, its people, and its invite link | A person is signed in |
+| `bin`, `bin-restore`, `found-inside`, `found-place`, `template-for` | The bin, the objects that a search finds, and whom a new template is for | A person is signed in |
 | `theme`, `install` | The colours of the page, and a button that installs it | The home page, or the window of the keys. The button shows when the browser can install |
 | `own-templates`, `own-template`, `template-remove`, `template-remove-yes` | The templates of the person | The gallery is open and the person has some |
 | `copy-board` | Copies the board to a new one | The menu for files is open |
@@ -333,4 +337,5 @@ canvas-web sets `window.__voice` when a page that offers voice mounts. It remove
 - `/manifest.json` and the icons beside it let a browser install the page (ADR-0140).
 - `/sw.js` is the service worker of the built page. It keeps the files of the page, and never an answer of a server.
 - The worker asks the network for the page first. It uses its own copy without a network, or when the server answers 5xx.
+- The browser keeps the order of the boards under `live-board:order`.
 - The browser keeps the choice of colours under `live-board:theme`, as `system`, `light`, or `dark`.

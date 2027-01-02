@@ -1,4 +1,5 @@
 import { createApiCall, type FetchFn } from "./agent-tokens.ts";
+import type { Sketch } from "board-model";
 import type { BoardRole } from "./board-members.ts";
 
 /** One board on the home page. */
@@ -9,14 +10,30 @@ export interface BoardEntry {
   role?: BoardRole;
   /** The last change, or the last visit from this browser. Zero for a board that nobody wrote on. */
   at: number;
+  /** The name of the owner. */
+  owner?: string;
+  starred?: boolean;
+  /** The space that holds the board, if the person is in it (ADR-0147). */
+  space?: string;
+  /** True for a person who gets in through the space, and has no role of their own to give up. */
+  viaSpace?: boolean;
+  sketch?: Sketch;
+}
+
+export type Order = "changed" | "name" | "owner";
+
+/** The boards in an order. Those with a star come first, and the last changed wins a tie. */
+export function inOrder(boards: readonly BoardEntry[], order: Order): BoardEntry[] {
+  const nameOf = (board: BoardEntry) => (order === "name" ? boardLabel(board) : order === "owner" ? (board.owner ?? "") : "");
+  return [...boards].sort((a, b) => Number(b.starred ?? false) - Number(a.starred ?? false) || nameOf(a).localeCompare(nameOf(b)) || b.at - a.at);
 }
 
 /** Asks the server for the boards of the signed-in person (ADR-0121). */
 export function createBoardList(base: string, accessToken: () => Promise<string>, fetchFn?: FetchFn): () => Promise<BoardEntry[]> {
   const call = createApiCall(base, accessToken, fetchFn);
   return async () => {
-    const { boards } = (await (await call("/api/v1/boards", "GET")).json()) as { boards: { id: string; title: string; role: BoardRole; updatedAt: string | null }[] };
-    return boards.map(({ id, title, role, updatedAt }) => ({ id, title, role, at: updatedAt === null ? 0 : Date.parse(updatedAt) }));
+    const { boards } = (await (await call("/api/v1/boards", "GET")).json()) as { boards: (Omit<BoardEntry, "at"> & { updatedAt: string | null })[] };
+    return boards.map(({ updatedAt, ...board }) => ({ ...board, at: updatedAt === null ? 0 : Date.parse(updatedAt) }));
   };
 }
 

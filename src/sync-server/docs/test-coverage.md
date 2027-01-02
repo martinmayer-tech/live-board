@@ -145,3 +145,5 @@ For 0000158, `test/test-req-001-production-stack.test.ts` covers the address of 
 For 0000159, `test/test-req-001-open-links.test.ts` covers links, guests, and the comments of people who can't edit. Its PostgreSQL tests need `TEST_DATABASE_URL`.
 
 For 0000162, `test/test-req-003-walks.test.ts` holds 13 tests for recorded walks, both stores, and the routes.
+
+For 0000163, `test/test-req-001-spaces.test.ts` runs the same criteria on the memory stores and on PostgreSQL, and holds the routes.

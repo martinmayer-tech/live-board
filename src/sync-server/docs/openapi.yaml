@@ -203,7 +203,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
     get:
       summary: List the caller's boards, the last changed first (ADR-0121)
-      description: A person lists their boards at most 60 times a minute.
+      description: A person lists their boards at most 120 times a minute.
       operationId: listBoards
       security: [{ personToken: [] }]
       responses:
@@ -228,8 +228,414 @@ paths:
                           description: Null for a board that nobody wrote on.
                           type: [string, "null"]
                           format: date-time
+                        owner: { type: string, description: "The name of the owner (ADR-0147)." }
+                        starred: { type: boolean, const: true }
+                        space: { type: string, format: uuid, description: "The space that holds the board, if the caller is in it." }
+                        viaSpace: { type: boolean, const: true, description: "The caller has no role of their own on the board." }
+                        sketch: { $ref: "#/components/schemas/Sketch" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces:
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightSpaces
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the caller's spaces by name (ADR-0147)
+      operationId: listSpaces
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The spaces.
+          content:
+            application/json:
+              schema: { type: object, required: [spaces], properties: { spaces: { type: array, items: { $ref: "#/components/schemas/Space" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Make a space. The caller owns it
+      description: One person owns 20 spaces at most.
+      operationId: createSpace
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, description: "Cut to 64 characters." } } }
+      responses:
+        "201":
+          description: The space is there.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Space" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Read a space that the caller is in
+      operationId: readSpace
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The space.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Space" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Rename a space, as its owner
+      operationId: renameSpace
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, description: "Cut to 64 characters." } } }
+      responses:
+        "204": { description: Renamed. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a space and its templates, as its owner
+      operationId: deleteSpace
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The space is gone. Each board stays with its owner. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}/invites:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Create an invite for one person, as the owner
+      operationId: inviteToSpace
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [role], properties: { role: { type: string, enum: [member, commenter, viewer] } } }
+      responses:
+        "201":
+          description: The code. The server keeps its hash alone.
+          content:
+            application/json:
+              schema: { type: object, required: [code, expiresAt], properties: { code: { type: string }, expiresAt: { type: string, format: date-time } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Void the open invites, as the owner
+      operationId: cancelSpaceInvites
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: No open invite works any more. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}/members:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: List the people of a space
+      operationId: listSpaceMembers
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The space with its people.
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: "#/components/schemas/Space" }, { type: object, required: [members], properties: { members: { type: array, items: { type: object, required: [userId, name, role, addedAt], properties: { userId: { type: string }, name: { type: string }, role: { $ref: "#/components/schemas/BoardRole" }, addedAt: { type: string, format: date-time } } } } } }] }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Join a space with an invite
+      operationId: joinSpace
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [invite], properties: { invite: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" } } }
+      responses:
+        "200":
+          description: The role of the caller.
+          content:
+            application/json:
+              schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/BoardRole" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}/members/{userId}:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: userId, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Change a role, or hand the space on with the role owner
+      operationId: setSpaceRole
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [role], properties: { role: { $ref: "#/components/schemas/BoardRole" } } }
+      responses:
+        "204": { description: Changed. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Leave a space, or take a person out of it as the owner
+      operationId: leaveSpace
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The person is out, and the open invites are void. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}/boards/{id}:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: "#/components/parameters/BoardId"
+    post:
+      summary: Put a board in a space
+      description: The owner of the board does this, with a role in the space that can edit. A board is in one space at most.
+      operationId: addBoardToSpace
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: Everyone in the space can open the board. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Take a board out of a space
+      description: The owner of the board or the owner of the space does this.
+      operationId: dropBoardFromSpace
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The board left the space. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}/templates:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: List the templates of a space
+      operationId: listSpaceTemplates
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The templates, up to 30.
+          content:
+            application/json:
+              schema: { type: object, required: [templates], properties: { templates: { type: array, items: { type: object, required: [id, name, createdAt], properties: { id: { type: string, format: uuid }, name: { type: string, maxLength: 64 }, createdAt: { type: string, format: date-time } } } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Keep a board file as a template of the space
+      operationId: addSpaceTemplate
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name, file], properties: { name: { type: string, minLength: 1 }, file: { type: string, minLength: 1, maxLength: 5242880 } } }
+      responses:
+        "201":
+          description: The server keeps the template.
+          content:
+            application/json:
+              schema: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, maxLength: 64 } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/spaces/{space}/templates/{templateId}:
+    parameters:
+      - { name: space, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Read the file of a template of a space
+      operationId: readSpaceTemplate
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/json:
+              schema: { type: object, required: [file], properties: { file: { type: string } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a template of a space, with a role that can edit
+      operationId: deleteSpaceTemplate
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/star:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    post:
+      summary: Put a star on a board of the caller (ADR-0147)
+      operationId: starBoard
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: Starred. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Take the star off
+      operationId: unstarBoard
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: No star. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/bin:
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightBin
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the boards that the caller deleted, the newest first (ADR-0147)
+      operationId: listBin
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The boards that can still come back.
+          content:
+            application/json:
+              schema: { type: object, required: [boards], properties: { boards: { type: array, items: { type: object, required: [id, title, deletedAt, endsAt], properties: { id: { type: string }, title: { type: string }, deletedAt: { type: string, format: date-time }, endsAt: { type: string, format: date-time } } } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/bin/{id}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    post:
+      summary: Bring a deleted board back, with its people and its space
+      operationId: restoreBoard
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The board is back. Its invites and its open link stay void. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/search:
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightSearch
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Find the boards of the caller that hold every word (ADR-0147)
+      description: The words travel in the body, so no log of a proxy holds them.
+      operationId: searchBoards
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [words], properties: { words: { type: string, minLength: 1, maxLength: 200 } } }
+      responses:
+        "200":
+          description: Up to 30 boards, each with up to 3 objects that hold a word.
+          content:
+            application/json:
+              schema: { type: object, required: [boards], properties: { boards: { type: array, items: { type: object, required: [id, title, places], properties: { id: { type: string }, title: { type: string }, places: { type: array, maxItems: 3, items: { type: object, required: [item, words], properties: { item: { type: string }, words: { type: string } } } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /api/v1/notices:
@@ -1384,6 +1790,7 @@ components:
         A member route answers 403 not-a-member, not-owner, or invite-invalid, 409 owner-stays, board-full, too-many-boards, or
         too-many-invites, and 503 membership-off with auth off.
         A link route answers 403 not-owner, link-closed, password-needed, or password-wrong, and 503 links-off (ADR-0143).
+        A space route also answers 409 too-many-spaces or space-full (ADR-0147).
         A thread route answers 403 read-only or not-yours.
         Any other path under /api answers 404 not-found. Media types and the bearer scheme match in any letter case.
       content:
@@ -1404,6 +1811,25 @@ components:
             properties:
               note: { $ref: "#/components/schemas/Note" }
   schemas:
+    Space:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 64 }
+        role: { $ref: "#/components/schemas/BoardRole" }
+    Sketch:
+      type: object
+      description: A small drawing of a board without its words.
+      required: [w, h, marks]
+      properties:
+        w: { type: integer, minimum: 0, maximum: 400 }
+        h: { type: integer, minimum: 0, maximum: 400 }
+        marks:
+          type: array
+          maxItems: 120
+          description: "Each mark is [kind, x, y, w, h, colour]. A line has its second end in the place of the size."
+          items: { type: array, minItems: 6, maxItems: 6 }
     LinkAnswer:
       type: object
       required: [link]

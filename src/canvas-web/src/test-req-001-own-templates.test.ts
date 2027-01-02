@@ -26,6 +26,8 @@ beforeEach(() => {
     add: vi.fn(() => Promise.resolve()),
     file: vi.fn(() => Promise.resolve(itemsToJson(h.items()))),
     remove: vi.fn(() => Promise.resolve()),
+    ofSpace: vi.fn(() => client),
+    spaces: vi.fn(() => Promise.resolve([])),
   };
 });
 const note = (text: string, x = 0) => addItem(h.doc, { kind: "note", x, y: 0, w: 100, h: 100, text });

@@ -68,7 +68,7 @@ describe.skipIf(ADMIN_URL === undefined)("0000159 REQ-001: links in PostgreSQL",
 
   it("0000159 REQ-001 AC-4: every server hears of a change, and the link goes with its board", async () => {
     const onLinkChange = vi.fn<(board: string) => void>();
-    const stop = await store.listen?.({ onRevoke: vi.fn(), onRemove: vi.fn(), onRoleChange: vi.fn(), onLinkChange, checkAll: () => Promise.resolve() });
+    const stop = await store.listen?.({ onRevoke: vi.fn(), onRemove: vi.fn(), onRoleChange: vi.fn(), onLinkChange, onSpaces: vi.fn(), checkAll: () => Promise.resolve() });
     const [board, ada] = [`board:${randomUUID()}`, { userId: randomUUID(), name: "ada" }];
     await store.members.open(board, ada);
     await store.links?.save(board, { role: "viewer", expiresAt: null });
