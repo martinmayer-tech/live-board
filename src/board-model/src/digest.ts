@@ -1,6 +1,6 @@
 import type * as Y from "yjs";
 import { connectorPoints } from "./connect.ts";
-import { NO_PAINT } from "./elements.ts";
+import { NO_PAINT, type BoardElement } from "./elements.ts";
 import { openItems } from "./facts.ts";
 import type { BoardItem } from "./items.ts";
 import { wellFormed } from "./notes.ts";
@@ -32,7 +32,7 @@ const ROUND = new Set<string>(["ellipse", "cloud", "junction", "joinOr", "eventM
 const GREY = "#aeb4bd";
 
 /** The words of an object that a search over boards reads. */
-function wordsOf(item: BoardItem): string {
+export function wordsOf(item: BoardItem | BoardElement): string {
   switch (item.kind) {
     case "image": return item.alt;
     case "icon": return item.name;

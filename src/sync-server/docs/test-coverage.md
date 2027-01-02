@@ -147,3 +147,5 @@ For 0000159, `test/test-req-001-open-links.test.ts` covers links, guests, and th
 For 0000162, `test/test-req-003-walks.test.ts` holds 13 tests for recorded walks, both stores, and the routes.
 
 For 0000163, `test/test-req-001-spaces.test.ts` runs the same criteria on the memory stores and on PostgreSQL, and holds the routes.
+
+For 0000164, `test/test-req-001-news-by-mail.test.ts` sends mail to an SMTP server in the test. `test/test-req-002-calls.test.ts` and `test/test-req-003-activity.test.ts` cover names, followers, and the work list, with PostgreSQL where a store takes part.

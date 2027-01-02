@@ -1,9 +1,9 @@
 import * as Y from "yjs";
-import { ARRANGE, KINDS, Z_LIMIT, createElement, elementsRoot, isElementKind, listElements, rulesOf, writeFields } from "./elements.ts";
+import { ARRANGE, KINDS, Z_LIMIT, createElement, elementsRoot, isElementKind, listElements, readElement, rulesOf, writeFields } from "./elements.ts";
 import type { BoardElement, ElementOf, NewElement, Rule } from "./elements.ts";
 import { settleThreads } from "./comments.ts";
 import { resolveConnector, type ConnectorItem, type Target } from "./connect.ts";
-import { NOTES_ROOT, NOTE_RULES, createNote, generateId, listNotes } from "./notes.ts";
+import { NOTES_ROOT, NOTE_RULES, createNote, generateId, listNotes, readNote } from "./notes.ts";
 import type { Note } from "./notes.ts";
 
 /** A sticky note with every field filled, so code can treat it as one more element. */
@@ -20,7 +20,7 @@ export const NOTE_FIELDS: ReadonlyMap<string, Rule<unknown>> = new Map<string, R
 ]);
 
 export function noteItem(note: Note): NoteItem {
-  return { kind: "note", z: 0, group: "", locked: false, by: "", fontSize: 14, tags: "", author: "", ...note };
+  return { kind: "note", z: 0, group: "", locked: false, by: "", named: "", fontSize: 14, tags: "", author: "", ...note };
 }
 
 /** Back to front. Frames lie behind everything else. Items at the same height keep the order of their ids, so every page draws alike. */
@@ -47,6 +47,14 @@ function mapOf(doc: Y.Doc, id: string): { map: Y.Map<unknown>; rules: ReadonlyMa
   if (!(element instanceof Y.Map)) return undefined;
   const kind: unknown = element.get("kind");
   return isElementKind(kind) ? { map: element as Y.Map<unknown>, rules: new Map(rulesOf(kind)) } : undefined;
+}
+
+/** One object as the board stores it. The ends of a connector stay as they are. */
+export function readItem(doc: Y.Doc, id: string): NoteItem | BoardElement | undefined {
+  const note = doc.getMap<unknown>(NOTES_ROOT).get(id);
+  if (!(note instanceof Y.Map)) return readElement(id, elementsRoot(doc).get(id));
+  const read = readNote(id, note as Y.Map<unknown>);
+  return read && noteItem(read);
 }
 
 /**
@@ -158,6 +166,8 @@ export function pasteItems(doc: Y.Doc, items: readonly BoardItem[], dx: number, 
         z: Math.min(Z_LIMIT, depth.get(item.id) as number),
         group: item.group && renamed(item.group),
         locked: false,
+        // The news about the first one is enough.
+        named: "",
       };
       addItem(doc, copy);
     }

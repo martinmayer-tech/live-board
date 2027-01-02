@@ -1,7 +1,7 @@
 import {
   BOARD_ID_PATTERN,
-  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, sideToward, ungroupItems,
-  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, NOTES_ROOT, NO_PAINT, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
+  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, readItem, reorderItems, restoreItems, sideToward, ungroupItems,
+  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -21,6 +21,7 @@ import { BRANCH_GAP, OPPOSITE, TWIG_GAP, besideOf, isAcross, isLaidOut, joinedTo
 import { sortNotes, type NoteOrder } from "./sort-notes.ts";
 import { framesInOrder } from "./prototype.ts";
 import { itemsFromText, notesFromText } from "./paste-text.ts";
+import { namedIn } from "./mentions.ts";
 import { gridChoice } from "./grid-choice.ts";
 import { canBranch, openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
 
@@ -127,6 +128,10 @@ export class BoardEditor {
   board = "";
   /** Brings the pictures of a copy from the board that it came from (ADR-0139). */
   onForeign: ((from: string, ids: readonly string[]) => Promise<void>) | null = null;
+  /** The members whom a text can name, or null without a sign-in (ADR-0148). */
+  members: (() => Promise<readonly Author[]>) | null = null;
+  /** The address of one object, or null for a guest. */
+  linkTo: ((id: string) => string) | null = null;
   private closed = false;
   private picked = false;
   /** The items as this page shows them. */
@@ -140,6 +145,8 @@ export class BoardEditor {
   /** The press that runs, and the number of undo steps before it. */
   private gesture: { pointerId: number; run: Gesture; steps: number } | null = null;
   private text: TextEditor | null = null;
+  /** The members by their accounts, once the page knows them. */
+  private readonly named = new Map<string, Author>();
   private spaceDown = false;
   private pastes = 0;
   /** The last look a person chose for each kind, which their next item takes. */
@@ -897,10 +904,11 @@ export class BoardEditor {
     if (item.kind === "table") return this.openCell(item, this.state.get().cell ?? { row: 0, column: 0 });
     if (!hasText(item)) return;
     this.undoer.stopCapturing();
+    this.learnNames();
     this.text = openTextEditor(item, beginTextEdit(this.doc, id), this.surface.overlay, (step) => {
       this.closeText(true);
       if (step === "branch" || step === "beside") this.branch(id, step === "beside");
-    });
+    }, undefined, this.members ?? undefined);
     this.surface.coverText(item.kind === "note" ? null : id);
     this.refresh();
   }
@@ -915,10 +923,11 @@ export class BoardEditor {
     const cell = { row: Math.min(at.row, rows.length - 1), column: Math.min(at.column, (rows[0] as string[]).length - 1) };
     this.state.set({ cell });
     this.undoer.stopCapturing();
+    this.learnNames();
     this.text = openTextEditor(now, beginCellEdit(this.doc, now.id, cell.row, cell.column), this.surface.overlay, (step) => {
       this.closeText(true);
       if (step) this.stepCell(now.id, cell, step as CellStep);
-    }, cell);
+    }, cell, this.members ?? undefined);
     this.refresh();
   }
 
@@ -942,6 +951,36 @@ export class BoardEditor {
     this.openCell(table, { row: Math.floor(at / width), column: at % width });
   }
 
+  private learnNames(): void {
+    void this.members?.().then((people) => people.forEach((person) => this.named.set(person.id, person)));
+  }
+
+  /** Writes whom the text of an object names. A name that left the text calls nobody. */
+  private nameIn(id: string, chosen: readonly Author[]): void {
+    const item = readItem(this.doc, id);
+    if (!item) return;
+    const text = item.kind === "table" ? item.cells : "text" in item ? item.text : "";
+    for (const person of chosen) this.named.set(person.id, person);
+    const before = item.named.split(" ").filter(Boolean);
+    // The names of people who left the board are unknown, and so is that of this person. They stay while the text holds an @ for each.
+    const unknown = before.filter((person) => !this.named.has(person)).slice(0, text.split("@").length - 1);
+    const known = [...before, ...chosen.map((person) => person.id)].flatMap((person) => this.named.get(person) ?? []);
+    const named = [...new Set([...unknown, ...namedIn(text, known).map((person) => person.id)])].slice(0, MAX_MENTIONS).join(" ");
+    if (named !== item.named) this.write(() => updateItems(this.doc, new Map([[id, { named }]])));
+  }
+
+  /** Selects and shows those of the objects that are still on the board. Returns false when none is. */
+  showAll(ids: readonly string[]): boolean {
+    const wanted = new Set(ids);
+    const found = this.surface.items.filter((item) => wanted.has(item.id));
+    if (found.length === 0) return false;
+    this.closeText(true);
+    this.setTool({ name: "select" });
+    this.select(found.map((item) => item.id));
+    this.zoomFit(found);
+    return true;
+  }
+
   closeText(commit: boolean): void {
     const editor = this.text;
     if (!editor) return;
@@ -949,6 +988,7 @@ export class BoardEditor {
     this.text = null;
     let focused = false;
     tryWrite(() => (focused = editor.close(commit)));
+    if (commit) this.nameIn(editor.id, editor.named);
     this.surface.coverText(null);
     // A removed editor drops focus to the page body, so the canvas takes it back for the keys (ADR-0036).
     if (focused) this.surface.canvas.focus({ preventScroll: true });

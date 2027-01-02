@@ -82,6 +82,13 @@ services:
       AUTH_DISABLED: ${AUTH_DISABLED:-false}
       # Signs agent tokens (ADR-0022). Empty turns them off. Set it in the host environment, never in this file.
       AGENT_TOKEN_SECRET: ${AGENT_TOKEN_SECRET:-}
+      # Mails people the news that they didn't read (ADR-0148). The mail arrives at http://localhost:8025.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-live-board@example.test}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      PAGE_URL: http://localhost:5173
+      API_URL: http://localhost:1234
       # Gets a space ticket for a member of a board, and ends the voice of a removed one (ADR-0103).
       PROXIMITY_URL: http://proximity-server:1300
       PROXIMITY_CLIENT_ID: live-board-backend

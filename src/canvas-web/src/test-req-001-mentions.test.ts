@@ -4,7 +4,8 @@ import * as Y from "yjs";
 import { BoardComments } from "./board-comments.ts";
 import { createNoticeClient, type Notice } from "./board-notices.ts";
 import { matching, mentionAt, namedIn, putMention, wordParts } from "./mentions.ts";
-import { openThread, takeThread } from "./new-board.ts";
+import { openPlace } from "./new-board.ts";
+import { fakeNotices } from "./notices-fake.ts";
 
 const PIN = { x: 0, y: 0, on: "" };
 const [ME, BO, BOB]: [Author, Author, Author] = [{ id: "me", name: "Ada Lovelace" }, { id: "bo", name: "Bo" }, { id: "bob", name: "Bo Baker" }];
@@ -46,7 +47,7 @@ describe("0000153 REQ-003: what is new on a board", () => {
     const clear = vi.fn(() => Promise.resolve());
     const list = vi.fn(() => Promise.resolve(notices.map((notice) => ({ thread: old, ...notice }) as Notice)));
     const people = vi.fn(() => Promise.resolve([ME, BO]));
-    const comments = new BoardComments(doc, ME, { board: "a", notices: { list, clear }, people });
+    const comments = new BoardComments(doc, ME, { board: "a", notices: fakeNotices({ list, clear }), people });
     const fresh = () => [...comments.state.get().fresh];
     return { doc, old, clear, list, people, comments, fresh };
   }
@@ -90,8 +91,8 @@ describe("0000153 REQ-003: what is new on a board", () => {
 
   it("AC-1: opens the thread from the home page once the board holds it", () => {
     vi.stubGlobal("location", { hash: "" });
-    openThread("a", "t1");
-    expect([location.hash, takeThread("board:b"), takeThread("board:a"), takeThread("board:a")]).toEqual(["#a", undefined, "t1", undefined]);
+    openPlace("a", "t1");
+    expect(location.hash).toBe("#a?at=t1");
     vi.unstubAllGlobals();
     const { doc, comments } = setup();
     const from = new Y.Doc();

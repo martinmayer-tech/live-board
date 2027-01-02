@@ -3,10 +3,11 @@ import { boardLabel, type BoardEntry } from "./board-list.ts";
 import { BoardShelf, type Remove } from "./BoardShelf.tsx";
 import type { HomeClient } from "./home-client.ts";
 import { whenText } from "./board-comments.ts";
-import type { Notice, NoticeClient } from "./board-notices.ts";
+import { NEWS, type Notice, type NoticeClient } from "./board-notices.ts";
 import { AppSettings } from "./AppSettings.tsx";
 import { Icon } from "./Icon.tsx";
-import { openThread, startFromFile, startNewBoard } from "./new-board.ts";
+import { openPlace, startFromFile, startNewBoard } from "./new-board.ts";
+import { MailChoice } from "./MailChoice.tsx";
 import { Preview } from "./Preview.tsx";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 import { allTemplates, templateItems } from "./templates.ts";
@@ -15,7 +16,7 @@ import type { TemplateClient } from "./own-templates.ts";
 /** One start from each kind of work, so a new person sees what a board is for. */
 const FEATURED = ["start-stop-continue", "journey-map", "flowchart", "impact-effort", "mobile-app"];
 
-/** The comments that name or answer the person, on all of their boards (ADR-0137). */
+/** What calls or answers the person, on all of their boards (ADR-0137). */
 function News({ client }: { client: NoticeClient }) {
   const [notices, setNotices] = useState<readonly Notice[]>([]);
   const [now, setNow] = useState(() => Date.now());
@@ -48,8 +49,8 @@ function News({ client }: { client: NoticeClient }) {
       <ul className="news">
         {notices.map((notice) => (
           <li key={`${notice.board} ${notice.message}`}>
-            <button type="button" data-testid="notice" onClick={() => openThread(notice.board, notice.thread)}>
-              <span><strong>{notice.author}</strong> {notice.kind === "mention" ? "named you on" : "answered you on"} <strong>{boardLabel({ id: notice.board, title: notice.title })}</strong> <span className="board-id">{whenText(Date.parse(notice.at), Math.max(now, Date.parse(notice.at)))}</span></span>
+            <button type="button" data-testid="notice" onClick={() => openPlace(notice.board, notice.thread)}>
+              <span><strong>{notice.author}</strong> {NEWS[notice.kind]} <strong>{boardLabel({ id: notice.board, title: notice.title })}</strong> <span className="board-id">{whenText(Date.parse(notice.at), Math.max(now, Date.parse(notice.at)))}</span></span>
               <span className="news-words">{notice.words}</span>
             </button>
           </li>
@@ -116,6 +117,7 @@ export function HomePage({ load, remove, notices, templates, home, space }: Home
           {!failed && !boards && <p role="status">Loading your boards</p>}
           {!failed && boards && <BoardShelf boards={boards} onBoards={setBoards} onRemove={remove} onReload={again} home={home} templates={templates} space={space} />}
         </section>
+        {notices && <MailChoice client={notices} />}
         <section aria-label="This app">
           <h2>This app</h2>
           <AppSettings />

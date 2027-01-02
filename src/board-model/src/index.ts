@@ -15,7 +15,7 @@ export {
 } from "./elements.ts";
 export type { BoardElement, ElementKind, ElementOf, Language, LineHead, NewElement, RouteName, ShapeName, Stamp, Status } from "./elements.ts";
 export {
-  addItem, byDepth, deleteItems, groupItems, hasText, listItems, movePatch, noteItem, pasteItems, reorderItems, topZ, ungroupItems, updateItems, withGroups,
+  addItem, byDepth, deleteItems, groupItems, hasText, listItems, movePatch, noteItem, pasteItems, readItem, reorderItems, topZ, ungroupItems, updateItems, withGroups,
 } from "./items.ts";
 export { ItemReader } from "./item-reader.ts";
 export type { BoardItem, BoxItem, DepthMove, ItemKind, ItemPatch, NewItem, NoteItem, TextItem } from "./items.ts";
@@ -58,7 +58,7 @@ export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";
 export { AGENT_KINDS, addFacts, changeFacts, factsOf, fieldsOfKind, listFacts, listOpenNotes } from "./facts.ts";
 export type { FactsChange, ItemFacts } from "./facts.ts";
-export { MAX_MARKS, MAX_WORDS, SKETCH_SIZE, digestOf, placesOf } from "./digest.ts";
+export { MAX_MARKS, MAX_WORDS, SKETCH_SIZE, digestOf, placesOf, wordsOf } from "./digest.ts";
 export type { Digest, Mark, Sketch } from "./digest.ts";
 export { isStyled, linksIn, parseText, plainText } from "./rich-text.ts";
 export type { TextLine, TextRun } from "./rich-text.ts";

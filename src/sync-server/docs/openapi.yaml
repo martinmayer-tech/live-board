@@ -638,6 +638,171 @@ paths:
         "415": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/mail:
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightMail
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read when news reaches the caller by mail (ADR-0148)
+      operationId: readMail
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The choice. It holds only `on` when the server sends no mail.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [on]
+                properties:
+                  on: { type: boolean }
+                  choice: { type: string, enum: [soon, daily, never] }
+                  address: { type: [string, "null"], description: "The checked address of the account, or null without one." }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Choose when news comes by mail
+      operationId: chooseMail
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [choice], properties: { choice: { type: string, enum: [soon, daily, never] } } }
+      responses:
+        "204": { description: "The server keeps the choice." }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/mail/stop:
+    parameters:
+      - { name: code, in: query, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" } }
+    get:
+      summary: Show a page with a button that stops the mails
+      description: A mail program may open each link, so this page changes nothing.
+      operationId: showMailStop
+      security: []
+      responses:
+        "200": { description: "The page.", content: { text/html: { schema: { type: string } } } }
+        "404": { description: "The code isn't complete.", content: { text/html: { schema: { type: string } } } }
+    post:
+      summary: Stop the mails to the person of the code
+      operationId: stopMail
+      security: []
+      responses:
+        "200": { description: "No more mail comes.", content: { text/html: { schema: { type: string } } } }
+        "404": { description: "No person has this code.", content: { text/html: { schema: { type: string } } } }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/follow:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{1,64}$" } }
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightFollow
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Tell whether the caller hears of each comment on a board (ADR-0148)
+      operationId: readFollow
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: Whether the caller follows the board now.
+          content:
+            application/json:
+              schema: { type: object, required: [following], properties: { following: { type: boolean } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Follow a board
+      operationId: followBoard
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: Whether the caller follows the board now.
+          content:
+            application/json:
+              schema: { type: object, required: [following], properties: { following: { type: boolean } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Follow a board no more
+      operationId: unfollowBoard
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: Whether the caller follows the board now.
+          content:
+            application/json:
+              schema: { type: object, required: [following], properties: { following: { type: boolean } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/activity:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{1,64}$" } }
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightActivity
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List who added, changed, and deleted objects on a board (ADR-0148)
+      description: The newest come first, up to 200 from the last 90 days.
+      operationId: listActivity
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: One row per person and stretch of work.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activity]
+                properties:
+                  activity:
+                    type: array
+                    maxItems: 200
+                    items:
+                      type: object
+                      required: [id, userId, name, added, changed, deleted, items, startedAt, endedAt]
+                      properties:
+                        id: { type: string, format: uuid }
+                        userId: { type: string }
+                        name: { type: string }
+                        added: { type: integer, minimum: 0 }
+                        changed: { type: integer, minimum: 0 }
+                        deleted: { type: integer, minimum: 0 }
+                        items: { type: array, maxItems: 100, items: { type: string }, description: "The last objects that the person added or changed." }
+                        startedAt: { type: string, format: date-time }
+                        endedAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/notices:
     options:
       summary: Answer the browser's preflight for the notices
@@ -647,7 +812,7 @@ paths:
         "204": { $ref: "#/components/responses/Preflight" }
         "403": { $ref: "#/components/responses/Error" }
     get:
-      summary: List the comments that name or answer the caller, and that they haven't seen (ADR-0137)
+      summary: List what calls or answers the caller, and that they haven't seen (ADR-0137, ADR-0148)
       description: >-
         The newest come first, up to 100. Boards that the caller left are out. A person sends at most 120 requests a
         minute to this path.
@@ -673,7 +838,7 @@ paths:
                         title: { type: string, maxLength: 100 }
                         thread: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
                         message: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
-                        kind: { type: string, enum: [mention, answer] }
+                        kind: { type: string, enum: [mention, answer, follow, object, card], description: "For `object` and `card`, `thread` is the id of the object." }
                         author: { type: string, maxLength: 64 }
                         words: { type: string, maxLength: 200, description: "The start of the comment." }
                         at: { type: string, format: date-time }

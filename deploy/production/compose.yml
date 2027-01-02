@@ -103,6 +103,15 @@ services:
       DATABASE_URL: postgres://boards:${BOARDS_DB_PASSWORD}@postgres:5432/boards
       OIDC_ISSUER: https://auth.${DOMAIN}/realms/live-board
       ALLOWED_ORIGINS: https://${DOMAIN}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      PAGE_URL: https://${DOMAIN}
+      API_URL: https://sync.${DOMAIN}
+      MAIL_AFTER_MINUTES: ${MAIL_AFTER_MINUTES:-10}
       # No variable can open a public server to everyone.
       AUTH_DISABLED: "false"
     ports: !reset []

@@ -1,5 +1,6 @@
 import { MAX_COMMENT_LENGTH, colourForUser, type Author, type Message, type Thread } from "board-model";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { NEWS } from "./board-notices.ts";
 import { pinned, whenText, type BoardComments } from "./board-comments.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import { initials } from "./board-session.ts";
@@ -155,8 +156,8 @@ function ThreadPanel({ comments, thread, at, readOnly }: { comments: BoardCommen
   );
 }
 
-function ThreadList({ comments, readOnly, onPick }: { comments: BoardComments; readOnly: boolean; onPick: (thread: Thread) => void }) {
-  const { threads, all, fresh } = comments.state.get();
+function ThreadList({ comments, readOnly, onPick, onCall }: { comments: BoardComments; readOnly: boolean; onPick: (thread: Thread) => void; onCall: (id: string) => void }) {
+  const { threads, all, fresh, calls, follows } = comments.state.get();
   const shown = threads.filter((thread) => all || !thread.resolved).reverse();
   return (
     <aside className="thread-list bar" aria-label="Comments" data-testid="thread-list">
@@ -165,6 +166,19 @@ function ThreadList({ comments, readOnly, onPick }: { comments: BoardComments; r
         <label><input type="checkbox" checked={all} onChange={(e) => comments.showAll(e.target.checked)} /> Show resolved</label>
         <button type="button" className="icon-button" aria-label="Close the list" onClick={() => comments.showList(false)}><Icon name="close" size={16} /></button>
       </header>
+      {follows !== null && <label><input type="checkbox" data-testid="follow" checked={follows} onChange={(e) => void comments.follow(e.target.checked)} /> Tell me about each comment</label>}
+      {calls.length > 0 && (
+        <ul aria-label="Objects that call you">
+          {calls.map(({ thread, author, kind, words }) => (
+            <li key={thread}>
+              <button type="button" data-testid="call" onClick={() => onCall(thread)}>
+                <span><strong>{author} {NEWS[kind].replace(/ on$/, "")}</strong>{words}</span>
+                <span className="new-mark">New</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {shown.length === 0 && <p>No comments yet.{readOnly ? "" : " Press C, then a place on the board."}</p>}
       <ul>
         {shown.map((thread) => {
@@ -187,7 +201,7 @@ function ThreadList({ comments, readOnly, onPick }: { comments: BoardComments; r
 
 /** The pins on the board, the open thread, and the list of threads. */
 export function Comments({ comments, editor }: { comments: BoardComments; editor: BoardEditor }) {
-  const { threads, open, draft, listOpen, all, fresh, through } = useSyncExternalStore(comments.state.subscribe, comments.state.get);
+  const { threads, open, draft, listOpen, all, fresh, through, calls } = useSyncExternalStore(comments.state.subscribe, comments.state.get);
   const { items, camera } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
   const { readOnly: looksOnly, tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const readOnly = looksOnly && !through;
@@ -196,7 +210,7 @@ export function Comments({ comments, editor }: { comments: BoardComments; editor
   const [started] = draft ? pinned([{ ...draft, id: "draft", resolved: false, messages: [] }], items, true, "") : [];
   const active = chosen ?? started;
   const unresolved = threads.filter((thread) => !thread.resolved).length;
-  const news = threads.filter((thread) => fresh.has(thread.id)).length;
+  const news = threads.filter((thread) => fresh.has(thread.id)).length + calls.length;
   const label = `Comments, ${unresolved} open${news ? `, ${news} new for you` : ""}`;
   return (
     <div className="comments">
@@ -232,6 +246,10 @@ export function Comments({ comments, editor }: { comments: BoardComments; editor
         <ThreadList
           comments={comments}
           readOnly={readOnly}
+          onCall={(id) => {
+            comments.readCall(id);
+            editor.showAll([id]);
+          }}
           onPick={(thread) => {
             const at = pinned([thread], items, true, "")[0]?.at;
             if (at) editor.lookAt(at);

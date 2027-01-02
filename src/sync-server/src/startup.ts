@@ -7,6 +7,7 @@
 import type { Logger } from "pino";
 import { oidcJwksUrl, type AuthSettings } from "./auth.ts";
 import type { HistorySettings } from "./history.ts";
+import type { MailSettings } from "./news-mail.ts";
 import type { ProximitySettings } from "./proximity.ts";
 import type { Settings } from "./settings.ts";
 
@@ -53,6 +54,24 @@ export function proximitySettings(env: Settings): ProximitySettings | undefined 
     tokenUrl: env.OIDC_TOKEN_URL ?? `${env.OIDC_ISSUER}/protocol/openid-connect/token`,
     clientId: env.PROXIMITY_CLIENT_ID,
     clientSecret: env.PROXIMITY_CLIENT_SECRET,
+  };
+}
+
+/** The mail server, or undefined while the server sends no mail (ADR-0148). */
+export function mailSettings(env: Settings): MailSettings | undefined {
+  const { SMTP_HOST: host, SMTP_FROM: from, PAGE_URL: pageUrl, API_URL: ownUrl } = env;
+  if (env.AUTH_DISABLED === "true" || !host || !from || !pageUrl || !ownUrl) return undefined;
+  const signsIn = env.SMTP_AUTH === "true" && env.SMTP_USER !== undefined;
+  return {
+    host,
+    port: env.SMTP_PORT,
+    from,
+    secure: env.SMTP_SSL === "true",
+    startTls: env.SMTP_STARTTLS === "true",
+    ...(signsIn ? { user: env.SMTP_USER as string, password: env.SMTP_PASSWORD ?? "" } : {}),
+    pageUrl,
+    ownUrl,
+    waitMs: env.MAIL_AFTER_MINUTES * 60_000,
   };
 }
 

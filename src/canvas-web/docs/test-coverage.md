@@ -157,3 +157,5 @@ For 0000161, `src/test-req-001-activities.test.ts` covers the polls, turns, grou
 For 0000162, `src/test-req-001-slides.test.ts` covers the slides, the talk, and the window of the speaker. `src/test-req-003-walks.test.ts` covers the recorded walks. `e2e/test-req-001-present-and-record.spec.ts` holds 4 tests, one with a test microphone.
 
 For 0000163, `src/test-req-002-board-shelf.test.ts` covers the home page with its spaces, stars, bin, and search. `e2e-auth/test-req-001-spaces.spec.ts` holds 2 tests with signed-in people.
+
+For 0000164, `src/test-req-002-names-on-the-board.test.ts` covers names, calls, and links. `src/test-req-003-work-and-mail.test.ts` covers the two lists and the mail choice. `e2e-auth/test-req-001-news-by-mail.spec.ts` follows one mail through both pages.

@@ -12,7 +12,9 @@ import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } fro
 import { MAX_OWNED_SPACES, MAX_SPACE_BOARDS, MAX_SPACE_MEMBERS, templateKey, type SpaceStore, type StarStore } from "./spaces.ts";
 import { MAX_LISTED_TOKENS, type AgentTokenStore } from "./token-store.ts";
 import { MAX_TEMPLATES, type TemplateStore } from "./templates.ts";
-import { MAX_NOTICES, type Notice, type NoticeStore } from "./notices.ts";
+import { MAX_ACTIVITY, type ActivityStore, type Stretch } from "./activity.ts";
+import { lastDaily, newStopCode, type MailChoice, type MailStore } from "./mail-people.ts";
+import { MAX_NOTICES, type FollowerStore, type Notice, type NoticeStore } from "./notices.ts";
 import { expiredVersions, MAX_NAMED_VERSIONS, VERSION_EVERY_MS, type BoardVersion, type VersionStore } from "./versions.ts";
 import { MAX_WALKS, type WalkStore } from "./walks.ts";
 
@@ -63,6 +65,9 @@ export interface BoardStore {
   versions?: VersionStore;
   /** Comments that people haven't seen yet (ADR-0137). */
   notices?: NoticeStore;
+  mail?: MailStore;
+  followers?: FollowerStore;
+  activity?: ActivityStore;
   /** The templates that people keep (ADR-0139). Optional for stores that predate them. */
   templates?: TemplateStore;
   /** The open link of each board (ADR-0143). Optional for stores that predate them. */
@@ -644,6 +649,8 @@ interface NoticeRow {
   created_at: Date;
 }
 
+const noticeOf = ({ user_id, created_at, ...notice }: NoticeRow): Notice => ({ ...notice, userId: user_id, createdAt: created_at });
+
 function postgresNotices(pool: pg.Pool): NoticeStore {
   return {
     async add(notices) {
@@ -660,7 +667,7 @@ function postgresNotices(pool: pg.Pool): NoticeStore {
     },
     async list(userId) {
       const { rows } = await pool.query<NoticeRow>("SELECT board, user_id, message, thread, kind, author, words, created_at FROM board_notices WHERE user_id = $1 ORDER BY created_at DESC, message", [userId]);
-      return rows.map(({ user_id, created_at, ...notice }) => ({ ...notice, userId: user_id, createdAt: created_at }));
+      return rows.map(noticeOf);
     },
     async clear(userId, board, thread) {
       await pool.query("DELETE FROM board_notices WHERE user_id = $1 AND ($2::text IS NULL OR board = $2) AND ($3::text IS NULL OR thread = $3)", [userId, board ?? null, thread ?? null]);
@@ -670,6 +677,107 @@ function postgresNotices(pool: pg.Pool): NoticeStore {
     },
     async expire(before) {
       await pool.query("DELETE FROM board_notices WHERE created_at < $1", [before]);
+    },
+  };
+}
+
+function postgresMail(pool: pg.Pool): MailStore {
+  return {
+    async seen(userId, address) {
+      await pool.query(
+        `INSERT INTO mail_people (user_id, address, stop_code) VALUES ($1, $2, $3)
+         ON CONFLICT (user_id) DO UPDATE SET address = excluded.address, seen_at = now()
+         WHERE mail_people.address IS DISTINCT FROM excluded.address OR mail_people.seen_at < now() - interval '1 day'`,
+        [userId, address ?? null, newStopCode()],
+      );
+    },
+    async read(userId) {
+      const { rows } = await pool.query<{ choice: MailChoice; address: string | null }>("SELECT choice, address FROM mail_people WHERE user_id = $1", [userId]);
+      const [row] = rows;
+      return { choice: row?.choice ?? "soon", ...(row?.address ? { address: row.address } : {}) };
+    },
+    async choose(userId, choice) {
+      await transact(pool, async (client) => {
+        const before = await client.query<{ choice: MailChoice }>("SELECT choice FROM mail_people WHERE user_id = $1 FOR UPDATE", [userId]);
+        await client.query("INSERT INTO mail_people (user_id, choice, stop_code) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET choice = excluded.choice", [userId, choice, newStopCode()]);
+        // The mails begin with what comes next.
+        if (before.rows[0]?.choice === "never") await client.query("UPDATE board_notices SET mailed_at = now() WHERE user_id = $1 AND mailed_at IS NULL", [userId]);
+        return { commit: true, result: undefined };
+      });
+    },
+    async stop(code) {
+      const { rowCount } = await pool.query("UPDATE mail_people SET choice = 'never' WHERE stop_code = $1", [code]);
+      return rowCount === 1;
+    },
+    claim: (now, before, except) =>
+      transact(pool, async (client) => {
+        const due = await client.query<{ user_id: string; address: string; stop_code: string }>(
+          `SELECT user_id, address, stop_code FROM mail_people p
+           WHERE address IS NOT NULL AND user_id <> ALL($3) AND (choice = 'soon' OR (choice = 'daily' AND (mailed_at IS NULL OR mailed_at <= $2)))
+             AND EXISTS (SELECT 1 FROM board_notices n WHERE n.user_id = p.user_id AND n.mailed_at IS NULL AND n.created_at <= $1)
+           ORDER BY user_id LIMIT 1 FOR UPDATE SKIP LOCKED`,
+          [before, lastDaily(now), except],
+        );
+        const [person] = due.rows;
+        if (!person) return { commit: false, result: undefined };
+        const taken = await client.query<NoticeRow>(
+          "UPDATE board_notices SET mailed_at = $2 WHERE user_id = $1 AND mailed_at IS NULL RETURNING board, user_id, message, thread, kind, author, words, created_at",
+          [person.user_id, now],
+        );
+        await client.query("UPDATE mail_people SET mailed_at = $2 WHERE user_id = $1", [person.user_id, now]);
+        const notices = taken.rows.map(noticeOf).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        return { commit: true, result: { userId: person.user_id, address: person.address, stopCode: person.stop_code, notices, at: now } };
+      }),
+    async release({ userId, at }) {
+      await pool.query("UPDATE board_notices SET mailed_at = NULL WHERE user_id = $1 AND mailed_at = $2", [userId, at]);
+      await pool.query("UPDATE mail_people SET mailed_at = NULL WHERE user_id = $1", [userId]);
+    },
+    async forget(before) {
+      await pool.query("UPDATE mail_people SET address = NULL WHERE seen_at < $1 AND address IS NOT NULL", [before]);
+    },
+  };
+}
+
+function postgresFollowers(pool: pg.Pool): FollowerStore {
+  return {
+    async of(board) {
+      const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM board_followers WHERE board = $1", [board]);
+      return rows.map(({ user_id }) => user_id);
+    },
+    async has(board, userId) {
+      const { rows } = await pool.query("SELECT 1 FROM board_followers WHERE board = $1 AND user_id = $2", [board, userId]);
+      return rows.length > 0;
+    },
+    async set(board, userId, on) {
+      const sql = on ? "INSERT INTO board_followers (board, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING" : "DELETE FROM board_followers WHERE board = $1 AND user_id = $2";
+      await pool.query(sql, [board, userId]);
+    },
+  };
+}
+
+interface StretchRow extends Omit<Stretch, "userId" | "startedAt" | "endedAt"> {
+  user_id: string;
+  started_at: Date;
+  ended_at: Date;
+}
+
+function postgresActivity(pool: pg.Pool): ActivityStore {
+  return {
+    async keep(stretches) {
+      for (const { id, board, userId, name, added, changed, deleted, items, startedAt, endedAt } of stretches) {
+        await pool.query(
+          `INSERT INTO board_activity (id, board, user_id, name, added, changed, deleted, items, started_at, ended_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           ON CONFLICT (id) DO UPDATE SET added = excluded.added, changed = excluded.changed, deleted = excluded.deleted, items = excluded.items, ended_at = excluded.ended_at`,
+          [id, board, userId, name, added, changed, deleted, items, startedAt, endedAt],
+        );
+      }
+    },
+    async list(board) {
+      const { rows } = await pool.query<StretchRow>("SELECT id, board, user_id, name, added, changed, deleted, items, started_at, ended_at FROM board_activity WHERE board = $1 AND added + changed + deleted > 0 ORDER BY ended_at DESC LIMIT $2", [board, MAX_ACTIVITY]);
+      return rows.map(({ user_id, started_at, ended_at, ...row }) => ({ ...row, userId: user_id, startedAt: started_at, endedAt: ended_at }));
+    },
+    async expire(before) {
+      await pool.query("DELETE FROM board_activity WHERE ended_at < $1", [before]);
     },
   };
 }
@@ -867,6 +975,8 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("DELETE FROM board_versions WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_notices WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_walks WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_followers WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_activity WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_stars WHERE board = ANY($1)", [boards]);
         return { commit: true, result: boards };
       });
@@ -877,6 +987,9 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     pictures: postgresPictures(pool),
     versions: postgresVersions(pool),
     notices: postgresNotices(pool),
+    mail: postgresMail(pool),
+    followers: postgresFollowers(pool),
+    activity: postgresActivity(pool),
     templates: postgresTemplates(pool),
     links: postgresLinks(pool),
     walks: postgresWalks(pool),

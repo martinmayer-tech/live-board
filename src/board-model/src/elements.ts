@@ -4,7 +4,7 @@ import { isIconPath } from "./icon-path.ts";
 import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
 import { visibleName } from "./visible-text.ts";
 import {
-  BoardModelError, COLOUR_PATTERN, MAX_CODE_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
+  BoardModelError, COLOUR_PATTERN, MAX_CODE_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isAccounts, isNoteText, setTextOf, wellFormed,
 } from "./notes.ts";
 
 /** Every object on a board but a sticky note, in one Yjs root (ADR-0112). */
@@ -82,8 +82,11 @@ const reference: Rule<string> = {
 };
 const liveText: Rule<string> = { ok: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH, fallback: "", live: MAX_TEXT_LENGTH };
 
-/** The fields that a note shares with every element. A note stores them only once they differ from the fallback. */
-export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag, by: reference };
+/**
+ * The fields that a note shares with every element. A note stores them only once they differ from the fallback.
+ * `named` holds the people whom the text names (ADR-0148).
+ */
+export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag, by: reference, named: { ok: isAccounts, fallback: "" } };
 
 /** A day as 2026-12-31, or nothing. */
 const day: Rule<string> = {

@@ -269,6 +269,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
       )}
       <span className="bar-line" />
       <Action icon={locked ? "unlock" : "lock"} label={locked ? "Unlock" : "Lock"} testId="lock" onClick={() => editor.lock(!locked)} />
+      {selected.length === 1 && selected[0] && editor.linkTo && <CopyLink link={editor.linkTo(selected[0].id)} />}
       <Action icon="copy" label="Duplicate (Ctrl+D)" testId="duplicate" onClick={() => editor.duplicate()} />
       {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind === "card" ? "task" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
       {panel && (
@@ -277,6 +278,18 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Copies the address of one object (ADR-0148). */
+function CopyLink({ link }: { link: string }) {
+  const [said, setSaid] = useState("");
+  const copy = () => void navigator.clipboard.writeText(link).then(() => setSaid("Link copied"), () => setSaid("The browser didn't allow the copy"));
+  return (
+    <>
+      <Action icon="share" label="Copy a link to this object" testId="copy-place" onClick={copy} />
+      <span role="status" className="bar-note">{said}</span>
+    </>
   );
 }
 

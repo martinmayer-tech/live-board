@@ -4,7 +4,7 @@ import { boardLabel, findBoards, inOrder, type BoardEntry, type Order } from "./
 import { BoardSketch } from "./BoardSketch.tsx";
 import { whyNot, type BinEntry, type FoundBoard, type HomeClient, type SpaceEntry } from "./home-client.ts";
 import { Icon } from "./Icon.tsx";
-import { openItem, putInSpace, startFromFile, startNewBoard } from "./new-board.ts";
+import { openPlace, putInSpace, startFromFile, startNewBoard } from "./new-board.ts";
 import { OwnTemplates } from "./OwnTemplates.tsx";
 import type { TemplateClient } from "./own-templates.ts";
 import { SpacePanel } from "./SpacePanel.tsx";
@@ -169,7 +169,7 @@ function FoundOnBoards({ home, words }: { home: HomeClient; words: string }) {
         {found.boards.flatMap((board) =>
           board.places.map(({ item, words: text }) => (
             <li key={`${board.id} ${item}`}>
-              <button type="button" data-testid="found-place" onClick={() => openItem(board.id, item)}>
+              <button type="button" data-testid="found-place" onClick={() => openPlace(board.id, item)}>
                 <strong>{boardLabel(board)}</strong>
                 <span className="news-words">{text}</span>
               </button>

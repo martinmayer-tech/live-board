@@ -46,6 +46,8 @@ export interface Note {
   tags?: string;
   /** The name of the person who wrote it. Absent when nobody signed it (ADR-0135). */
   author?: string;
+  /** The accounts of the people whom the text names, with a space between them (ADR-0148). */
+  named?: string;
 }
 
 export interface NewNote {
@@ -64,7 +66,12 @@ export interface NewNote {
   by?: string;
   tags?: string;
   author?: string;
+  named?: string;
 }
+
+/** Up to 10 accounts with a space between them. */
+const ACCOUNTS = /^(?:[\w:.-]{1,64}(?: [\w:.-]{1,64}){0,9})?$/;
+export const isAccounts = (value: unknown): value is string => typeof value === "string" && ACCOUNTS.test(value);
 
 /** The optional fields, with the value that stays out of the store. */
 const EXTRAS = {
@@ -75,6 +82,7 @@ const EXTRAS = {
   fontSize: { ok: (value: unknown) => isFiniteNumber(value) && value >= 6 && value <= 400, fallback: 14 },
   tags: { ok: (value: unknown) => typeof value === "string" && joinTags(tagsOf(value)) === value, fallback: "" },
   author: { ok: (value: unknown) => typeof value === "string" && visibleName(value) === value, fallback: "" },
+  named: { ok: isAccounts, fallback: "" },
 } as const;
 export const EXTRA_FIELDS = Object.keys(EXTRAS) as (keyof typeof EXTRAS)[];
 

@@ -10,6 +10,7 @@ summary: "Inputs, outputs, cursors, voice, test identifiers, and the test hooks 
 
 - `#team-a` gives `board:team-a`.
 - `#space={id}&invite={code}` joins a space (ADR-0147).
+- `#{board}?at={id}` opens a board at one object or comment (ADR-0148). The page then takes `?at=` out of the address.
 - An empty hash shows the home page (ADR-0121). `#lobby` opens `board:lobby`.
 
 - `#team-a?invite={code}` names the same board and carries an invite code (ADR-0093).
@@ -241,6 +242,11 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `keep-template`, `template-name`, `template-keep` | Keeps the selection or the board as a template | A signed-in person opened the menu for files |
 | `view-all`, `view-starred`, `view-space`, `view-bin`, `board-order`, `board-star`, `board-move`, `board-space` | Which boards show, their order, their stars, and the space of a board | A person is signed in. The order shows for everyone |
 | `space-new`, `space-name`, `space-board`, `space-more`, `space-panel`, `space-invite`, `space-link`, `space-rename`, `space-delete`, `space-leave`, `space-sure`, `space-refused` | A space, its people, and its invite link | A person is signed in |
+| `mail-choice`, `mail-address` | When news comes by mail, and where to | The server sends mail |
+| `board-names` | The members after an `@` in the text of an object | A member writes |
+| `call`, `follow` | The objects that call the person, and the choice to hear of each comment | The list of comments is open |
+| `work-toggle`, `work`, `work-row` | Who did what on the board | A person is signed in |
+| `copy-place`, `lost-banner` | The link of one object, and the word that its object is gone | One object is selected, or a link leads nowhere |
 | `bin`, `bin-restore`, `found-inside`, `found-place`, `template-for` | The bin, the objects that a search finds, and whom a new template is for | A person is signed in |
 | `theme`, `install` | The colours of the page, and a button that installs it | The home page, or the window of the keys. The button shows when the browser can install |
 | `own-templates`, `own-template`, `template-remove`, `template-remove-yes` | The templates of the person | The gallery is open and the person has some |

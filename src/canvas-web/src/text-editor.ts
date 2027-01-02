@@ -1,4 +1,4 @@
-import { MAX_CODE_LENGTH, MAX_TEXT_LENGTH, NO_PAINT, type TextItem, type TextEdit } from "board-model";
+import { MAX_CODE_LENGTH, MAX_TEXT_LENGTH, NO_PAINT, type Author, type TextItem, type TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
@@ -7,6 +7,7 @@ import { CARD_EDGE } from "./card-layout.ts";
 import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText } from "./item-text.ts";
 import { CELL_PADDING, cellBox, inHead, type Cell, type TableItem } from "./table-layout.ts";
 import { FRAME_TITLE, frameTitleBox } from "./item-shape.ts";
+import { createNameList } from "./name-list.ts";
 import { createTextTools } from "./text-tools.ts";
 
 const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
@@ -28,6 +29,8 @@ const textBox = (item: Written, cell: Cell) => item.kind === "table" ? cellBox(i
 /** The textarea over the item that a person writes in. */
 export interface TextEditor {
   readonly id: string;
+  /** The members whom the person chose by name. */
+  readonly named: readonly Author[];
   /** Moves the textarea with its item and the camera. */
   place(camera: Camera, item: Written): void;
   /** Removes the textarea, and tells whether it had the focus. With `commit`, it writes only the person's own change (ADR-0026). */
@@ -41,7 +44,7 @@ function type(element: HTMLTextAreaElement, letters: string): void {
   element.dispatchEvent(new Event("input"));
 }
 
-export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (step?: CellStep | BranchStep) => void, cell = FIRST_CELL): TextEditor {
+export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (step?: CellStep | BranchStep) => void, cell = FIRST_CELL, members?: () => Promise<readonly Author[]>): TextEditor {
   const element = document.createElement("textarea");
   element.className = item.kind === "note" || item.kind === "card" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";
@@ -51,6 +54,7 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
   element.value = edit.text;
   // The name of a frame holds no marks, and neither does code.
   const tools = item.kind === "frame" || item.kind === "code" ? undefined : createTextTools(element);
+  const names = tools && members && createNameList(element, members);
   let camera: Camera;
   let current = item;
 
@@ -121,14 +125,16 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
 
   const place = () => {
     fit();
-    tools?.place({ left: element.offsetLeft, top: element.offsetTop, height: element.offsetHeight });
+    const box = { left: element.offsetLeft, top: element.offsetTop, height: element.offsetHeight };
+    tools?.place(box);
+    names?.place(box);
   };
 
   element.addEventListener("input", place);
   element.addEventListener("keydown", (e) => {
     // An input method uses Enter and Escape to end its composition, so the editor waits (ADR-0036).
     if (e.isComposing || e.keyCode === 229) return;
-    if (tools?.key(e)) {
+    if (names?.key(e) || tools?.key(e)) {
       e.preventDefault();
       place();
     } else if (item.kind === "code" && e.key === "Enter") {
@@ -161,8 +167,10 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
   element.addEventListener("blur", () => onDone());
   overlay.append(element);
   if (tools) overlay.append(tools.element);
+  if (names) overlay.append(names.element);
   return {
     id: item.id,
+    named: names?.chosen ?? [],
     place(nextCamera, nextItem) {
       const first = camera === undefined;
       camera = nextCamera;
@@ -175,6 +183,7 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
       const focused = document.activeElement === element;
       element.remove();
       tools?.element.remove();
+      names?.element.remove();
       if (commit) edit.commit(text);
       return focused;
     },

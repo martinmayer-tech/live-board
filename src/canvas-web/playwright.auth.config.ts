@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
-import { CONTROL_PORT, PAGE_ORIGIN, SERVICE_PORTS, SYNC_PORT } from "./e2e-auth/ports.ts";
+import { CONTROL_PORT, NEWS_MAIL_PORT, PAGE_ORIGIN, SERVICE_PORTS, SYNC_PORT } from "./e2e-auth/ports.ts";
 import { chromiumProject, crossProjects } from "./e2e/cross-browser.ts";
 
 // Sign-in suite (0000003 REQ-002). It needs Keycloak with realm `live-board` at KEYCLOAK_URL,
@@ -41,6 +41,13 @@ export default defineConfig({
         OIDC_ISSUER: issuer,
         ALLOWED_ORIGINS: PAGE_ORIGIN,
         AGENT_TOKEN_SECRET: agentTokenSecret,
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT: String(NEWS_MAIL_PORT),
+        SMTP_FROM: "live-board@example.test",
+        SMTP_STARTTLS: "false",
+        PAGE_URL: PAGE_ORIGIN,
+        API_URL: `http://127.0.0.1:${SYNC_PORT}`,
+        MAIL_AFTER_MINUTES: "0",
         PROXIMITY_URL: `http://127.0.0.1:${SERVICE_PORTS.service}`,
         PROXIMITY_CLIENT_SECRET: process.env.LIVE_BOARD_BACKEND_SECRET ?? "",
       },

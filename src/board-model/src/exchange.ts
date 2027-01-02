@@ -9,9 +9,12 @@ export const BOARD_FORMAT_VERSION = 1;
 /** Most items that one paste or import adds. */
 export const MAX_IMPORT_ITEMS = 20_000;
 
+/** A file leaves the board, so it names nobody (ADR-0148). */
+const nameless = (item: BoardItem): object => ({ ...item, named: undefined });
+
 /** `pictures` holds the bytes of each picture as a data address, so a file works on any board (ADR-0120). */
 export function itemsToJson(items: readonly BoardItem[], pictures: Readonly<Record<string, string>> = {}): string {
-  return JSON.stringify({ format: BOARD_FORMAT, version: BOARD_FORMAT_VERSION, items, ...(Object.keys(pictures).length ? { pictures } : {}) });
+  return JSON.stringify({ format: BOARD_FORMAT, version: BOARD_FORMAT_VERSION, items: items.map(nameless), ...(Object.keys(pictures).length ? { pictures } : {}) });
 }
 
 const DATA_ADDRESS = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/;

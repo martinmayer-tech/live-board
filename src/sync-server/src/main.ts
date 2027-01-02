@@ -1,7 +1,7 @@
 import pino from "pino";
 import { createProximityClient } from "./proximity.ts";
 import { createSyncServer } from "./server.ts";
-import { allowedOriginsFrom, authSettings, historyOverrides, proximitySettings, stopOnce } from "./startup.ts";
+import { allowedOriginsFrom, authSettings, historyOverrides, mailSettings, proximitySettings, stopOnce } from "./startup.ts";
 import { readSettings, type Settings } from "./settings.ts";
 import { openBoardStore, type BoardStore } from "./storage.ts";
 import { exitCodeAfterStop } from "./stop.ts";
@@ -51,6 +51,7 @@ try {
     logger.warn("DATABASE_URL is unset, so boards live only in memory");
   }
   const proximity = proximitySettings(env);
+  const mail = mailSettings(env);
   server = createSyncServer({
     port: env.PORT,
     host: env.HOST,
@@ -61,9 +62,11 @@ try {
     agentTokenSecret: env.AGENT_TOKEN_SECRET,
     history: historyOverrides(env),
     proximity: proximity && createProximityClient({ ...proximity, logger }),
+    ...(mail ? { mail } : {}),
   });
   logger.info({ agentTokens: env.AGENT_TOKEN_SECRET ? "on" : "off" }, "agent tokens");
   logger.info({ spaceTickets: proximity ? "on" : "off" }, "space tickets");
+  logger.info({ mail: mail ? "on" : "off" }, "news by mail");
   await server.listen();
   logger.info({ port: server.port }, "listening");
 } catch (err) {

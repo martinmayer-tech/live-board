@@ -69,8 +69,10 @@ textarea:focus-visible {
   background: var(--border);
 }
 
+/* An open panel of the rail lies over the bar of the selected object. */
 .tool-rail {
   position: absolute;
+  z-index: 3;
   left: 12px;
   top: 50%;
   flex-direction: column;
@@ -1880,6 +1882,31 @@ body:has(.share-menu) .comments-toggle {
   padding: 0 3px;
   border-radius: 4px;
   background: var(--accent-tint);
+}
+
+/* The names under a text that a person writes on the board. */
+.mention-list.on-board {
+  right: auto;
+  bottom: auto;
+  z-index: 3;
+  min-width: 180px;
+  pointer-events: auto;
+}
+
+.thread-list.work {
+  z-index: 3;
+}
+
+.work .when {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.bar-note:not(:empty) {
+  padding: 0 6px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .new-mark {

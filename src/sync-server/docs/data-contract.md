@@ -196,23 +196,62 @@ One row per recorded walk through a board (ADR-0146).
 
 ### Table `board_notices`
 
-One row per comment that a person hasn't seen yet (ADR-0137).
+One row per comment or object that a person hasn't seen yet (ADR-0137, ADR-0148).
 
 | Column | Type | Nullable | Default | Constraints |
 |--------|------|----------|---------|------------|
 | board | text | no | none | a board name `board:{id}`, primary key with `user_id` and `message` |
 | user_id | text | no | none | the person whom the message names or answers |
 | message | text | no | none | the id of the message |
-| thread | text | no | none | the id of its thread |
-| kind | text | no | none | `mention` or `answer` |
+| thread | text | no | none | the id of its thread, or of the object that calls the person |
+| kind | text | no | none | `mention`, `answer`, `follow`, `object`, or `card` |
 | author | text | no | none | the name of the sender, as the connection gives it |
 | words | text | no | none | the start of the message, at most 200 characters |
 | created_at | timestamptz | no | `now()` | the time when the server got the message |
+| mailed_at | timestamptz | yes | none | the time of the mail that held it |
 
 **Indexes:**
 - Primary key on `(board, user_id, message)`.
 - `board_notices_user` on `(user_id, created_at)`.
 - `board_notices_age` on `created_at`.
+
+### Table `mail_people`
+
+One row per person who can get news by mail (ADR-0148).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| user_id | text | no | none | primary key |
+| address | text | yes | none | the address that the sign-in service checked |
+| choice | text | no | `soon` | `soon`, `daily`, or `never` |
+| stop_code | text | no | none | unique, the secret of the stop link |
+| mailed_at | timestamptz | yes | none | the time of the last mail |
+| seen_at | timestamptz | no | `now()` | the last visit that gave the address |
+
+### Table `board_followers`
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | a board name `board:{id}`, primary key with `user_id` |
+| user_id | text | no | none | the person who hears of each comment |
+
+### Table `board_activity`
+
+One row per person and stretch of work (ADR-0148). It holds no words of the board.
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| id | uuid | no | none | primary key |
+| board | text | no | none | a board name `board:{id}` |
+| user_id | text | no | none | the person or agent |
+| name | text | no | none | their name at the time |
+| added, changed, deleted | integer | no | none | the numbers of objects |
+| items | text[] | no | none | the last 100 objects that they added or changed |
+| started_at, ended_at | timestamptz | no | none | a rest of 10 minutes or 60 minutes of work end a stretch |
+
+**Indexes:**
+- `board_activity_board` on `(board, ended_at DESC)`.
+- `board_activity_age` on `ended_at`.
 
 ### Table `personal_templates`
 
@@ -319,6 +358,8 @@ The person who deleted the board brings it back from their bin, while `purged_at
 - A board holds at most 32 automatic versions and 30 named ones.
 - A board holds at most 20 walks. Only the author gives a walk its sound, and only once.
 - A person has at most 100 rows in `board_notices`. A row goes after 30 days, or with its message.
+- A row of `board_activity` goes after 90 days, or with its board.
+- A mail goes only to an address that the sign-in service checked, and only about boards that the person can open.
 - A person has at most 30 rows in `personal_templates`, and only they read or delete them. A space has 30 as well, for everyone in it.
 - An account owns at most 20 spaces. A space holds at most 200 people, 200 boards, and 20 open invites.
 - Nobody owns a board through a space.
@@ -343,3 +384,4 @@ The person who deleted the board brings it back from their bin, while `purged_at
 | M-012 | 0.12.0 | Create `board_links`, and add the role `commenter` (migration `0011`) | applied | no |
 | M-013 | 0.13.0 | Create `board_walks` (migration `0012`) | applied | no |
 | M-014 | 0.14.0 | Create `spaces`, `space_members`, `space_invites`, `space_boards`, `board_stars`, and the view `board_access`. Add the digest to `board_documents`, and the people to `board_deletions` (migration `0013`) | applied | no |
+| M-015 | 0.15.0 | Create `mail_people`, `board_followers`, and `board_activity`. Add `mailed_at` and three kinds to `board_notices` (migration `0014`) | applied | no |

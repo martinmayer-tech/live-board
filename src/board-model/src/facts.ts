@@ -30,8 +30,8 @@ function sizeOf({ kind, cells }: ItemPatch): { w: number; h: number } | undefine
   return { w: (rows[0] as string[]).length * COLUMN, h: rows.length * ROW };
 }
 
-/** The server sets these. `by` marks private writing, and `z` follows from the order. */
-const OWN = new Set(["by", "z"]);
+/** The server sets these. `by` marks private writing, and `z` follows from the order. An agent calls nobody through an object. */
+const OWN = new Set(["by", "z", "named"]);
 /** An agent reads who wrote a note, and signs its own notes with its own name (ADR-0135). */
 const SIGNED = "author";
 /** A picture needs its bytes on the server, and only people add those (ADR-0120). */
