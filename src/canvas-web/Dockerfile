@@ -18,16 +18,20 @@ ARG VITE_OIDC_CLIENT_ID="canvas-web"
 # Both empty means no voice (ADR-0103).
 ARG VITE_PROXIMITY_URL=""
 ARG VITE_LIVEKIT_URL=""
-ENV VITE_SYNC_URL=$VITE_SYNC_URL VITE_OIDC_AUTHORITY=$VITE_OIDC_AUTHORITY VITE_OIDC_CLIENT_ID=$VITE_OIDC_CLIENT_ID VITE_PROXIMITY_URL=$VITE_PROXIMITY_URL VITE_LIVEKIT_URL=$VITE_LIVEKIT_URL
+# The sites that may show a board inside their pages, with spaces between them. Empty means none (ADR-0143).
+ARG VITE_EMBED_ORIGINS=""
+ENV VITE_SYNC_URL=$VITE_SYNC_URL VITE_OIDC_AUTHORITY=$VITE_OIDC_AUTHORITY VITE_OIDC_CLIENT_ID=$VITE_OIDC_CLIENT_ID VITE_PROXIMITY_URL=$VITE_PROXIMITY_URL VITE_LIVEKIT_URL=$VITE_LIVEKIT_URL VITE_EMBED_ORIGINS=$VITE_EMBED_ORIGINS
 # A deployable page names its sync server, so its CSP never falls back to any host (ADR-0086).
 RUN test -n "$VITE_SYNC_URL" || { echo "set VITE_SYNC_URL" >&2; exit 1; }
 # With one address alone, the page's policy would block voice.
 RUN { test -n "$VITE_PROXIMITY_URL" && test -n "$VITE_LIVEKIT_URL"; } || test -z "$VITE_PROXIMITY_URL$VITE_LIVEKIT_URL" || { echo "set both VITE_PROXIMITY_URL and VITE_LIVEKIT_URL, or neither" >&2; exit 1; }
+# A bad site stops the build here.
+RUN node --experimental-strip-types src/canvas-web/src/frame-rule.ts < src/canvas-web/nginx.conf > /tmp/nginx.conf
 RUN pnpm --filter canvas-web run build
 
 # The unprivileged image runs nginx as user 101 with its pid and temp files in /tmp.
 FROM public.ecr.aws/nginx/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
-COPY src/canvas-web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /tmp/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/src/canvas-web/dist /usr/share/nginx/html
 USER 101
 EXPOSE 5173

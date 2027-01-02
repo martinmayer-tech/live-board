@@ -69,6 +69,12 @@ With `OPEN_SIGN_UP=false`, only you add accounts. The admin console never faces 
 
 To let everyone with an email address register, switch on **User registration** under **Realm settings**, **Login**. The value in `.env` counts for the first start only.
 
+## Guests and other sites
+
+The owner of a board opens it to people without an account. They press **Share**, then **Create a link**.
+
+To show boards inside another site, add its address to `.env`, such as `EMBED_ORIGINS=https://wiki.example.com`. Put spaces between several. Start again with the command from step 4 of **Install**. The owner then gets **Copy the embed code** beside the link.
+
 ## Mail
 
 The first start copies the mail settings into Keycloak. Later, change them under **Realm settings**, **Email**. For a server that needs no password, add `SMTP_AUTH=false` before the first start. For a server that offers no STARTTLS, add `SMTP_STARTTLS=false`. For port 465, add `SMTP_SSL=true` and `SMTP_STARTTLS=false`.

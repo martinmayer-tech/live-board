@@ -5,6 +5,9 @@ export const DEFAULT_BOARD_NAME = "board:lobby";
 /** An invite link is `#{board}?invite={code}`. Servers never see a fragment, so no log holds the code (ADR-0093). */
 const INVITE_HASH = /^#([^?]+)\?invite=([A-Za-z0-9_-]{43})$/;
 
+/** An open link is `#{board}?link={code}`. With `&embed`, another site shows the board inside its page (ADR-0143). */
+const LINK_HASH = /^#([^?]+)\?link=([A-Za-z0-9_-]{43})(&embed)?$/;
+
 /** Maps a location hash such as `#team-a` to a Board name such as `board:team-a`. An invite after it doesn't count. */
 export function boardNameFromHash(hash: string): string {
   const id = hash.replace(/^#/, "").replace(/\?.*$/, "").toLowerCase();
@@ -24,6 +27,23 @@ export function inviteFromHash(hash: string): string | null {
 export function inviteLink(pageUrl: string, boardName: string, code: string): string {
   const { origin, pathname } = new URL(pageUrl);
   return `${origin}${pathname}#${boardIdOf(boardName)}?invite=${code}`;
+}
+
+/** The code of an open link in a location hash, or null. */
+export function linkFromHash(hash: string): { code: string; embed: boolean } | null {
+  const match = LINK_HASH.exec(hash);
+  return match?.[1] && match[2] && BOARD_ID_PATTERN.test(match[1].toLowerCase()) ? { code: match[2], embed: match[3] !== undefined } : null;
+}
+
+/** The address that everyone may open. */
+export function openLink(pageUrl: string, boardName: string, code: string): string {
+  const { origin, pathname } = new URL(pageUrl);
+  return `${origin}${pathname}#${boardIdOf(boardName)}?link=${code}`;
+}
+
+/** The HTML that shows the board of a link inside another site. */
+export function embedCode(link: string): string {
+  return `<iframe src="${link}&amp;embed" title="Live Board" width="800" height="500" style="border:0" allow="fullscreen"></iframe>`;
 }
 
 /** The hash of a new board. Its name is random, so nobody else opens it first. */

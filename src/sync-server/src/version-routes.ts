@@ -6,7 +6,7 @@ import { isAgentToken } from "./agent-tokens.ts";
 import { AuthUnavailable, type TokenCheck } from "./auth.ts";
 import { parse, tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
-import type { MembershipStore } from "./membership.ts";
+import { canWrite, type MembershipStore } from "./membership.ts";
 import type { BoardVersion, VersionStore } from "./versions.ts";
 
 const PATH = new RegExp(`^/api/v1/boards/(${BOARD_ID})/versions(?:/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))?$`);
@@ -55,7 +55,7 @@ export async function handleVersionRoute(request: IncomingMessage, response: Ser
       // It never claims a board. Only an open page does.
       const role = await stored(members.role(documentName, person.userId));
       if (role === null) throw new RouteError(403, "not-a-member");
-      if (role === "viewer" && method !== "GET") throw new RouteError(403, "read-only");
+      if (!canWrite(role) && method !== "GET") throw new RouteError(403, "read-only");
       isOwner = role === "owner";
     }
     const log = (action: string, versionId: string) => logger.info({ userId: person.userId, documentName, action, versionId }, "board versions");

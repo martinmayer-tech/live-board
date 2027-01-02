@@ -16,11 +16,14 @@ import { HomePage } from "./HomePage.tsx";
 import { startCopy, startNewBoard, takeCopy, takeTemplate, takeThread } from "./new-board.ts";
 import { templateItems } from "./templates.ts";
 import { createMemberClient } from "./board-members.ts";
-import { boardNameFromHash, inviteFromHash, isHome } from "./board-name.ts";
+import { boardNameFromHash, inviteFromHash, isHome, linkFromHash, openLink } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardSession, guestId } from "./board-session.ts";
 import { BoardComments, pinned } from "./board-comments.ts";
+import { GuestDoor } from "./GuestDoor.tsx";
+import { createPassKeep } from "./guest-pass.ts";
+import { createThreadClient } from "./thread-client.ts";
 import { createTemplateClient } from "./own-templates.ts";
 import { createNoticeClient } from "./board-notices.ts";
 import { BoardPictures, uncachedParts } from "./board-pictures.ts";
@@ -88,11 +91,13 @@ interface BoardProps {
   boardName: string;
   /** The sign-in token, for the routes of the board. Missing with sign-in off. */
   token: SyncAuth["token"] | undefined;
+  /** The token of a guest, who has no account and so none of its tools (ADR-0143). */
+  guestToken: SyncAuth["token"] | undefined;
   /** Runs with the name of the board, now and after each change of it. */
   onTitle: ((title: string) => void) | undefined;
 }
 
-function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: BoardProps) {
+function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken, onTitle }: BoardProps) {
   const templates = useMemo(() => token && createTemplateClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), token), [token]);
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -106,7 +111,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
   const [boardError, setBoardError] = useState<string | null>(null);
   const [versions, setVersions] = useState<BoardVersions | null>(null);
   // The token function stays the same for one person, so it never restarts the board.
-  const signedIn = token !== undefined;
+  const signedIn = token !== undefined || guestToken !== undefined;
   const openVersions = () => setVersions(new BoardVersions(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), boardName, me, token));
   useEffect(() => () => versions?.destroy(), [versions]);
 
@@ -164,6 +169,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       editor.showMap(mapWasOpen(() => localStorage));
       setTools({ editor, session, comments, view: created, peers, talk });
       editor.onComment = comments.begin;
+      editor.mayComment = comments.state.get().through;
       viewThrottle.push({ x: 0, y: 0 });
       created.setPictures(pictures.bitmapOf);
       const stopPictures = pictures.state.subscribe(() => created.setPictures(pictures.bitmapOf));
@@ -266,6 +272,16 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
     const comments = new BoardComments(sync.doc, me, links);
     const loadFresh = () => void comments.loadFresh();
     sync.provider.on("synced", loadFresh);
+    const pass = token ?? guestToken;
+    const learnRole = async () => {
+      // A person who can't change the board may still comment, and only the server knows.
+      const role = pass && sync.viewOnly() ? await createMemberClient(base, boardName, pass).access().catch(() => null) : null;
+      if (!cancelled) comments.writeThrough(pass && role === "commenter" ? createThreadClient(base, boardName, pass) : null);
+    };
+    const onRole = () => void learnRole();
+    sync.provider.on("authenticated", onRole);
+    if (sync.provider.isAuthenticated) onRole();
+    const stopRole = comments.state.subscribe(() => void (view && (view.editor.mayComment = comments.state.get().through)));
     const votes = new VoteLayer(overlay, (item) => session.vote(item, -1));
     const drawVotes = () => view && votes.render(view.editor.shown.get().items, view.currentCamera, session.state.get());
     let pointer: Point | null = null;
@@ -300,6 +316,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       votes.destroy();
       session.destroy();
       sync.provider.off("synced", loadFresh);
+      sync.provider.off("authenticated", onRole);
+      stopRole();
       comments.destroy();
       stopCursors();
       peers.destroy();
@@ -311,7 +329,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
     };
-  }, [sync, voice, me, pictures, boardName, signedIn, token]);
+  }, [sync, voice, me, pictures, boardName, signedIn, token, guestToken]);
 
   useEffect(() => {
     if (!tools) return;
@@ -326,17 +344,19 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
         <>
           {!viewOnly && <ToolRail editor={tools.editor} pictures={pictures} templates={templates} />}
           {viewOnly ? <ViewerLinks editor={tools.editor} /> : <StyleBar editor={tools.editor} />}
-          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={(file) => startCopy(readTitle(sync.doc), file)} />
+          <ViewBar editor={tools.editor} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={guestToken ? undefined : (file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
           <FindBar editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <SmallMap editor={tools.editor} peers={tools.peers} />
           <Comments comments={tools.comments} editor={tools.editor} />
-          <SessionBar session={tools.session} editor={tools.editor}>
+          <SessionBar session={tools.session} editor={tools.editor} comments={tools.comments}>
             <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle}>
-              <button type="button" className="icon-button" data-testid="history" aria-label="Version history" title="Version history" onClick={openVersions}>
-                <Icon name="history" />
-              </button>
+              {!guestToken && (
+                <button type="button" className="icon-button" data-testid="history" aria-label="Version history" title="Version history" onClick={openVersions}>
+                  <Icon name="history" />
+                </button>
+              )}
             </BoardTitle>
           </SessionBar>
           {versions && (
@@ -344,7 +364,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, onTitle }: 
           )}
         </>
       )}
-      <VoiceBar voice={voice} awareness={sync.provider.awareness} />
+      {!guestToken && <VoiceBar voice={voice} awareness={sync.provider.awareness} />}
       {boardError && (
         <div className="board-error" data-testid="board-error" role="alert">
           {boardError}
@@ -383,7 +403,8 @@ function createVoice(boardName: string, auth: SyncAuth | undefined): BoardVoice 
   const base = apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname));
   return new BoardVoice(
     {
-      url: proximityUrlFrom(import.meta.env.VITE_PROXIMITY_URL),
+      // The voice service admits accounts only (ADR-0143).
+      url: auth?.guest ? undefined : proximityUrlFrom(import.meta.env.VITE_PROXIMITY_URL),
       space: boardName,
       auth: auth && { accessToken: auth.token, ticket: ticketSource(base, boardName, auth.token), userId: auth.subject },
       debug: import.meta.env.DEV,
@@ -448,7 +469,7 @@ function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
       created.destroy();
     };
   }, [boardName, auth, onOpened, voice, reset?.generation, reset?.pending]);
-  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} token={auth?.token} onTitle={onTitle} /> : null;
+  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} token={auth?.guest ? undefined : auth?.token} guestToken={auth?.guest ? auth.token : undefined} onTitle={onTitle} /> : null;
 }
 
 /** Sends the view of a page whose pointer is elsewhere, well inside the limit of the server (ADR-0009). */
@@ -471,6 +492,27 @@ function useHash(): [string, () => void] {
   return [hash, read];
 }
 
+const passes = createPassKeep(() => (isShared(() => localStorage) ? sessionStorage : localStorage));
+
+/** A board as a guest sees it, on this page or inside another site. */
+function GuestBoard({ boardName, auth, embedded, signIn }: { boardName: string; auth: SyncAuth; embedded: string | undefined; signIn: (() => void) | undefined }) {
+  return (
+    <>
+      <BoardPage key={auth.subject} boardName={boardName} auth={auth} />
+      <div className="account-bar" data-testid="account-bar">
+        {embedded ? (
+          <a href={embedded} target="_blank" rel="noopener">Open in Live Board</a>
+        ) : (
+          <>
+            <span data-testid="user-name">{auth.name}</span>
+            {signIn && <button type="button" data-testid="sign-in" onClick={signIn}>Sign in</button>}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** The board behind sign-in. Shows a Sign in button until the person has a session. */
 function SignedInApp({ config }: { config: AuthConfig }) {
   const manager = useMemo(() => createUserManager(config), [config]);
@@ -478,6 +520,11 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   const [hash, readHash] = useHash();
   const boardName = boardNameFromHash(hash);
   const invite = inviteFromHash(hash);
+  const link = linkFromHash(hash);
+  const enterAsMember = useCallback(() => {
+    history.replaceState(null, "", location.href.replace(/\?link=.*$/, ""));
+    readHash();
+  }, [readHash]);
   const signedIn = auth.status === "signed-in" ? auth : null;
   const [panel, setPanel] = useState<"members" | "tokens" | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
@@ -517,6 +564,13 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   );
 
   if (auth.status === "loading") return null;
+  if (link) {
+    return (
+      <GuestDoor key={link.code} base={apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname))} boardName={boardName} link={link} keep={passes} person={syncAuth} signIn={auth.status === "signed-out" ? auth.signIn : () => undefined} onMember={enterAsMember}>
+        {(guest) => <GuestBoard boardName={boardName} auth={guest} embedded={link.embed ? openLink(location.href, boardName, link.code) : undefined} signIn={auth.status === "signed-out" ? auth.signIn : undefined} />}
+      </GuestDoor>
+    );
+  }
   if (auth.status === "signed-out") {
     return <SignedOut startedElsewhere={auth.startedElsewhere} signIn={auth.signIn} />;
   }
@@ -544,7 +598,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
       <div className="account-bar" data-testid="account-bar">
         <span data-testid="user-name">{displayName(auth.user)}</span>
         <button type="button" data-testid="members-toggle" aria-expanded={panel === "members"} onClick={() => toggle("members")}>
-          Members
+          Share
         </button>
         <button type="button" data-testid="token-toggle" aria-expanded={panel === "tokens"} onClick={() => toggle("tokens")}>
           Agent tokens

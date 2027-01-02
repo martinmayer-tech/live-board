@@ -9,10 +9,12 @@ export const MAX_MEMBERS = 100;
 /** Stops one account from taking every guessable board name (ADR-0093). */
 export const MAX_OWNED_BOARDS = 200;
 
-/** A viewer sees the board and hears its people, and changes nothing (ADR-0121). */
-export type BoardRole = "owner" | "member" | "viewer";
+/** A viewer sees the board and hears its people, and changes nothing (ADR-0121). A commenter also writes comments (ADR-0143). */
+export type BoardRole = "owner" | "member" | "commenter" | "viewer";
 /** The roles that an owner gives to others. */
 export type GivenRole = Exclude<BoardRole, "owner">;
+/** True for a role that changes the board itself. */
+export const canWrite = (role: BoardRole | undefined): boolean => role === "owner" || role === "member";
 /** Why the server keeps a signed-in person off a board. */
 export type BoardRefusalReason = "not-a-member" | "too-many-boards";
 

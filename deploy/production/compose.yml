@@ -138,6 +138,7 @@ services:
         VITE_PROXIMITY_URL: https://chat.${DOMAIN}
         VITE_LIVEKIT_URL: wss://media.${DOMAIN}
         VITE_SYNC_URL: wss://sync.${DOMAIN}
+        VITE_EMBED_ORIGINS: ${EMBED_ORIGINS:-}
     ports: !reset []
     mem_limit: 128m
     pids_limit: 128

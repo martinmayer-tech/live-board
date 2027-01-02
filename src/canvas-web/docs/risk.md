@@ -27,6 +27,7 @@ canvas-web carries a medium risk level. The rows come from `plan/_archive/000000
 | P90-R-002 | The policy names another address than the service gives, so the browser blocks the audio | medium | high | The image build needs both addresses. `docker-compose.yml` says that they must match | open |
 | P90-R-003 | LiveKit grows, or loads with the page | low | medium | Tests hold its chunk under 650 000 bytes and out of the first load | open |
 | P156-R-001 | A page from an older release stays after an update | low | high | The worker asks the network for the page first, and each release has its own copy (ADR-0140) | mitigated |
+| P159-R-003 | Another site frames the page and tricks a person into clicks on it | low | medium | No site can frame it until the operator names one. The build checks each name (ADR-0143) | mitigated |
 | P90-R-004 | A person opens more than 10 tabs, and the newest has no voice | low | low | The bar says so. The other tabs keep voice | accepted |
 
 Assumption A-001 also applies. Headless Chromium renders WebGL through SwiftShader. If it does not, the end-to-end tests need the PixiJS canvas fallback.

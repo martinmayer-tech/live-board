@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import type { Logger } from "pino";
 import type { AgentAccess, AgentTokenRecord } from "./agent-tokens.ts";
-import { MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
+import type { BoardLink, LinkStore } from "./links.ts";
+import { canWrite, MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import { MAX_LISTED_TOKENS, type AgentTokenStore } from "./token-store.ts";
@@ -43,6 +45,8 @@ export interface BoardStore {
   notices?: NoticeStore;
   /** The templates that people keep (ADR-0139). Optional for stores that predate them. */
   templates?: TemplateStore;
+  /** The open link of each board (ADR-0143). Optional for stores that predate them. */
+  links?: LinkStore;
   /** Reports revokes and removals of every server on this database (ADR-0099). The result stops it. */
   listen?(handlers: RevocationHandlers): Promise<() => Promise<void>>;
   close(): Promise<void>;
@@ -238,7 +242,7 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         // The unique owner index allows one owner at each moment, so the old one steps back first.
         await client.query("UPDATE board_members SET role = 'member' WHERE board = $1 AND user_id = $2", [board, ownerId]);
         await client.query("UPDATE board_members SET role = 'owner' WHERE board = $1 AND user_id = $2", [board, userId]);
-        if (before === "viewer") await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, userId, changed: true })]);
+        if (!canWrite(before)) await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, userId, changed: true })]);
         return { commit: true, result: before };
       });
     },
@@ -267,6 +271,8 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         if (owner.rowCount !== 1) return { commit: false, result: null };
         await client.query("INSERT INTO board_deletions (board, deleted_by) VALUES ($1, $2) ON CONFLICT DO NOTHING", [board, ownerId]);
         await client.query("DELETE FROM board_invites WHERE board = $1", [board]);
+        await client.query("DELETE FROM board_links WHERE board = $1", [board]);
+        await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, link: true })]);
         const former = await client.query<{ user_id: string }>("DELETE FROM board_members WHERE board = $1 RETURNING user_id", [board]);
         const userIds = former.rows.map((row) => row.user_id);
         for (const userId of userIds) await client.query("SELECT pg_notify($1, $2)", [REVOCATION_CHANNEL, JSON.stringify({ board, userId })]);
@@ -311,6 +317,43 @@ function postgresMembership(pool: pg.Pool): MembershipStore {
         ]);
         return { commit: true, result: given };
       });
+    },
+  };
+}
+
+interface LinkRow {
+  id: string;
+  board: string;
+  role: GivenRole;
+  password: string | null;
+  epoch: number;
+  expires_at: Date | null;
+}
+
+function postgresLinks(pool: pg.Pool): LinkStore {
+  const columns = "id, board, role, password, epoch, expires_at";
+  const linkOf = (row: LinkRow | undefined): BoardLink | null => (row ? { id: row.id, board: row.board, role: row.role, password: row.password, epoch: row.epoch, expiresAt: row.expires_at } : null);
+  // PostgreSQL sends the notice with the commit of the one statement (ADR-0099).
+  const notify = "pg_notify($2, json_build_object('board', board, 'link', true)::text)";
+  return {
+    get: async (board) => linkOf((await pool.query<LinkRow>(`SELECT ${columns} FROM board_links WHERE board = $1`, [board])).rows[0]),
+    byId: async (id) => linkOf((await pool.query<LinkRow>(`SELECT ${columns} FROM board_links WHERE id = $1`, [id])).rows[0]),
+    async save(board, { role, expiresAt, password }) {
+      const { rows } = await pool.query<LinkRow>(
+        `WITH saved AS (
+           INSERT INTO board_links AS old (board, id, role, expires_at, password) VALUES ($1, $3, $4, $5, $6)
+           ON CONFLICT (board) DO UPDATE SET role = $4, expires_at = $5,
+             password = CASE WHEN $7 THEN $6 ELSE old.password END,
+             epoch = old.epoch + CASE WHEN $7 THEN 1 ELSE 0 END
+           RETURNING ${columns}
+         ) SELECT ${columns}, ${notify} FROM saved`,
+        [board, REVOCATION_CHANNEL, randomUUID(), role, expiresAt, password ?? null, password !== undefined],
+      );
+      return linkOf(rows[0]) as BoardLink;
+    },
+    async close(board) {
+      const closed = await pool.query(`WITH gone AS (DELETE FROM board_links WHERE board = $1 RETURNING board) SELECT ${notify} FROM gone`, [board, REVOCATION_CHANNEL]);
+      return closed.rowCount === 1;
     },
   };
 }
@@ -582,6 +625,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     versions: postgresVersions(pool),
     notices: postgresNotices(pool),
     templates: postgresTemplates(pool),
+    links: postgresLinks(pool),
     listen(handlers) {
       // A connection of its own. The pool hands its connections to other work.
       const { connectionTimeoutMillis, query_timeout } = POOL_SETTINGS;

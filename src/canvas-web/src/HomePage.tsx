@@ -12,7 +12,7 @@ import type { TemplateClient } from "./own-templates.ts";
 
 /** One start from each kind of work, so a new person sees what a board is for. */
 const FEATURED = ["start-stop-continue", "journey-map", "flowchart", "impact-effort", "mobile-app"];
-const ROLES = { owner: "Owner", member: "Can edit", viewer: "View only" } as const;
+const ROLES = { owner: "Owner", member: "Can edit", commenter: "Can comment", viewer: "View only" } as const;
 
 type Remove = (board: BoardEntry) => Promise<void>;
 

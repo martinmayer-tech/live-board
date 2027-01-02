@@ -321,6 +321,17 @@ body,
   gap: 6px;
 }
 
+.token-panel button,
+.token-panel select {
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .token-panel code {
   display: block;
   word-break: break-all;
@@ -349,4 +360,41 @@ body,
 ::placeholder {
   color: var(--text-muted);
   opacity: 1;
+}
+
+.guest-form {
+  display: grid;
+  gap: 12px;
+  width: 260px;
+}
+
+.guest-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.guest-form input,
+.link-panel input:not([type="checkbox"]) {
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.link-panel {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.link-panel h3 {
+  margin: 8px 0 4px;
+  font-size: 15px;
+}
+
+.link-panel form {
+  margin-top: 10px;
 }

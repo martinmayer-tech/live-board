@@ -978,8 +978,254 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/link:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the link routes
+      operationId: preflightLink
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read the open link of the board, for its owner
+      operationId: getLink
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The link, or null without one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkAnswer" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Open a link, or change the open one
+      operationId: saveLink
+      security: [{ personToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkWish" }
+      responses:
+        "200":
+          description: The link as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkAnswer" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Close the link, and end the visit of each guest
+      operationId: closeLink
+      security: [{ personToken: [] }]
+      responses:
+        "204": { description: The link is closed. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/access:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the access route
+      operationId: preflightAccess
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read the role of the person or guest on the board
+      operationId: getAccess
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "200":
+          description: The role.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [role]
+                properties:
+                  role: { type: string, enum: [owner, member, commenter, viewer] }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/guests:
+    options:
+      summary: Answer the browser's preflight for the guest route
+      operationId: preflightGuests
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Trade the code of an open link for a guest token
+      operationId: enterAsGuest
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuestVisit" }
+      responses:
+        "201":
+          description: The token, for at most 7 days.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuestPass" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/threads:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the thread routes
+      operationId: preflightThreads
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Start a comment thread
+      operationId: startThread
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewThread" }
+      responses:
+        "201":
+          description: The id of the thread.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/threads/{threadId}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - { name: threadId, in: path, required: true, schema: { type: string } }
+    options:
+      summary: Answer the browser's preflight for the thread route
+      operationId: preflightThread
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Resolve a thread, or open it again
+      operationId: resolveThread
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [resolved]
+              properties:
+                resolved: { type: boolean }
+      responses:
+        "204": { description: The thread has changed. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/threads/{threadId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - { name: threadId, in: path, required: true, schema: { type: string } }
+    options:
+      summary: Answer the browser's preflight for the message routes
+      operationId: preflightMessages
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Answer in a thread
+      operationId: answerThread
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewMessage" }
+      responses:
+        "204": { description: The thread holds the answer. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/threads/{threadId}/messages/{messageId}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - { name: threadId, in: path, required: true, schema: { type: string } }
+      - { name: messageId, in: path, required: true, schema: { type: string } }
+    options:
+      summary: Answer the browser's preflight for the message route
+      operationId: preflightMessage
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a message of one's own
+      operationId: deleteMessage
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "204": { description: The message is gone. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
+    guestToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A guest token from POST /api/v1/guests.
     personToken:
       type: http
       scheme: bearer
@@ -1013,6 +1259,8 @@ components:
         A note route and a token issue answer 403 not-a-member when the person is no member of a board (ADR-0093).
         A member route answers 403 not-a-member, not-owner, or invite-invalid, 409 owner-stays, board-full, too-many-boards, or
         too-many-invites, and 503 membership-off with auth off.
+        A link route answers 403 not-owner, link-closed, password-needed, or password-wrong, and 503 links-off (ADR-0143).
+        A thread route answers 403 read-only or not-yours.
         Any other path under /api answers 404 not-found. Media types and the bearer scheme match in any letter case.
       content:
         application/json:
@@ -1032,6 +1280,70 @@ components:
             properties:
               note: { $ref: "#/components/schemas/Note" }
   schemas:
+    LinkAnswer:
+      type: object
+      required: [link]
+      properties:
+        link:
+          type: [object, "null"]
+          required: [code, role, hasPassword, expiresAt]
+          properties:
+            code: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+            role: { $ref: "#/components/schemas/GivenRole" }
+            hasPassword: { type: boolean }
+            expiresAt: { type: [string, "null"], format: date-time }
+    LinkWish:
+      type: object
+      additionalProperties: false
+      required: [role, expiresInDays]
+      properties:
+        role: { $ref: "#/components/schemas/GivenRole" }
+        expiresInDays: { type: [integer, "null"], minimum: 1, maximum: 365 }
+        password: { type: [string, "null"], minLength: 4, maxLength: 128, description: "Null takes the password away. Without the field, it stays." }
+    GuestVisit:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        name: { type: string }
+        password: { type: string, maxLength: 128 }
+    GuestPass:
+      type: object
+      required: [token, board, role, userId, name, expiresAt]
+      properties:
+        token: { type: string }
+        board: { type: string }
+        role: { $ref: "#/components/schemas/GivenRole" }
+        userId: { type: string }
+        name: { type: string, description: "The name with (guest) after it" }
+        expiresAt: { type: string, format: date-time }
+    NewThread:
+      type: object
+      additionalProperties: false
+      required: [x, y, on, text]
+      properties:
+        x: { type: number }
+        y: { type: number }
+        on: { type: string, description: "The id of the object that the thread pins to, or empty" }
+        text: { type: string }
+        to: { $ref: "#/components/schemas/Named" }
+    NewMessage:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string }
+        to: { $ref: "#/components/schemas/Named" }
+    Named:
+      type: array
+      description: The people whom the words name.
+      items:
+        type: object
+        required: [id, name]
+        properties:
+          id: { type: string }
+          name: { type: string }
     BoardVersion:
       type: object
       required: [id, name, author, createdAt, canDelete]
@@ -1043,9 +1355,9 @@ components:
         canDelete: { type: boolean, description: True when the caller may delete it }
     BoardRole: { type: string, enum: [owner, member, viewer] }
     GivenRole:
-      description: The roles that an owner gives to others. A viewer changes nothing.
+      description: The roles that an owner gives to others. A commenter writes comments alone. A viewer changes nothing.
       type: string
-      enum: [member, viewer]
+      enum: [member, commenter, viewer]
     BoardMember:
       type: object
       required: [userId, name, role, addedAt]

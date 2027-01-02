@@ -19,8 +19,8 @@ export interface ShareProps {
   templates?: TemplateClient | undefined;
   /** The name of the board, for the title of a PDF. */
   title?: () => string;
-  /** Opens a new board with the contents of a board file. */
-  onCopy: (file: string) => void;
+  /** Opens a new board with the contents of a board file. Undefined for a guest, who owns no boards. */
+  onCopy: ((file: string) => void) | undefined;
 }
 
 type Kind = "png" | "pdf" | "svg" | "json";
@@ -80,7 +80,7 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
   };
   const copy = async () => {
     const drawing = drawingOf(items, []);
-    if (drawing) onCopy(await boardFile(drawing, pictures));
+    if (drawing) onCopy?.(await boardFile(drawing, pictures));
   };
   const read = async (chosen: File | undefined) => {
     if (!chosen) return;
@@ -106,7 +106,7 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
             <button key={kind} type="button" className="text-button" data-testid={`save-${kind}`} disabled={items.length === 0} onClick={() => void save(kind)}>{label}</button>
           ))}
           <span className="bar-line across" />
-          <button type="button" className="text-button" data-testid="copy-board" disabled={items.length === 0} onClick={() => void copy()}>Copy to a new board</button>
+          {onCopy && <button type="button" className="text-button" data-testid="copy-board" disabled={items.length === 0} onClick={() => void copy()}>Copy to a new board</button>}
           {!readOnly && (
             <button type="button" className="text-button" data-testid="open-file" onClick={() => file.current?.click()}>Add a board file</button>
           )}

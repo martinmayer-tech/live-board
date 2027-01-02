@@ -58,9 +58,11 @@ function Composer({ comments, placeholder }: { comments: BoardComments; placehol
     field.current?.focus();
   };
   const send = () => {
-    if (!comments.send(text, undefined, chosen)) return;
-    setText("");
-    setChosen([]);
+    void Promise.resolve(comments.send(text, undefined, chosen)).then((sent) => {
+      if (!sent) return;
+      setText("");
+      setChosen([]);
+    });
   };
   const onKeyDown = (e: KeyboardEvent) => {
     // An input method uses Enter to end its composition (ADR-0036).
@@ -126,7 +128,7 @@ function ThreadPanel({ comments, thread, at, readOnly }: { comments: BoardCommen
         {thread && !readOnly && (
           <>
             <button type="button" className="text-button" data-testid="thread-resolve" onClick={() => comments.resolve(thread.id, !thread.resolved)}>{thread.resolved ? "Open again" : "Resolve"}</button>
-            <button type="button" className="icon-button" aria-label="Delete the thread" title="Delete the thread" onClick={() => comments.remove(thread.id)}><Icon name="trash" size={16} /></button>
+            {!comments.state.get().through && <button type="button" className="icon-button" aria-label="Delete the thread" title="Delete the thread" onClick={() => comments.remove(thread.id)}><Icon name="trash" size={16} /></button>}
           </>
         )}
         <button type="button" className="icon-button" aria-label="Close" onClick={() => comments.close()}><Icon name="close" size={16} /></button>
@@ -147,6 +149,7 @@ function ThreadPanel({ comments, thread, at, readOnly }: { comments: BoardCommen
           ))}
         </ol>
       )}
+      {comments.state.get().failed && <p role="alert">The server didn't take your words. Try again.</p>}
       {!readOnly && <Composer key={thread?.id ?? "draft"} comments={comments} placeholder={`${thread ? "Reply" : "Write a comment"}${comments.canName ? ", or @ to name someone" : ""}`} />}
     </section>
   );
@@ -184,9 +187,10 @@ function ThreadList({ comments, readOnly, onPick }: { comments: BoardComments; r
 
 /** The pins on the board, the open thread, and the list of threads. */
 export function Comments({ comments, editor }: { comments: BoardComments; editor: BoardEditor }) {
-  const { threads, open, draft, listOpen, all, fresh } = useSyncExternalStore(comments.state.subscribe, comments.state.get);
+  const { threads, open, draft, listOpen, all, fresh, through } = useSyncExternalStore(comments.state.subscribe, comments.state.get);
   const { items, camera } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
-  const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { readOnly: looksOnly, tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const readOnly = looksOnly && !through;
   const pins = pinned(threads, items, all, open);
   const chosen = pins.find(({ thread }) => thread.id === open);
   const [started] = draft ? pinned([{ ...draft, id: "draft", resolved: false, messages: [] }], items, true, "") : [];
@@ -216,6 +220,14 @@ export function Comments({ comments, editor }: { comments: BoardComments; editor
       <button type="button" className={news ? "comments-toggle bar fresh" : "comments-toggle bar"} data-testid="comments-toggle" aria-label={label} title={label} aria-expanded={listOpen} onClick={() => comments.showList(!listOpen)}>
         <Icon name="comment" /> {unresolved > 0 && unresolved}
       </button>
+      {looksOnly && through && (
+        <button type="button" className="comments-add bar" data-testid="tool-comment" aria-pressed={tool.name === "comment"} aria-keyshortcuts="C" title="Comment (C)" onClick={() => {
+          editor.setTool({ name: "comment" });
+          editor.focus();
+        }}>
+          <Icon name="plus" size={18} /> Comment
+        </button>
+      )}
       {listOpen && (
         <ThreadList
           comments={comments}

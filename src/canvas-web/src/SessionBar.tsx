@@ -1,5 +1,6 @@
 import { plainText, timeLeft, type Timer } from "board-model";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { BoardComments } from "./board-comments.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import { clockText, initials, type BoardSession, type Person } from "./board-session.ts";
 import { Icon } from "./Icon.tsx";
@@ -103,8 +104,15 @@ function Switch({ on, label, testId, onChange }: { on: boolean; label: string; t
   );
 }
 
+/** What a person who can't change the board may do. */
+function Standing({ comments }: { comments: Pick<BoardComments, "state"> | undefined }) {
+  const through = useSyncExternalStore(comments?.state.subscribe ?? never, () => comments?.state.get().through);
+  return through ? "You can comment" : "View only";
+}
+const never = () => () => undefined;
+
 /** The name of the board (as `children`), its people, and what the group does together, at the top left. */
-export function SessionBar({ session, editor, children }: { session: BoardSession; editor: BoardEditor; children?: ReactNode }) {
+export function SessionBar({ session, editor, comments, children }: { session: BoardSession; editor: BoardEditor; comments?: Pick<BoardComments, "state">; children?: ReactNode }) {
   const { timer, round, vote, leader, people, following } = useSyncExternalStore(session.state.subscribe, session.state.get);
   const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState(false);
@@ -113,7 +121,7 @@ export function SessionBar({ session, editor, children }: { session: BoardSessio
   return (
     <div className="session-bar">
       {children}
-      {readOnly ? <div className="bar session-pill" data-testid="view-only">View only</div> : (
+      {readOnly ? <div className="bar session-pill" data-testid="view-only"><Standing comments={comments} /></div> : (
         <div className="bar">
           <button type="button" className="icon-button" data-testid="session-toggle" aria-label="Run a session" title="Timer, private writing, votes" aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon name="session" />

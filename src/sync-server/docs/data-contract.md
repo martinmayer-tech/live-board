@@ -99,7 +99,7 @@ One row per person on a board (ADR-0093).
 | board | text | no | none | a board name `board:{id}`, primary key with `user_id` |
 | user_id | text | no | none | the Keycloak subject of the person |
 | name | text | no | none | the person's name when they joined |
-| role | text | no | none | `owner`, `member`, or `viewer` |
+| role | text | no | none | `owner`, `member`, `commenter`, or `viewer` |
 | added_at | timestamptz | no | `now()` | none |
 
 **Indexes:**
@@ -117,11 +117,25 @@ One row per open invite. The table never holds an invite code.
 | code_hash | bytea | no | none | primary key, the SHA-256 hash of the code |
 | board | text | no | none | a board name `board:{id}` |
 | expires_at | timestamptz | no | none | 7 days after the owner creates it |
-| role | text | no | `member` | `member` or `viewer` |
+| role | text | no | `member` | `member`, `commenter`, or `viewer` |
 
 **Indexes:**
 - Primary key on `code_hash`.
 - `board_invites_board` on `board`.
+
+### Table `board_links`
+
+The open link of a board (ADR-0143). The table never holds the code of the link.
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | primary key, a board name `board:{id}` |
+| id | uuid | no | none | unique. The code holds it with a signature |
+| role | text | no | none | `member`, `commenter`, or `viewer` |
+| password | text | yes | none | a salt and a scrypt hash |
+| epoch | integer | no | 1 | grows with each new password, and ends older guest tokens |
+| expires_at | timestamptz | yes | none | the end of the link |
+| created_at | timestamptz | no | `now()` | none |
 
 ### Table `board_pictures`
 
@@ -244,3 +258,4 @@ To bring a board back while `purged_at` is empty, an operator deletes its row. T
 | M-009 | 0.9.0 | Create `board_versions` (migration `0008`) | applied | no |
 | M-010 | 0.10.0 | Create `board_notices` (migration `0009`) | applied | no |
 | M-011 | 0.11.0 | Create `personal_templates` (migration `0010`) | applied | no |
+| M-012 | 0.12.0 | Create `board_links`, and add the role `commenter` (migration `0011`) | applied | no |

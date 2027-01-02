@@ -46,6 +46,8 @@ export interface SyncAuth {
   keepsNoCopy?: boolean;
   /** The name that others read on a comment. */
   name?: string;
+  /** True for a person who came through an open link, with no account (ADR-0143). */
+  guest?: boolean;
 }
 
 /** An item as it was before a reset, which the page writes back. */

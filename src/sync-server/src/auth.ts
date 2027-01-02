@@ -8,6 +8,8 @@ export interface ConnectionUser {
   agentTokenId?: string;
   /** The person who owns an agent token. Person caps count an agent against its owner (ADR-0090). */
   ownerId?: string;
+  /** The link that let a guest in, and the epoch of its password (ADR-0143). */
+  link?: { id: string; epoch: number };
   /** When the token stops working, in milliseconds since the epoch (ADR-0083). */
   expiresAt?: number;
 }

@@ -10,13 +10,15 @@ export const MAX_RETRY_MS = 5000;
 /** A dead link never answers the goodbye, so the stop doesn't wait longer. */
 const END_MS = 1000;
 
-const notice = z.union([z.object({ tokenId: z.uuid() }).strict(), z.object({ board: z.string(), userId: z.string(), changed: z.literal(true).optional() }).strict()]);
+const notice = z.union([z.object({ board: z.string(), link: z.literal(true) }).strict(), z.object({ tokenId: z.uuid() }).strict(), z.object({ board: z.string(), userId: z.string(), changed: z.literal(true).optional() }).strict()]);
 
 export interface RevocationHandlers {
   onRevoke(tokenId: string): void;
   onRemove(board: string, userId: string): void;
   /** Runs after a member got another role (ADR-0121). */
   onRoleChange(board: string, userId: string): void;
+  /** Runs after the link of a board changed or closed (ADR-0143). */
+  onLinkChange(board: string): void;
   /** Checks every open connection against the tables. PostgreSQL keeps no notice for a listener that is away. */
   checkAll(): Promise<void>;
 }
@@ -60,6 +62,7 @@ export async function listenForRevocations(options: ListenOptions): Promise<() =
     const message = parseNotice(payload);
     if (!message) logger.warn("bad revocation notice");
     else if ("tokenId" in message) handlers.onRevoke(message.tokenId);
+    else if ("link" in message) handlers.onLinkChange(message.board);
     else if (message.changed) handlers.onRoleChange(message.board, message.userId);
     else handlers.onRemove(message.board, message.userId);
   }
