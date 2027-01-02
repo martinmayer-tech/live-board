@@ -7,7 +7,7 @@ export {
   MIN_SIZE,
   NOTES_ROOT,
   generateId,
-  beginTextEdit, createNote, cutText, deleteNote, listNotes, moveNote, setNoteText } from "./notes.ts";
+  MAX_DOC_TEXT, beginTextEdit, changedRange, liveTextOf, createNote, cutText, deleteNote, listNotes, moveNote, setNoteText } from "./notes.ts";
 export type { TextEdit } from "./notes.ts";
 export type { NewNote, Note } from "./notes.ts";
 export {
@@ -60,7 +60,9 @@ export { AGENT_KINDS, addFacts, changeFacts, factsOf, fieldsOfKind, listFacts, l
 export type { FactsChange, ItemFacts } from "./facts.ts";
 export { MAX_MARKS, MAX_WORDS, SKETCH_SIZE, digestOf, placesOf, wordsOf } from "./digest.ts";
 export type { Digest, Mark, Sketch } from "./digest.ts";
-export { isStyled, linksIn, parseText, plainText } from "./rich-text.ts";
+export { docTitle, parseDoc, plainDoc, taskAt } from "./markdown.ts";
+export type { DocBlock } from "./markdown.ts";
+export { MAX_MARKED_LINE, isStyled, linksIn, parseText, plainText } from "./rich-text.ts";
 export type { TextLine, TextRun } from "./rich-text.ts";
 export { MAX_TAGS, MAX_TAG_LENGTH, joinTags, tagsOf } from "./tags.ts";
 export { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_TABLE_TEXT, cellsOf, columnShares, joinCells, joinShares } from "./table-text.ts";

@@ -85,6 +85,11 @@ export class BoardPictures {
     this.have.clear();
   }
 
+  /** Says something about a file of the person. */
+  tell(notice: string): void {
+    this.state.set({ notice });
+  }
+
   dismiss(): void {
     this.state.set({ notice: "" });
   }

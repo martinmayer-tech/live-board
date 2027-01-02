@@ -11,7 +11,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --coverage",
-    "mutation": "stryker run"
+    "mutation": "stryker run",
+    "mutation:part": "node ../../.github/scripts/mutation-parts.ts run",
+    "mutation:score": "node ../../.github/scripts/mutation-parts.ts score"
   },
   "dependencies": {
     "yjs": "13.6.33"

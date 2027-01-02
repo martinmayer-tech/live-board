@@ -6,7 +6,7 @@ summary: "The unit test count and what the suite covers for board-model."
 
 ## Mutation score
 
-`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. The App CI `mutation` job runs it on each pull request.
+`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. App CI runs it on each pull request, in three `mutation-model-part` jobs. The job `mutation-model-score` gives one score for all of them (ADR-0126).
 
 | Measured on 2026-12-28 | Break threshold |
 |------------------------|-----------------|
@@ -74,3 +74,5 @@ For 0000160, `test/test-req-001-outlines-and-bounds.test.ts` also holds where a 
 For 0000163, `test/test-req-004-digest.test.ts` covers the sketch and the words of a board.
 
 For 0000164, `test/test-req-002-named.test.ts` covers the field `named` and `readItem`.
+
+For 0000165, `test/test-req-001-documents.test.ts` covers the reader of Markdown, its speed on hostile text, and the live text.

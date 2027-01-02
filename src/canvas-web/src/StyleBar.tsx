@@ -267,11 +267,17 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
           ))}
         </>
       )}
+      {selected.every((item) => item.kind === "doc") && (
+        <>
+          {selected.length === 1 && <Action icon="doc" label="Open the document" testId="open-doc" onClick={() => editor.openText(selected[0]?.id ?? "")} />}
+          {!locked && <Action icon="tall" label="Show the whole text" testId="fit-doc" onClick={() => editor.fitDocs()} />}
+        </>
+      )}
       <span className="bar-line" />
       <Action icon={locked ? "unlock" : "lock"} label={locked ? "Unlock" : "Lock"} testId="lock" onClick={() => editor.lock(!locked)} />
       {selected.length === 1 && selected[0] && editor.linkTo && <CopyLink link={editor.linkTo(selected[0].id)} />}
       <Action icon="copy" label="Duplicate (Ctrl+D)" testId="duplicate" onClick={() => editor.duplicate()} />
-      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind === "card" ? "task" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
+      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind === "card" ? "task" : selected[0]?.kind === "doc" ? "document" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
       {panel && (
         <div className="style-panel bar" data-testid={`panel-${panel}`}>
           <PanelBody panel={panel} items={selected} editor={editor} />

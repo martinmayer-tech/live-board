@@ -4,6 +4,7 @@ import { NO_PAINT, type BoardElement } from "./elements.ts";
 import { openItems } from "./facts.ts";
 import type { BoardItem } from "./items.ts";
 import { wellFormed } from "./notes.ts";
+import { plainDoc } from "./markdown.ts";
 import { plainText } from "./rich-text.ts";
 import { cellsOf } from "./table-text.ts";
 
@@ -28,6 +29,7 @@ export const SKETCH_SIZE = 400;
 export const MAX_MARKS = 120;
 export const MAX_WORDS = 200_000;
 const MAX_WORDS_EACH = 2000;
+const MAX_WORDS_DOC = 20_000;
 const ROUND = new Set<string>(["ellipse", "cloud", "junction", "joinOr", "eventMiddle", "eventEnd", "eventMessage", "eventTimer"]);
 const GREY = "#aeb4bd";
 
@@ -42,6 +44,7 @@ export function wordsOf(item: BoardItem | BoardElement): string {
     case "note": return `${plainText(item.text)} ${item.tags}`;
     case "card": return `${plainText(item.text)} ${item.person}`;
     case "code": return item.text;
+    case "doc": return plainDoc(item.text);
     default: return plainText(item.text);
   }
 }
@@ -57,6 +60,7 @@ function markOf(item: BoardItem): Mark | undefined {
     case "note": return box("box", item.colour);
     case "shape": return item.fill === NO_PAINT ? box("outline", item.stroke) : box(ROUND.has(item.shape) ? "round" : "box", item.fill);
     case "text": return item.text ? box("box", item.textColour, Math.min(item.h, item.fontSize / 2)) : undefined;
+    case "doc":
     case "frame":
     case "table": return box(item.fill === NO_PAINT ? "outline" : "box", item.fill === NO_PAINT ? GREY : item.fill);
     case "card": return box("box", item.fill === NO_PAINT ? GREY : item.fill);
@@ -96,7 +100,7 @@ function sketchOf(items: readonly BoardItem[]): Sketch {
 export function digestOf(doc: Y.Doc): Digest {
   const items = openItems(doc);
   const lines = items.flatMap((item) => {
-    const words = wordsOf(item).replace(/\s+/g, " ").trim().slice(0, MAX_WORDS_EACH);
+    const words = wordsOf(item).replace(/\s+/g, " ").trim().slice(0, item.kind === "doc" ? MAX_WORDS_DOC : MAX_WORDS_EACH);
     return words ? [{ id: item.id, words: words.replaceAll("\0", "") }] : [];
   });
   let room = MAX_WORDS;

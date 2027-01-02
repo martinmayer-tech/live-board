@@ -9,7 +9,7 @@ export interface InkLook {
 }
 
 /** What a press on the board does next. */
-export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" } | { name: "table" } | { name: "card" } | { name: "code" } | { name: "icon"; icon: { name: string; path: string } };
+export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" } | { name: "table" } | { name: "card" } | { name: "code" } | { name: "doc" } | { name: "icon"; icon: { name: string; path: string } };
 export type ToolName = Tool["name"];
 
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */
@@ -36,6 +36,8 @@ export interface BoardState {
   panel: "find" | "talk" | "present" | null;
   /** True while the small map shows. */
   map: boolean;
+  /** The document that the wide view shows (ADR-0149). */
+  doc: string | null;
 }
 
 export const START_STATE: BoardState = {
@@ -53,6 +55,7 @@ export const START_STATE: BoardState = {
   help: false,
   panel: null,
   map: false,
+  doc: null,
 };
 
 /** Holds one value, and tells listeners when a field of it changes. */

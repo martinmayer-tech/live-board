@@ -5,6 +5,7 @@ import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk } from "./ink-line.ts";
 import { LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
+import { docGround, layoutDoc, type DocItem } from "./doc-layout.ts";
 import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot } from "./note-foot.ts";
@@ -165,6 +166,32 @@ function codeSvg(item: CodeItem): SvgNode[] {
   ];
 }
 
+function docSvg(item: DocItem, measure: Measure): SvgNode[] {
+  const { texts, areas, ticks, cut } = layoutDoc(item, measure);
+  const fill = item.textColour;
+  const at = (x: number, y: number) => ({ x: round(item.x + x), y: round(item.y + y) });
+  return [
+    { tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, rx: 8, fill: docGround(item), stroke: "#1a1a1a", strokeOpacity: 0.25 } },
+    ...areas.map(({ x, y, w, h, alpha }): SvgNode => ({ tag: "rect", attrs: { ...at(x, y), width: round(w), height: round(h), fill, fillOpacity: alpha } })),
+    ...ticks.flatMap(({ x, y, size, done }): SvgNode[] => [
+      { tag: "rect", attrs: { ...at(x, y), width: round(size), height: round(size), rx: round(size / 5), fill: "none", stroke: fill, strokeWidth: round(size / 10) } },
+      ...(done ? [{ tag: "polyline", attrs: { points: pointList([[0.22, 0.52], [0.42, 0.72], [0.78, 0.28]].map(([a = 0, b = 0]) => ({ x: item.x + x + a * size, y: item.y + y + b * size }))), fill: "none", stroke: fill, strokeWidth: round(size / 7) } } satisfies SvgNode] : []),
+    ]),
+    ...(texts.length ? [{
+      tag: "text", attrs: { textAnchor: "start" },
+      children: texts.map(({ text, x, y, size, step, bold, italic, mono, link, strike, colour }): SvgNode => ({
+        tag: "tspan",
+        text: mono ? text.replaceAll(" ", "\u00a0") : text,
+        attrs: {
+          ...at(x, y + (step - size) / 2 + size * 0.8), fontSize: round(size), fill: colour, ...(mono ? { fontFamily: CODE_FONT } : {}), ...(bold ? { fontWeight: 700 } : {}),
+          ...(italic ? { fontStyle: "italic" } : {}), ...(link || strike ? { textDecoration: strike ? "line-through" : "underline" } : {}),
+        },
+      })),
+    } satisfies SvgNode] : []),
+    ...(cut ? [-10, 0, 10].map((shift): SvgNode => ({ tag: "circle", attrs: { cx: round(item.x + item.w / 2 + shift), cy: round(item.y + item.h - 12), r: 2.5, fill, opacity: 0.6 } })) : []),
+  ];
+}
+
 const iconSvg = (item: ElementOf<"icon">): SvgNode => ({
   tag: "path",
   attrs: { d: item.path, transform: `translate(${round(item.x)} ${round(item.y)}) scale(${item.w / 24} ${item.h / 24})`, fill: "none", stroke: item.stroke, strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round" },
@@ -194,6 +221,7 @@ export function itemSvg(item: BoardItem, measure: Measure, addressOf: AddressOf 
     case "image": return imageSvg(item, addressOf);
     case "stamp": return [{ tag: "text", attrs: { x: item.x + item.w / 2, y: round(item.y + item.h * 0.78), fontSize: round(item.h * 0.8), textAnchor: "middle" }, text: item.stamp }];
     case "code": return codeSvg(item);
+    case "doc": return docSvg(item, measure);
     case "icon": return [iconSvg(item)];
     case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }];
   }

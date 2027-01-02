@@ -33,6 +33,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   k: { name: "card" },
   b: { name: "table" },
   x: { name: "code" },
+  w: { name: "doc" },
   p: { name: "pen" },
   m: { name: "highlighter" },
   e: { name: "eraser" },
@@ -106,7 +107,7 @@ export function keyCommand(press: KeyPress, selected: number): KeyCommand | null
 export const keyHelp = (): readonly { title: string; keys: readonly (readonly [keys: string, does: string])[] }[] => [
   {
     title: "Tools",
-    keys: [["V", "Select"], ["H", "Move around"], ["N", "Sticky note"], ["T", "Text"], ["R", "Rectangle"], ["O", "Ellipse"], ["D", "Diamond"], ["L", "Connector"], ["F", "Frame"], ["K", "Task"], ["B", "Table"], ["X", "Code"], ["C", "Comment"], ["P", "Pen"], ["M", "Highlighter"], ["E", "Eraser"], ["S", "Stamp"], ["Enter", "Place the object of the tool in the middle"]],
+    keys: [["V", "Select"], ["H", "Move around"], ["N", "Sticky note"], ["T", "Text"], ["R", "Rectangle"], ["O", "Ellipse"], ["D", "Diamond"], ["L", "Connector"], ["F", "Frame"], ["K", "Task"], ["B", "Table"], ["X", "Code"], ["W", "Document"], ["C", "Comment"], ["P", "Pen"], ["M", "Highlighter"], ["E", "Eraser"], ["S", "Stamp"], ["Enter", "Place the object of the tool in the middle"]],
   },
   {
     title: "Find and select",

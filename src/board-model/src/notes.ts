@@ -12,6 +12,8 @@ export const MIN_SIZE = 40;
 export const MAX_SIZE = 2000;
 export const MAX_TEXT_LENGTH = 2000;
 export const MAX_CODE_TEXT = 10_000;
+/** The longest document (ADR-0149). */
+export const MAX_DOC_TEXT = 50_000;
 
 export const COLOUR_PATTERN = /^#[0-9a-f]{6}$/;
 const ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
@@ -184,8 +186,8 @@ function replaceAll(doc: Y.Doc, ytext: Y.Text, text: string): void {
 }
 
 /** The map of a note, or of any other element, that holds live text. */
-/** The longest text of the object. A code block holds more than the others. */
-const limitOf = (host: Y.Map<unknown>): number => (host.get("kind") === "code" ? MAX_CODE_TEXT : MAX_TEXT_LENGTH);
+/** The longest text of the object. A code block and a document hold more than the others. */
+const limitOf = (host: Y.Map<unknown>): number => ({ code: MAX_CODE_TEXT, doc: MAX_DOC_TEXT })[String(host.get("kind"))] ?? MAX_TEXT_LENGTH;
 
 function textHost(doc: Y.Doc, id: string): Y.Map<unknown> {
   const element = doc.getMap<unknown>("elements").get(id);
@@ -426,6 +428,19 @@ export function anchorAt(ytext: Y.Text, runs: ItemRun[], index: number, assoc: 0
     else return new Y.RelativePosition(typeAnchor.type, typeAnchor.tname, Y.createID(run.client, run.clock + at - run.index), assoc);
   }
   return new Y.RelativePosition(typeAnchor.type, typeAnchor.tname, null, assoc);
+}
+
+/**
+ * The live text of an object, for an editor that writes each key at once (ADR-0149). Its lines end with one sign alone,
+ * and it holds no embeds, so the places of the editor are those of the text. Undefined when the object is gone.
+ */
+export function liveTextOf(doc: Y.Doc, id: string): Y.Text | undefined {
+  const host = doc.getMap("elements").get(id);
+  const ytext = host instanceof Y.Map ? (host as Y.Map<unknown>).get("text") : undefined;
+  if (!isNoteText(ytext)) return undefined;
+  const text = ytext.toJSON().replace(/\r\n?/g, "\n");
+  if (!isPlain(ytext) || text !== ytext.toJSON()) replaceAll(doc, ytext, text);
+  return ytext;
 }
 
 export function beginTextEdit(doc: Y.Doc, id: string): TextEdit {

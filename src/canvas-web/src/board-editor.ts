@@ -20,7 +20,9 @@ import { cellBox, cellUnder, edgeNear, tableLayout, type Cell, type TableItem } 
 import { BRANCH_GAP, OPPOSITE, TWIG_GAP, besideOf, isAcross, isLaidOut, joinedTo, mapLayout, nextSide, rootOf } from "./mind-map.ts";
 import { sortNotes, type NoteOrder } from "./sort-notes.ts";
 import { framesInOrder } from "./prototype.ts";
-import { itemsFromText, notesFromText } from "./paste-text.ts";
+import { DOC_SIZE, docItem, itemsFromText, notesFromText } from "./paste-text.ts";
+import { DocSource } from "./doc-source.ts";
+import { docHeight } from "./doc-layout.ts";
 import { namedIn } from "./mentions.ts";
 import { gridChoice } from "./grid-choice.ts";
 import { canBranch, openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
@@ -69,7 +71,7 @@ const ERASER_REACH = 8;
 const INK_SIDES: [number, number] = [1, 20_000];
 const NOTE_SIDES: [number, number] = [40, 2000];
 const ELEMENT_SIDES: [number, number] = [8, 20_000];
-const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 }, card: { w: 240, h: 120 }, table: { w: 480, h: 99 }, code: { w: 420, h: 108 } } as const;
+const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 }, card: { w: 240, h: 120 }, table: { w: 480, h: 99 }, code: { w: 420, h: 108 }, doc: DOC_SIZE } as const;
 /** The size of a cell in a table that a person draws. */
 const CELL_SIZE = { w: 160, h: 33 };
 const LEAST_COLUMN = 24;
@@ -634,6 +636,33 @@ export class BoardEditor {
     });
   }
 
+  /** Adds a document from a file, as a picture goes in. */
+  insertDoc(text: string, shift = 0, at = this.viewMiddle()): void {
+    const item = docItem(text);
+    this.step(() => {
+      this.setTool({ name: "select" });
+      this.select([addItem(this.doc, { kind: "doc", text: item.text, w: item.w, h: item.h, x: at.x - item.w / 2 + shift, y: at.y - item.h / 2 + shift, by: this.author })]);
+    });
+  }
+
+  /** Makes each chosen document as tall as its text. */
+  fitDocs(): void {
+    const docs = this.movable().filter((item) => item.kind === "doc");
+    this.step(() => updateItems(this.doc, new Map(docs.map((item) => [item.id, { h: clamp(docHeight(item), ELEMENT_SIDES) }]))));
+  }
+
+  /** The live text of a document for the wide view. Undefined for a person who can't change it. */
+  docSource(id: string): DocSource | undefined {
+    if (this.readOnly || this.surface.items.find((entry) => entry.id === id)?.locked !== false) return undefined;
+    return DocSource.open(this.doc, id, this.undoer);
+  }
+
+  closeDoc(): void {
+    this.state.set({ doc: null });
+    this.undoer.stopCapturing();
+    this.focus();
+  }
+
   /** Adds a ready board beside what is there, and shows it whole. */
   insertTemplate(items: readonly BoardItem[]): void {
     const box = unionOf(items);
@@ -900,6 +929,11 @@ export class BoardEditor {
   openText(id: string): void {
     this.closeText(true);
     const item = this.surface.items.find((entry) => entry.id === id);
+    // Everyone may open a document, and the wide view tells who may write in it.
+    if (item?.kind === "doc") {
+      this.select([id]);
+      return this.state.set({ doc: id });
+    }
     if (this.readOnly || !item || item.locked) return;
     if (item.kind === "table") return this.openCell(item, this.state.get().cell ?? { row: 0, column: 0 });
     if (!hasText(item)) return;
@@ -1002,7 +1036,7 @@ export class BoardEditor {
     const editor = this.text;
     if (!editor) return;
     const item = this.surface.items.find((entry) => entry.id === editor.id);
-    if (item && (hasText(item) || item.kind === "table")) editor.place(this.surface.camera, item);
+    if (item && item.kind !== "doc" && (hasText(item) || item.kind === "table")) editor.place(this.surface.camera, item);
     else this.closeText(false);
   }
 
@@ -1131,7 +1165,7 @@ export class BoardEditor {
     const { tool } = this.state.get();
     const middle = this.viewMiddle();
     switch (tool.name) {
-      case "note": case "text": case "shape": case "frame": case "card": case "table": case "code":
+      case "note": case "text": case "shape": case "frame": case "card": case "table": case "code": case "doc":
         this.draw(tool, middle).end?.();
         return true;
       case "stamp":
@@ -1324,7 +1358,7 @@ export class BoardEditor {
   }
 
   /** Draws a new item. A click without a drag places one of the usual size around the pointer. */
-  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" | "card" | "table" | "code" }>, start: Point): Gesture {
+  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" | "card" | "table" | "code" | "doc" }>, start: Point): Gesture {
     let box: Box | null = null;
     return {
       move: (e, world) => {

@@ -34,7 +34,7 @@ import { createThreadClient } from "./thread-client.ts";
 import { createTemplateClient } from "./own-templates.ts";
 import { createNoticeClient } from "./board-notices.ts";
 import { BoardPictures, uncachedParts } from "./board-pictures.ts";
-import { addPictures, watchDrops } from "./add-pictures.ts";
+import { addFiles, watchDrops } from "./add-pictures.ts";
 import { boardIdOf } from "./board-name.ts";
 import { Comments } from "./Comments.tsx";
 import { SessionBar } from "./SessionBar.tsx";
@@ -61,6 +61,7 @@ import { centreOf, unionOf } from "./geometry.ts";
 import { mapWasOpen } from "./small-map.ts";
 import { SmallMap } from "./SmallMap.tsx";
 import { TalkBar } from "./TalkBar.tsx";
+import { DocWindow } from "./DocWindow.tsx";
 import { JoinBoard } from "./JoinBoard.tsx";
 import { MembersPanel } from "./MembersPanel.tsx";
 import { BOARD_START_FAILED, BOARD_START_LIMIT_MS, BOARD_STOPPED, connectionNotice, resetNoticeText, startWithin } from "./notices.ts";
@@ -212,7 +213,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       created.setPictures(pictures.bitmapOf);
       const stopPictures = pictures.state.subscribe(() => created.setPictures(pictures.bitmapOf));
       const add = (files: File[], at?: Point) => {
-        if (!sync.viewOnly()) void addPictures(files, pictures, editor, at);
+        if (!sync.viewOnly()) void addFiles(files, pictures, editor, at);
       };
       const stopPaste = watchClipboard(document, editor, (files) => add(files));
       const stopDrops = watchDrops(host, (files, e) => add(files, created.worldAt(e)));
@@ -434,6 +435,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           {viewOnly ? <ViewerLinks editor={tools.editor} /> : <StyleBar editor={tools.editor} />}
           <ViewBar editor={tools.editor} stage={tools.stage} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={guestToken ? undefined : (file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
+          <DocWindow editor={tools.editor} />
           <FindBar editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <PresentPanel editor={tools.editor} walks={tools.walks} />
