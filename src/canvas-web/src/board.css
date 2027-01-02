@@ -676,6 +676,11 @@ textarea:focus-visible {
   width: 100%;
 }
 
+/* A press target is 24 px high at least, whatever the font of the computer (WCAG 2.5.8). */
+summary {
+  min-height: 24px;
+}
+
 .session-part > summary {
   padding: 4px 0;
   color: var(--text-muted);
