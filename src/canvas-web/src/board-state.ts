@@ -1,5 +1,6 @@
 import type { BoardItem, ShapeName, Stamp } from "board-model";
 import type { EditorBox } from "./board-input.ts";
+import type { PlanView } from "./plan-view.ts";
 import type { Cell } from "./table-layout.ts";
 
 export type InkTool = "pen" | "highlighter";
@@ -38,6 +39,8 @@ export interface BoardState {
   map: boolean;
   /** The document that the wide view shows (ADR-0149). */
   doc: string | null;
+  /** The view of the plan that is open (ADR-0150). */
+  plan: PlanView | null;
 }
 
 export const START_STATE: BoardState = {
@@ -56,6 +59,7 @@ export const START_STATE: BoardState = {
   panel: null,
   map: false,
   doc: null,
+  plan: null,
 };
 
 /** Holds one value, and tells listeners when a field of it changes. */

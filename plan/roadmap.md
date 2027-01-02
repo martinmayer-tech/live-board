@@ -141,8 +141,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 127 | 0000162-present-and-record | Present and record | Frames play as slides with speaker notes, and a person records a walk through the board with their voice. | shipped | [#43](https://github.com/martinmayer-tech/live-board/pull/43) |
 | 128 | 0000163-boards-in-order | Boards in order | Spaces for a group with shared boards and templates, stars, sorting, pictures of boards, a bin, and a search over all boards. | shipped | [#44](https://github.com/martinmayer-tech/live-board/pull/44) |
 | 129 | 0000164-mail-and-activity | Mail and activity | A mention reaches a person by mail, a board text can name a person, and a board shows who did what. | shipped | [#45](https://github.com/martinmayer-tech/live-board/pull/45) |
-| 130 | 0000165-documents | Documents | A document on the board with headings, lists, tasks, and tables, which opens in a wide view and reads Markdown. | active | pending |
-| 131 | 0000166-planning | Planning | Cards with tags, estimates, subtasks, and links between them, shown as a board with lanes, a table, or a timeline. | planned | pending |
+| 130 | 0000165-documents | Documents | A document on the board with headings, lists, tasks, and tables, which opens in a wide view and reads Markdown. | shipped | [#46](https://github.com/martinmayer-tech/live-board/pull/46) |
+| 131 | 0000166-planning | Planning | Cards with tags, estimates, subtasks, and links between them, shown as a board with lanes, a table, or a timeline. | active | pending |
 | 132 | 0000167-diagrams-pro | Diagrams pro | Swimlanes, layers, bends in connectors, and jumps over lines. Files from Mermaid, PlantUML, draw.io, and Visio. | planned | pending |
 | 133 | 0000168-in-and-out | In and out | CSV in and out, the whole board as PDF, a backup of all boards, find and replace, and a command palette. | planned | pending |
 | 134 | 0000169-media | Media | Cards for web links, PDF pages, video, sound, and picture cropping on the board. | planned | pending |
@@ -432,3 +432,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-02T10:45:55Z: 0000164-mail-and-activity set to active (first planned row).
 - 2027-01-02T11:19:50Z: 0000164-mail-and-activity set to shipped (PR 45).
 - 2027-01-02T11:21:19Z: 0000165-documents set to active (first planned row).
+- 2027-01-02T12:21:57Z: 0000165-documents set to shipped (PR 46).
+- 2027-01-02T12:22:09Z: 0000166-planning set to active (first planned row).

@@ -54,6 +54,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Spaces, stars, an order, small pictures, the bin, and a search inside the boards (0000163 REQ-001 to REQ-004).
 - News by mail, names in the text of objects, who did what, and links to objects (0000164 REQ-001 to REQ-004).
 - Documents on the board, the wide view to write in, and Markdown files (0000165 REQ-001 to REQ-003).
+- The plan of a board as lanes, a table, and a timeline, and estimates in a poll (0000166).
 
 ## Out of scope
 

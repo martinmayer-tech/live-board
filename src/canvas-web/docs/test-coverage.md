@@ -161,3 +161,5 @@ For 0000163, `src/test-req-002-board-shelf.test.ts` covers the home page with it
 For 0000164, `src/test-req-002-names-on-the-board.test.ts` covers names, calls, and links. `src/test-req-003-work-and-mail.test.ts` covers the two lists and the mail choice. `e2e-auth/test-req-001-news-by-mail.spec.ts` follows one mail through both pages.
 
 For 0000165, `src/test-req-001-documents.test.ts` covers the layout, the looks, the buttons, undo, and files. `e2e/test-req-001-documents.spec.ts` covers the editor itself, with two browsers and axe-core.
+
+For 0000166, `src/test-req-002-plan.test.ts` covers the foot of a card, the columns, the lanes, the sorting, and the days. `e2e/test-req-002-plan.spec.ts` covers the three views, a poll, and 500 tasks.

@@ -153,6 +153,7 @@
 | [ADR-0147](adr/0147-boards-in-order.md) | Spaces and digests | |
 | [ADR-0148](adr/0148-mail-and-activity.md) | Mail and activity | |
 | [ADR-0149](adr/0149-documents.md) | Documents in live Markdown | |
+| [ADR-0150](adr/0150-planning.md) | Plan from cards and arrows | |
 
 ## Status key
 

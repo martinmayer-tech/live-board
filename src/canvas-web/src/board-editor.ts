@@ -1,7 +1,7 @@
 import {
   BOARD_ID_PATTERN,
   BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, readItem, reorderItems, restoreItems, sideToward, ungroupItems,
-  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
+  taskLinks, tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp, type Status,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -14,7 +14,8 @@ import {
 } from "./geometry.ts";
 import { hitItem, isBox, itemAt, itemsIn, withContents, withStamps } from "./item-shape.ts";
 import { simplifyLine, smoothLine } from "./ink-line.ts";
-import { columnStatus } from "./card-layout.ts";
+import { columnPlace, columnStatus, newPlace, type CardItem } from "./card-layout.ts";
+import type { PlanView } from "./plan-view.ts";
 import { measureText } from "./item-text.ts";
 import { cellBox, cellUnder, edgeNear, tableLayout, type Cell, type TableItem } from "./table-layout.ts";
 import { BRANCH_GAP, OPPOSITE, TWIG_GAP, besideOf, isAcross, isLaidOut, joinedTo, mapLayout, nextSide, rootOf } from "./mind-map.ts";
@@ -367,11 +368,11 @@ export class BoardEditor {
     return this.author ? "" : visibleName(this.writer);
   }
 
-  /** Adds a tag to the selected notes, or takes it off. */
+  /** Adds a tag to the selected notes and tasks, or takes it off. */
   tag(tag: string, on: boolean): void {
     const [name] = tagsOf(joinTags([tag]));
     if (!name) return;
-    const notes = this.movable().filter((item) => item.kind === "note");
+    const notes = this.movable().filter((item) => item.kind === "note" || item.kind === "card");
     const next = (tags: string) => joinTags(on ? [...tagsOf(tags), name] : tagsOf(tags).filter((other) => other !== name));
     this.step(() => updateItems(this.doc, new Map(notes.map((note) => [note.id, { tags: next(note.tags) }]))));
   }
@@ -384,8 +385,58 @@ export class BoardEditor {
 
   /** Changes the selected tasks. The next new task starts afresh, so this isn't a look. */
   setTask(patch: ItemPatch): void {
-    const cards = this.movable().filter((item) => item.kind === "card");
-    this.step(() => updateItems(this.doc, new Map(cards.map((card) => [card.id, patch]))));
+    this.changeTasks(new Map(this.movable().map((item) => [item.id, patch])));
+  }
+
+  /** Changes tasks. A card that lies in a column of the board moves to the column of its new status (ADR-0150). */
+  changeTasks(patches: ReadonlyMap<string, ItemPatch>): void {
+    let { items } = this.surface;
+    const changes = new Map<string, ItemPatch>();
+    for (const [id, patch] of patches) {
+      const card = items.find((item) => item.id === id);
+      if (card?.kind !== "card" || card.locked || Object.keys(patch).length === 0) continue;
+      const place = patch.status ? columnPlace(items, card, patch.status as Status) : undefined;
+      changes.set(id, { ...patch, ...place });
+      // The next card of this change must see this one in its new place.
+      if (place) items = items.map((item) => (item === card ? { ...card, ...place } : item));
+    }
+    if (changes.size) this.step(() => updateItems(this.doc, changes));
+  }
+
+  /** Adds a task with its words: in the column of its status, or under the tasks beside it. */
+  addTask(text: string, patch: ItemPatch, beside: readonly string[] = []): void {
+    const { items } = this.surface;
+    const size = NEW_SIZE.card;
+    const cards = items.filter((item): item is CardItem => item.kind === "card");
+    const near = cards.filter((card) => beside.includes(card.id));
+    const last = (near.length ? near : cards).reduce<CardItem | undefined>((low, card) => (low && low.y + low.h > card.y + card.h ? low : card), undefined);
+    const middle = this.viewMiddle();
+    const start = last ? { x: last.x, y: last.y + last.h + PASTE_STEP } : { x: middle.x - size.w / 2, y: middle.y - size.h / 2 };
+    const place = newPlace(items, (patch.status ?? "todo") as Status, size) ?? this.freePlace({ ...size }, start, true);
+    this.step(() => this.select([addItem(this.doc, { ...this.looks.get("card"), ...patch, kind: "card", text, ...place, ...size, by: this.author })]));
+  }
+
+  /** Makes the selected tasks wait for another one, with an arrow between them (ADR-0150). */
+  waitFor(before: string): void {
+    const tasks = this.movable().filter((item) => item.kind === "card" && item.id !== before);
+    const known = new Set(taskLinks(this.surface.items).filter((link) => link.before.id === before).map((link) => link.after.id));
+    const fresh = tasks.filter((task) => !known.has(task.id));
+    if (fresh.length) this.step(() => this.doc.transact(() => fresh.forEach((task) => this.addConnector({ from: before, to: task.id, startHead: "none", endHead: "arrow" }))));
+  }
+
+  /** Takes the arrow between two tasks away. */
+  dropLink(line: string): void {
+    if (this.surface.items.some((item) => item.id === line && !item.locked)) this.step(() => deleteItems(this.doc, [line]));
+  }
+
+  /** Asks everyone for the effort of a task. Returns false while another poll runs. */
+  estimate: (task: CardItem) => boolean = () => false;
+
+  /** Opens the plan of the board, or closes it (ADR-0150). */
+  showPlan(plan: PlanView | null): void {
+    if (plan) this.closeText(true);
+    this.state.set({ plan });
+    if (!plan) this.focus();
   }
 
   /** Gives each card the status of the column that it lies in now. */
@@ -727,7 +778,7 @@ export class BoardEditor {
   }
 
   /** The first place, along one axis, where a box like `item` covers nothing. */
-  private freePlace(item: BoxItem, start: Point, down: boolean): Point {
+  private freePlace(item: { w: number; h: number }, start: Point, down: boolean): Point {
     const boxes = this.surface.items.filter((box) => isBox(box) && box.kind !== "frame");
     const place = { ...start };
     // It steps aside until nothing is in the way, so a second press makes a branch.
@@ -743,7 +794,7 @@ export class BoardEditor {
     let id = "";
     this.step(() =>
       this.doc.transact(() => {
-        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author, ...(item.kind === "note" ? { author: this.signature, tags: "" } : item.kind === "card" ? { person: "", due: "" } : {}) } as NewItem);
+        id = addItem(this.doc, { ...item, ...place, id: undefined, z: undefined, text: "", group: "", locked: false, by: this.author, ...(item.kind === "note" ? { author: this.signature, tags: "" } : item.kind === "card" ? { person: "", due: "", start: "", effort: 0, steps: "" } : {}) } as NewItem);
         this.addConnector({ ...line, to: id });
         if (more) updateItems(this.doc, more(id));
       }),

@@ -12,7 +12,7 @@ function wordsOf(item: BoardItem): string {
   if (item.kind === "icon") return item.name;
   if (item.kind === "table") return cellsOf(item.cells).flatMap((row) => row.map(plainText)).join("\n");
   // The words of a covered note stay secret, and so does the cover.
-  return item.locked && item.text === HIDDEN_TEXT ? "" : [item.kind === "doc" ? plainDoc(item.text) : plainText(item.text), item.text, ...(item.kind === "note" ? [item.tags, item.author] : []), ...(item.kind === "card" ? [item.person, STATUS_LOOK[item.status].label] : [])].join("\n");
+  return item.locked && item.text === HIDDEN_TEXT ? "" : [item.kind === "doc" ? plainDoc(item.text) : plainText(item.text), item.text, ...(item.kind === "note" ? [item.tags, item.author] : []), ...(item.kind === "card" ? [item.person, STATUS_LOOK[item.status].label, item.tags, item.steps] : [])].join("\n");
 }
 
 /** The objects that hold the words, in reading order. */

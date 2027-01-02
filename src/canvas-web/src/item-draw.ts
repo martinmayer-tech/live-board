@@ -9,7 +9,7 @@ import { layoutHeight, layoutText } from "./rich-layout.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
 import { docGround, docLayout, type DocItem } from "./doc-layout.ts";
 import type { CodePart } from "./code-words.ts";
-import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
+import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem, CHIP_ALPHA } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot, type NoteFoot } from "./note-foot.ts";
 import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText, wrapText } from "./item-text.ts";
@@ -134,10 +134,10 @@ function drawFrame(item: FrameItem, resolution: number): Container[] {
 }
 
 /** Draws the tags and the writer of a note. */
-function drawFoot({ chips, writer }: NoteFoot, resolution: number): TextStack {
+function drawFoot({ chips, writer }: Pick<NoteFoot, "chips" | "writer">, resolution: number, look: { fill: string; ground: string; alpha: number } = { fill: FOOT_COLOUR, ground: "#ffffff", alpha: 0.65 }): TextStack {
   const grounds = new Graphics();
-  const style = { fontSize: FOOT_SIZE, fontFamily: FONT, fill: FOOT_COLOUR };
-  for (const { x, y, w, h } of chips) grounds.roundRect(x, y, w, h, h / 2).fill({ color: 0xffffff, alpha: 0.65 });
+  const style = { fontSize: FOOT_SIZE, fontFamily: FONT, fill: look.fill };
+  for (const { x, y, w, h } of chips) grounds.roundRect(x, y, w, h, h / 2).fill({ color: look.ground, alpha: look.alpha });
   const words = chips.map(({ text, x, y, h }) => new Text({ text, style, anchor: { x: 0, y: 0.5 }, x: x + CHIP_PADDING, y: y + h / 2, resolution }));
   if (writer) words.push(new Text({ ...writer, style, resolution }));
   return new TextStack(words, grounds);
@@ -182,7 +182,8 @@ function drawCard(card: CardItem, resolution: number): Container[] {
   const words = (at: { text: string; x: number; y: number }, fill: string, bold = false) =>
     new Text({ text: at.text, style: { fontSize: FOOT_SIZE, fontFamily: FONT, fill, fontWeight: bold ? "700" : "400" }, x: at.x, y: at.y + status.h / 2, anchor: { x: 0, y: 0.5 }, resolution });
   const parts = [words({ ...status, x: status.x + CHIP_PADDING }, "#ffffff"), ...(due ? [words(due, due.late ? LATE_COLOUR : card.textColour, due.late)] : []), ...(person ? [words(person, card.textColour)] : [])];
-  const all = new TextStack([text, new TextStack(parts, grounds)]);
+  const facts = foot.chips.length ? [drawFoot(foot, resolution, { fill: card.textColour, ground: card.textColour, alpha: CHIP_ALPHA })] : [];
+  const all = new TextStack([text, new TextStack(parts, grounds), ...facts]);
   const room = card.h - foot.height;
   if (mostTextHeight(card.text, card.fontSize, card.w - CARD_EDGE - 2 * NOTE_PADDING) <= room - NOTE_PADDING) return [body, all];
   const mask = new Graphics().rect(0, 0, card.w, Math.max(0, room)).fill(0xffffff);

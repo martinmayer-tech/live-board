@@ -62,6 +62,8 @@ import { mapWasOpen } from "./small-map.ts";
 import { SmallMap } from "./SmallMap.tsx";
 import { TalkBar } from "./TalkBar.tsx";
 import { DocWindow } from "./DocWindow.tsx";
+import { titleOf } from "./plan-view.ts";
+import { PlanWindow } from "./PlanWindow.tsx";
 import { JoinBoard } from "./JoinBoard.tsx";
 import { MembersPanel } from "./MembersPanel.tsx";
 import { BOARD_START_FAILED, BOARD_START_LIMIT_MS, BOARD_STOPPED, connectionNotice, resetNoticeText, startWithin } from "./notices.ts";
@@ -200,6 +202,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
         drawVotes();
       });
       editor.author = session.author;
+      editor.estimate = (task) => session.askEffort(task.id, titleOf(task));
       covers = coversOf(session);
       created.setMask(session.mask);
       session.goToRoom();
@@ -436,6 +439,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           <ViewBar editor={tools.editor} stage={tools.stage} pictures={pictures} snapshot={(drawing) => tools.view.snapshot(drawing)} name={`board-${boardIdOf(boardName)}`} templates={templates} title={() => readTitle(sync.doc)} onCopy={guestToken ? undefined : (file) => startCopy(readTitle(sync.doc), file)} />
           <KeyHelp editor={tools.editor} />
           <DocWindow editor={tools.editor} />
+          <PlanWindow editor={tools.editor} />
           <FindBar editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <PresentPanel editor={tools.editor} walks={tools.walks} />

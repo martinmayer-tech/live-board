@@ -6,6 +6,7 @@ import type { BoardItem } from "./items.ts";
 import { wellFormed } from "./notes.ts";
 import { plainDoc } from "./markdown.ts";
 import { plainText } from "./rich-text.ts";
+import { stepsOf } from "./tasks.ts";
 import { cellsOf } from "./table-text.ts";
 
 /** A box, a round shape, the outline of a box, or a line. The four numbers are its place and size, or the two ends of the line. */
@@ -42,7 +43,7 @@ export function wordsOf(item: BoardItem | BoardElement): string {
     case "ink":
     case "stamp": return "";
     case "note": return `${plainText(item.text)} ${item.tags}`;
-    case "card": return `${plainText(item.text)} ${item.person}`;
+    case "card": return `${plainText(item.text)} ${item.person} ${item.tags} ${stepsOf(item.steps).map(({ text }) => text).join(" ")}`;
     case "code": return item.text;
     case "doc": return plainDoc(item.text);
     default: return plainText(item.text);

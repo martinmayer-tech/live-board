@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, MAX_TAGS, POSITION_LIMIT, AGENT_KINDS, LANGUAGES, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DOC_TEXT, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, STATUSES, diagramFromText, fieldsOfKind } from "board-model";
+import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, MAX_TAGS, POSITION_LIMIT, AGENT_KINDS, LANGUAGES, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DOC_TEXT, MAX_EFFORT, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, STATUSES, diagramFromText, fieldsOfKind } from "board-model";
 import * as z from "zod";
 import type { BoardClient, Item, ItemFields } from "./board-client.ts";
 import { boardId, refused, type ToolResult } from "./results.ts";
@@ -16,11 +16,11 @@ const HELP = `Sizes and places are in pixels, and y grows downwards. Colours are
 Fields of each kind:
 ${FIELDS}
 shape is one of ${SHAPES.join(", ")}. route is one of ${ROUTES.join(", ")}. startHead and endHead are one of ${LINE_HEADS.join(", ")}. stamp is one emoji, such as ${STAMPS.join(" ")}.
-text may hold **bold**, *italic*, lists whose lines start with "- " or "1. ", and links such as [the plan](https://example.com). tags of a note holds up to ${MAX_TAGS} tags with commas between them.
+text may hold **bold**, *italic*, lists whose lines start with "- " or "1. ", and links such as [the plan](https://example.com). tags of a note or a card holds up to ${MAX_TAGS} tags with commas between them.
 cells of a table holds its words, with a tab between cells and a new line between rows. The first row is a head unless header is false. columns holds the shares of the width, such as 1,2,1.
 A code block holds its words in text, without marks around them. Its language is one of ${LANGUAGES.join(", ")}. An icon holds the lines of an SVG path on a grid of 24 by 24 in path, and says what it shows in name.
 A doc is a page of Markdown in text, up to ${MAX_DOC_TEXT.toLocaleString("en")} characters: headings, lists, tasks such as "- [ ] call Ada", tables, quotes, and code. Use it for a report or a brief, and change a part of it by sending the whole text again.
-A card is a task: status is one of ${STATUSES.join(", ")}, person is a name, and due is a day such as 2026-12-31. A frame named after a status is a column for its cards.`;
+A card is a task: status is one of ${STATUSES.join(", ")}, person is a name, and start and due are its first and last day, such as 2026-12-31. effort is a number of points from 0 to ${MAX_EFFORT}. steps holds one step on each line, such as "- [x] call Ada". A connector with an arrow from one card to another says that the second waits for the first. A frame named after a status is a column for its cards.`;
 
 /** Registers the tools for every object of a board, its comments, and diagrams (ADR-0122). */
 export function registerItemTools(server: McpServer, client: BoardClient, run: (call: () => Promise<unknown>) => Promise<ToolResult>): void {

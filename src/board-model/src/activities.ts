@@ -29,6 +29,8 @@ export interface Poll {
   /** Empty for a poll that asks for own words. */
   choices: readonly string[];
   open: boolean;
+  /** The task that people estimate (ADR-0150). */
+  item?: string;
 }
 /** People in an order, and the place of the person whose turn it is. */
 export interface Turns {
@@ -51,12 +53,12 @@ export interface Activities {
 const line = (value: unknown, limit: number): string => (typeof value === "string" ? visibleText(value, limit).trim() : "");
 
 function readPoll(value: unknown): Poll | null {
-  const { id, kind, question, choices, open } = fieldsOf(value);
+  const { id, kind, question, choices, open, item } = fieldsOf(value);
   const known = POLL_KINDS.find((each) => each === kind);
   const asked = line(question, MAX_QUESTION_LENGTH);
   const listed = listOf(choices, MAX_CHOICES).map((choice) => line(choice, MAX_CHOICE_LENGTH));
   if (!isId(id) || !known || !asked || typeof open !== "boolean" || listed.includes("") || (known === "words" ? listed.length > 0 : listed.length < 2)) return null;
-  return { id, kind: known, question: asked, choices: listed, open };
+  return { id, kind: known, question: asked, choices: listed, open, ...(isId(item) ? { item } : {}) };
 }
 
 function readTurns(value: unknown): Turns | null {
@@ -92,9 +94,9 @@ function write<K extends keyof Activities>(doc: Y.Doc, field: K, value: Activiti
 const answers = (doc: Y.Doc): Y.Map<unknown> => doc.getMap<unknown>(ANSWERS_ROOT);
 
 /** Asks everyone a question, and drops the answers to the last one. Returns false for a question that lacks words or choices. */
-export function startPoll(doc: Y.Doc, { kind, question, choices }: Pick<Poll, "kind" | "question" | "choices">): boolean {
+export function startPoll(doc: Y.Doc, { kind, question, choices, item }: Pick<Poll, "kind" | "question" | "choices" | "item">): boolean {
   const listed = kind === "words" ? [] : [...new Set(choices.map((choice) => line(choice, MAX_CHOICE_LENGTH)).filter(Boolean))];
-  const poll = readPoll({ id: generateId().slice(0, 10), kind, question, choices: listed, open: true });
+  const poll = readPoll({ id: generateId().slice(0, 10), kind, question, choices: listed, open: true, item });
   if (!poll) return false;
   doc.transact(() => {
     answers(doc).clear();
@@ -182,6 +184,12 @@ export function rangeOf(counts: PollResult["counts"]): { average: number; low: n
   const numbers = given.map(([number]) => number);
   const answers = given.reduce((sum, [, count]) => sum + count, 0);
   return { average: given.reduce((sum, [number, count]) => sum + number * count, 0) / answers, low: Math.min(...numbers), high: Math.max(...numbers) };
+}
+
+/** The effort that most people chose. Where two lead alike, the larger one, because a surprise costs more than a rest. */
+export function effortFrom(counts: PollResult["counts"]): number | undefined {
+  const given = counts.flatMap(([words, count]) => (count > 0 && /^\d{1,3}([.,]\d+)?$/.test(words) ? [[Number(words.replace(",", ".")), count] as const] : []));
+  return given.sort(([a, x], [b, y]) => y - x || b - a)[0]?.[0];
 }
 
 /** The same values in an order by chance. */

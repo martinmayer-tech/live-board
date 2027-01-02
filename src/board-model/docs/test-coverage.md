@@ -76,3 +76,5 @@ For 0000163, `test/test-req-004-digest.test.ts` covers the sketch and the words 
 For 0000164, `test/test-req-002-named.test.ts` covers the field `named` and `readItem`.
 
 For 0000165, `test/test-req-001-documents.test.ts` covers the reader of Markdown, its speed on hostile text, and the live text.
+
+For 0000166, `test/test-req-001-plans.test.ts` covers the fields of a task, the steps, the order, and the estimate.

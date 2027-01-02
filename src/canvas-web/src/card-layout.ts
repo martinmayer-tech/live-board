@@ -1,8 +1,9 @@
-import { STATUSES, type BoardItem, type ElementOf, type Status } from "board-model";
+import { STATUSES, stepsOf, tagsOf, type BoardItem, type ElementOf, type Status } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
+import type { Point } from "./camera.ts";
 import { holds, type Box } from "./geometry.ts";
 import type { Measure } from "./item-text.ts";
-import { CHIP_PADDING, FOOT_ROW, FOOT_SIZE, shortened } from "./note-foot.ts";
+import { CHIP_PADDING, FOOT_ROW, FOOT_SIZE, LOWEST_NOTE, packChips, shortened, type Chip } from "./note-foot.ts";
 
 export type CardItem = ElementOf<"card">;
 /** The coloured edge that shows the status from afar. */
@@ -15,6 +16,8 @@ export const STATUS_LOOK: Readonly<Record<Status, { label: string; colour: strin
   blocked: { label: "Blocked", colour: "#b42318" },
   done: { label: "Done", colour: "#1f7a4d" },
 };
+/** How much of the colour of the letters lies under the facts of a card. */
+export const CHIP_ALPHA = 0.1;
 export const LATE_COLOUR = "#b42318";
 
 /** The day of this computer, as a card stores days. */
@@ -38,6 +41,21 @@ export interface CardFoot {
   status: Box & { text: string; colour: string };
   due?: Words & { late: boolean };
   person?: Words;
+  /** The effort, the steps, and the tags, in a row above (ADR-0150). */
+  chips: Chip[];
+}
+
+export const effortText = (effort: number): string => `${effort} ${effort === 1 ? "point" : "points"}`;
+/** How many steps are done, such as "2 of 5 steps". */
+export function stepsText(steps: string): string {
+  const all = stepsOf(steps);
+  return all.length ? `${all.filter(({ done }) => done).length} of ${all.length} ${all.length === 1 ? "step" : "steps"}` : "";
+}
+
+/** The days of a task in words, such as "2 Jan – 5 Jan". */
+export function spanText({ start, due }: Pick<CardItem, "start" | "due">, today = dayOf()): string {
+  if (!start || start === due) return due && dayText(due, today);
+  return due ? `${dayText(start, today)} – ${dayText(due, today)}` : `From ${dayText(start, today)}`;
 }
 
 /** Where the status, the day, and the person of a card go, from its corner. The board and the SVG file both use it. */
@@ -48,11 +66,14 @@ export function cardFoot(card: CardItem, measure: Measure, today = dayOf()): Car
   const top = card.h - NOTE_PADDING / 2 - FOOT_ROW;
   const width = (text: string) => measure(text, FOOT_SIZE, false);
   const status = { text: label, colour, x: left, y: top, w: width(label) + 2 * CHIP_PADDING, h: FOOT_ROW - 2 };
-  const foot: CardFoot = { height: FOOT_ROW + NOTE_PADDING / 2, status };
+  const facts = [card.effort > 0 ? effortText(card.effort) : "", stepsText(card.steps), ...tagsOf(card.tags)].filter(Boolean);
+  const chips = facts.length && card.h >= LOWEST_NOTE ? packChips(facts, { x: left, y: top - FOOT_ROW, w: right - left }, measure) : [];
+  const foot: CardFoot = { height: FOOT_ROW * (chips.length ? 2 : 1) + NOTE_PADDING / 2, status, chips };
   let x = left + status.w + 6;
-  if (card.due) {
-    const text = dayText(card.due, today);
-    if (x + width(text) <= right) {
+  if (card.due || card.start) {
+    // A narrow card keeps the day that counts.
+    const text = [spanText(card, today), card.due && dayText(card.due, today)].find((words) => words && x + width(words) <= right);
+    if (text) {
       foot.due = { text, x, y: top, late: isLate(card, today) };
       x += width(text) + 8;
     }
@@ -68,12 +89,48 @@ const NAMES = new Map<string, Status>([
   ["in progress", "doing"],
 ]);
 
-/** The status of the column that a card lies in: the smallest frame around it whose name is a status. */
-export function columnStatus(items: readonly BoardItem[], card: Box): Status | undefined {
-  const middle = { x: card.x + card.w / 2, y: card.y + card.h / 2, w: 0, h: 0 };
-  const columns = items.flatMap((item) => {
-    const status = item.kind === "frame" && holds(item, middle) ? NAMES.get(item.text.trim().toLowerCase()) : undefined;
-    return status ? [{ status, size: item.w * item.h }] : [];
+const middleOf = (box: Box): Box => ({ x: box.x + box.w / 2, y: box.y + box.h / 2, w: 0, h: 0 });
+interface Column {
+  status: Status;
+  frame: ElementOf<"frame">;
+}
+
+/** The frames whose name is a status. */
+function columnsOf(items: readonly BoardItem[]): Column[] {
+  return items.flatMap((item) => {
+    const status = item.kind === "frame" ? NAMES.get(item.text.trim().toLowerCase()) : undefined;
+    return status && item.kind === "frame" ? [{ status, frame: item }] : [];
   });
-  return columns.sort((a, b) => a.size - b.size)[0]?.status;
+}
+
+/** The smallest column around a card. */
+const columnOf = (items: readonly BoardItem[], card: Box): Column | undefined =>
+  columnsOf(items).filter(({ frame }) => holds(frame, middleOf(card))).sort((a, b) => a.frame.w * a.frame.h - b.frame.w * b.frame.h)[0];
+
+/** The status of the column that a card lies in: the smallest frame around it whose name is a status. */
+export const columnStatus = (items: readonly BoardItem[], card: Box): Status | undefined => columnOf(items, card)?.status;
+
+const COLUMN_GAP = 24;
+
+/** Where a card of some size goes in a column: under the cards there, and never past the lower edge. */
+function placeIn({ frame }: Column, items: readonly BoardItem[], size: { w: number; h: number }): Point {
+  const there = items.filter((item) => item.kind === "card" && holds(frame, middleOf(item))) as CardItem[];
+  const last = there.sort((a, b) => b.y + b.h - a.y - a.h)[0];
+  const y = last ? last.y + last.h + COLUMN_GAP : frame.y + COLUMN_GAP;
+  return { x: last?.x ?? frame.x + (frame.w - size.w) / 2, y: Math.max(frame.y, Math.min(y, frame.y + frame.h - size.h - COLUMN_GAP / 2)) };
+}
+
+/** Where a card of a column goes with a new status, or nothing when it may stay (ADR-0150). */
+export function columnPlace(items: readonly BoardItem[], card: CardItem, status: Status): Point | undefined {
+  const own = columnOf(items, card);
+  if (!own || own.status === status) return undefined;
+  const far = ({ frame }: Column) => Math.hypot(frame.x - own.frame.x, frame.y - own.frame.y);
+  const [next] = columnsOf(items).filter((column) => column.status === status).sort((a, b) => far(a) - far(b));
+  return next && placeIn(next, items.filter((item) => item.id !== card.id), card);
+}
+
+/** The place of a new card in the first column of a status, if the board has one. */
+export function newPlace(items: readonly BoardItem[], status: Status, size: { w: number; h: number }): Point | undefined {
+  const column = columnsOf(items).find((each) => each.status === status);
+  return column && placeIn(column, items, size);
 }
