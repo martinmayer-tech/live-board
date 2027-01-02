@@ -10,7 +10,7 @@
     "mutation": "stryker run"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "board-model": "workspace:*",
     "zod": "4.6.7"
   },
