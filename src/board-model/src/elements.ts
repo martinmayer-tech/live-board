@@ -4,7 +4,7 @@ import { isIconPath } from "./icon-path.ts";
 import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
 import { visibleName } from "./visible-text.ts";
 import {
-  BoardModelError, COLOUR_PATTERN, MAX_CODE_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isAccounts, isNoteText, setTextOf, wellFormed,
+  BoardModelError, COLOUR_PATTERN, MAX_CODE_TEXT, MAX_DOC_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isAccounts, isNoteText, setTextOf, wellFormed,
 } from "./notes.ts";
 
 /** Every object on a board but a sticky note, in one Yjs root (ADR-0112). */
@@ -179,6 +179,14 @@ export const KINDS = {
     language: oneOf(LANGUAGES, "text"),
     dark: flag,
     fontSize: number(6, 400, 14),
+  },
+  // A page of Markdown, which opens in a wide view (ADR-0149).
+  doc: {
+    ...BOX,
+    text: { ok: (value) => typeof value === "string" && value.length <= MAX_DOC_TEXT, fallback: "", live: MAX_DOC_TEXT } as Rule<string>,
+    textColour: colour("#1f2328"),
+    fontSize: number(6, 400, 14),
+    fill: paint("#ffffff"),
   },
   image: {
     ...BOX,

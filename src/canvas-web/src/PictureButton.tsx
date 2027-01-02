@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore } from "react";
-import { addPictures } from "./add-pictures.ts";
+import { addFiles } from "./add-pictures.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import { Icon } from "./Icon.tsx";
@@ -10,12 +10,12 @@ export function PictureButton({ editor, pictures }: { editor: BoardEditor; pictu
   const { busy, notice } = useSyncExternalStore(pictures.state.subscribe, pictures.state.get);
   return (
     <>
-      <button type="button" className="icon-button" data-testid="tool-picture" aria-label="Picture" title="Picture. You can also paste or drop one" onClick={() => file.current?.click()}>
+      <button type="button" className="icon-button" data-testid="tool-picture" aria-label="Picture or document file" title="Picture or Markdown file. You can also drop one" onClick={() => file.current?.click()}>
         <Icon name="picture" />
       </button>
       <input
-        ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" data-testid="picture-file" onChange={(e) => {
-          void addPictures([...(e.target.files ?? [])], pictures, editor);
+        ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt" data-testid="picture-file" onChange={(e) => {
+          void addFiles([...(e.target.files ?? [])], pictures, editor);
           e.target.value = "";
         }}
       />

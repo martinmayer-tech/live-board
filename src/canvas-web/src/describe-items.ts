@@ -1,10 +1,10 @@
-import { cellsOf, plainText, tagsOf, type BoardItem, type ItemKind } from "board-model";
+import { cellsOf, docTitle, plainText, tagsOf, type BoardItem, type ItemKind } from "board-model";
 import { STATUS_LOOK, dayText, isLate } from "./card-layout.ts";
 import { LANGUAGE_NAMES } from "./code-layout.ts";
 import { SHAPE_LABELS } from "./shape-labels.ts";
 
 const NAMES: Readonly<Record<ItemKind, string>> = {
-  note: "Sticky note", shape: "Shape", text: "Text", frame: "Frame", ink: "Drawing", stamp: "Stamp", image: "Picture", connector: "Connector", table: "Table", card: "Task", code: "Code", icon: "Icon",
+  note: "Sticky note", shape: "Shape", text: "Text", frame: "Frame", ink: "Drawing", stamp: "Stamp", image: "Picture", connector: "Connector", table: "Table", card: "Task", code: "Code", icon: "Icon", doc: "Document",
 };
 const MAX_WORDS = 120;
 
@@ -13,7 +13,7 @@ const kindOf = (item: BoardItem): string => (item.kind === "shape" ? SHAPE_LABEL
 
 function wordsOf(item: BoardItem): string {
   if (item.kind === "table") return short(cellsOf(item.cells).map((row) => row.map(plainText).join(", ")).join(". "));
-  const words = item.kind === "stamp" ? item.stamp : item.kind === "image" ? item.alt : item.kind === "ink" ? "" : item.kind === "icon" ? item.name : item.kind === "code" ? item.text : plainText(item.text);
+  const words = item.kind === "stamp" ? item.stamp : item.kind === "image" ? item.alt : item.kind === "ink" ? "" : item.kind === "icon" ? item.name : item.kind === "code" ? item.text : item.kind === "doc" ? docTitle(item.text) : plainText(item.text);
   return short(words);
 }
 

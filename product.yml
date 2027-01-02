@@ -1,6 +1,6 @@
 id: "live-board"
 name: "Live Board"
-version: "0.122.0"
+version: "0.123.0"
 feature: "0000158-one-address"
 versionPolicy: "max-component-version"
 releaseSize: "large"

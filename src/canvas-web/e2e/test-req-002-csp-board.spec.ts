@@ -36,4 +36,16 @@ test.describe("req-002-csp-board: the built page works under its policy", () => 
     await expect(b.page.getByTestId("empty-hint")).toBeHidden({ timeout: 10_000 });
     expect([...a.violations, ...b.violations]).toEqual([]);
   });
+
+  test("0000165 REQ-002: the editor of a document brings its look with no violation", async ({ browser }) => {
+    const { page, violations } = await openBuiltBoard(browser, boardId());
+    await page.keyboard.press("Escape");
+    await page.getByTestId("tool-doc").click();
+    await page.mouse.click(640, 360);
+    await page.getByRole("textbox", { name: "Document" }).waitFor();
+    await page.keyboard.type("# Brief\n- [ ] first");
+    await expect(page.getByTestId("doc-editor").locator(".doc-h1")).toHaveCSS("font-weight", "700");
+    await expect(page.getByTestId("doc-editor").locator(".doc-h1")).toHaveCSS("font-size", "30.4px");
+    expect(violations).toEqual([]);
+  });
 });

@@ -13,7 +13,7 @@ import { createTextTools } from "./text-tools.ts";
 const FRAME_LABEL = { fontSize: FRAME_TITLE.fontSize, textColour: FRAME_TITLE_COLOUR, align: "left", bold: false } as const;
 
 /** What a person writes in: the text of an object, or one cell of a table. */
-export type Written = TextItem | TableItem;
+export type Written = Exclude<TextItem, { kind: "doc" }> | TableItem;
 /** Where the writing goes on in a table. */
 export type CellStep = "next" | "back" | "below";
 /** Where it goes on from an object: out along a new branch, or in one more beside it (ADR-0138). */

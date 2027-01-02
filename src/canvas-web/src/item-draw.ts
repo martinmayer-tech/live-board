@@ -7,6 +7,7 @@ import { drawnInk, type InkItem } from "./ink-line.ts";
 import { drawRich, TextStack } from "./rich-draw.ts";
 import { layoutHeight, layoutText } from "./rich-layout.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
+import { docGround, docLayout, type DocItem } from "./doc-layout.ts";
 import type { CodePart } from "./code-words.ts";
 import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
@@ -38,6 +39,7 @@ export function drawItem(item: BoardItem, resolution: number, pictureOf: Picture
   else if (item.kind === "card") container.addChild(...drawCard(item, resolution));
   else if (item.kind === "stamp") container.addChild(...drawStamp(item, resolution));
   else if (item.kind === "code") container.addChild(...drawCode(item, resolution));
+  else if (item.kind === "doc") container.addChild(...drawDoc(item, resolution));
   else if (item.kind === "icon") container.addChild(drawIcon(item));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   if ("link" in item && item.link) container.addChild(new Graphics().circle(item.w, 0, 8).fill(LINK_COLOUR).stroke({ width: 1.5, color: 0xffffff }).poly([item.w - 3, 3, item.w + 3, -3, item.w - 1.5, -3, item.w + 3, -3, item.w + 3, 1.5], false).stroke({ width: 1.5, color: 0xffffff }));
@@ -92,6 +94,27 @@ function drawCode(item: CodeItem, resolution: number): Container[] {
     }
   }
   return [body, new TextStack(texts)];
+}
+
+/** Draws a page with as much of its document as fits. Three dots at the lower edge say that there is more. */
+function drawDoc(item: DocItem, resolution: number): Container[] {
+  const { texts, areas, ticks, cut } = docLayout(item);
+  const colour = item.textColour;
+  const body = new Graphics().roundRect(0, 0, item.w, item.h, NOTE_RADIUS).fill(docGround(item)).stroke({ width: 1, color: 0x1a1a1a, alpha: 0.25, alignment: 1 });
+  const marks = new Graphics();
+  for (const { x, y, w, h, alpha } of areas) marks.rect(x, y, w, h).fill({ color: colour, alpha });
+  for (const { x, y, size, done } of ticks) {
+    marks.roundRect(x, y, size, size, size / 5).stroke({ width: size / 10, color: colour, alpha: 0.7, alignment: 1 });
+    if (done) marks.poly([x + size * 0.22, y + size * 0.52, x + size * 0.42, y + size * 0.72, x + size * 0.78, y + size * 0.28], false).stroke({ width: size / 7, color: colour });
+  }
+  for (const { x, y, w, size, step, link, strike, colour: fill } of texts) {
+    if (link) marks.rect(x, y + step / 2 + size * 0.45, w, Math.max(0.5, size / 16)).fill(fill);
+    if (strike) marks.rect(x, y + step / 2, w, Math.max(0.5, size / 16)).fill(fill);
+  }
+  if (cut) for (const shift of [-10, 0, 10]) marks.circle(item.w / 2 + shift, item.h - 12, 2.5).fill({ color: colour, alpha: 0.6 });
+  const words = texts.map(({ text, x, y, size, step, bold, italic, mono, colour: fill }) =>
+    new Text({ text, style: { fontSize: size, fontFamily: mono ? CODE_FONT : FONT, fill, lineHeight: step, fontWeight: bold ? "700" : "400", fontStyle: italic ? "italic" : "normal" }, x, y, resolution, roundPixels: true }));
+  return [body, new TextStack(words, marks)];
 }
 
 /** A picture, or a grey box with its description until the page has it. */

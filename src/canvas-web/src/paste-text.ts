@@ -1,5 +1,7 @@
-import { LANGUAGES, MAX_CODE_LENGTH, MAX_TABLE_ROWS, MAX_TABLE_TEXT, cellsOf, cutText, isDiagramText, joinCells, joinShares, noteItem, type BoardItem, type Language, type NoteItem } from "board-model";
+import { LANGUAGES, MAX_CODE_LENGTH, MAX_DOC_TEXT, MAX_TABLE_ROWS, MAX_TABLE_TEXT, MAX_TEXT_LENGTH, cellsOf, cutText, isDiagramText, joinCells, joinShares, noteItem, parseDoc, type BoardItem, type Language, type NoteItem } from "board-model";
 import { CODE_PADDING, codeLayout, type CodeItem } from "./code-layout.ts";
+import { layoutDoc, type DocItem } from "./doc-layout.ts";
+import { measureText } from "./item-text.ts";
 import { diagramItems } from "./diagram-items.ts";
 
 export const MAX_LINES = 200;
@@ -39,6 +41,19 @@ function codeOf(text: string): BoardItem | undefined {
   return { ...item, h: codeLayout(item).height };
 }
 
+/** The size of a new page. A shorter document gets a lower one. */
+export const DOC_SIZE = { w: 440, h: 560 };
+const LEAST_PAGE = 200;
+
+/** A document of Markdown, no taller than a page. */
+export function docItem(text: string): DocItem {
+  const item: DocItem = { id: "doc", kind: "doc", x: 0, y: 0, ...DOC_SIZE, z: 0, group: "", locked: false, by: "", named: "", text: cutText(text.replace(/\r\n?/g, "\n"), MAX_DOC_TEXT), textColour: "#1f2328", fontSize: 14, fill: "#ffffff" };
+  return { ...item, h: Math.max(LEAST_PAGE, Math.min(DOC_SIZE.h, Math.ceil(layoutDoc(item, measureText, DOC_SIZE.h).height))) };
+}
+
+/** True for text with the headings or the tables of Markdown, and for text that no other object holds. */
+const isDoc = (text: string): boolean => text.length > MAX_TEXT_LENGTH || (text.trim().includes("\n") && parseDoc(text).some(({ kind }) => kind === "heading" || kind === "table"));
+
 const linesOf = (text: string): string[] => text.split(/\r\n|\r|\n/).map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter((line) => line !== "");
 const notesOf = (lines: readonly string[]): NoteItem[] => {
   const columns = Math.max(COLUMNS, Math.ceil(Math.sqrt(lines.length)));
@@ -47,7 +62,7 @@ const notesOf = (lines: readonly string[]): NoteItem[] => {
 /** One note for each line of a list, without the marks of the list. */
 export const notesFromText = (text: string): NoteItem[] => notesOf(linesOf(text).slice(0, MAX_LINES));
 
-/** Plain text as board items. Cells from a spreadsheet become a table, and code between three marks a code block. A Mermaid flowchart becomes a diagram, a list of short lines becomes one note per line, and other text one text block. */
+/** Plain text as board items. Cells from a spreadsheet become a table, and code between three marks a code block. A Mermaid flowchart becomes a diagram, Markdown or long text a document, a list of short lines becomes one note per line, and other text one text block. */
 export function itemsFromText(text: string): BoardItem[] {
   const table = tableOf(text);
   if (table) return [table];
@@ -57,6 +72,7 @@ export function itemsFromText(text: string): BoardItem[] {
   if (diagram && "items" in diagram) return diagram.items;
   const lines = linesOf(text);
   if (lines.length === 0) return [];
+  if (isDoc(text)) return [docItem(text)];
   if (lines.length === 1 || lines.length > MAX_LINES || lines.some((line) => line.length > SHORT_LINE)) {
     const body = cutText(text.trim());
     const rows = body.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 40)), 0);

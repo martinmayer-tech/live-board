@@ -167,7 +167,7 @@ describe("req-001-pictures: pictures on the board", () => {
     paste("");
     expect([onPictures.mock.calls, editor.pasteFrom.mock.calls.length]).toEqual([[[[file]]], 0]);
     paste("cells");
-    paste("", [new File(["x"], "a.txt", { type: "text/plain" })]);
+    paste("", [new File(["x"], "a.pdf", { type: "application/pdf" })]);
     expect([onPictures.mock.calls.length, editor.pasteFrom.mock.calls.length]).toEqual([1, 2]);
   });
 

@@ -159,3 +159,5 @@ For 0000162, `src/test-req-001-slides.test.ts` covers the slides, the talk, and 
 For 0000163, `src/test-req-002-board-shelf.test.ts` covers the home page with its spaces, stars, bin, and search. `e2e-auth/test-req-001-spaces.spec.ts` holds 2 tests with signed-in people.
 
 For 0000164, `src/test-req-002-names-on-the-board.test.ts` covers names, calls, and links. `src/test-req-003-work-and-mail.test.ts` covers the two lists and the mail choice. `e2e-auth/test-req-001-news-by-mail.spec.ts` follows one mail through both pages.
+
+For 0000165, `src/test-req-001-documents.test.ts` covers the layout, the looks, the buttons, undo, and files. `e2e/test-req-001-documents.spec.ts` covers the editor itself, with two browsers and axe-core.

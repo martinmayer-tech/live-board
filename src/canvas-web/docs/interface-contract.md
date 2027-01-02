@@ -210,6 +210,10 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `note-tools`, `notes-from-list` | The colour of the next note, and the way to a list | The note tool is in use |
 | `note-list`, `note-list-text`, `note-list-add` | The dialog that turns lines into notes | A person opened it |
 | `code-language`, `code-dark` | The language and the ground of a code block | The code panel is open |
+| `open-doc`, `fit-doc` | The way into a document, and the button that shows its whole text on the board | A document is selected |
+| `doc-window`, `doc-editor`, `doc-reader` | The wide view, and the text to write or to read | A document is open |
+| `doc-level`, `doc-{look}`, `doc-undo` | The looks of the text, and undo | A person writes in a document |
+| `doc-read`, `doc-download`, `doc-print`, `doc-close` | The reading view, the Markdown file, the print, and the way back | A document is open |
 | `part-{name}` | One part of the session panel: `timer`, `writing`, `vote`, `view`, `poll`, `turns`, `groups`, or `music` | The session panel is open |
 | `poll`, `poll-count`, `poll-result`, `poll-range` | The question, how many people answered, and the result | A poll runs or ended |
 | `turns`, `room`, `music`, `nameless-note` | The pills of turns, of the group, of music, and of hidden names | The activity runs |

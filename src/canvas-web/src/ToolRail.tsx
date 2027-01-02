@@ -28,6 +28,7 @@ const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "card" }, label: "Task", keys: "K", icon: "card" },
   { tool: { name: "table" }, label: "Table", keys: "B", icon: "table" },
   { tool: { name: "code" }, label: "Code", keys: "X", icon: "code" },
+  { tool: { name: "doc" }, label: "Document", keys: "W", icon: "doc" },
   { tool: { name: "comment" }, label: "Comment", keys: "C", icon: "comment" },
 ];
 

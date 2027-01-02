@@ -25,7 +25,7 @@ export interface TextFrame {
 const STEP = 1.3;
 export const LINK_COLOUR = "#1f4fc4";
 
-const sameLook = (a: TextRun, b: TextRun): boolean => a.bold === b.bold && a.italic === b.italic && a.href === b.href;
+const sameLook = (a: TextRun, b: TextRun): boolean => a.bold === b.bold && a.italic === b.italic && a.href === b.href && a.code === b.code && a.strike === b.strike;
 
 /** The runs cut after each space, so a word may hold several looks. */
 function wordsOf(runs: readonly TextRun[]): TextRun[][] {
@@ -56,6 +56,39 @@ function joined(pieces: readonly TextRun[]): TextRun[] {
   return runs.filter((run) => run.text !== "");
 }
 
+/** Breaks runs at spaces to fit a width. A word that is too long breaks where it must. It stops past the given number of lines. */
+export function wrapRuns(runs: readonly TextRun[], room: number, size: (run: TextRun) => number, most = Infinity): TextRun[][] {
+  const sizeOf = (some: readonly TextRun[]): number => joined(some).reduce((sum, run) => sum + size(run), 0);
+  const lines: TextRun[][] = [];
+  let line: TextRun[] = [];
+  const end = () => {
+    lines.push(joined(line));
+    line = [];
+  };
+  for (const word of wordsOf(runs)) {
+    if (lines.length > most) return lines;
+    if (sizeOf([...line, ...word]) <= room) {
+      line.push(...word);
+      continue;
+    }
+    if (line.length) end();
+    if (sizeOf(word) <= room) {
+      line = word;
+      continue;
+    }
+    for (const piece of word) {
+      for (const letter of piece.text) {
+        if (lines.length > most) return lines;
+        const next = { ...piece, text: letter };
+        if (line.length && sizeOf([...line, next]) > room) end();
+        line.push(next);
+      }
+    }
+  }
+  end();
+  return lines;
+}
+
 /**
  * Places text with marks in lines, or gives undefined for text of one look, which the board draws in one piece (ADR-0135).
  * The board and the SVG file both use it, so they break lines alike.
@@ -64,42 +97,15 @@ export function layoutText(text: string, { width, fontSize, bold, align }: TextF
   const source = parseText(text);
   if (!isStyled(source)) return undefined;
   const size = (run: TextRun): number => measure(run.text, fontSize, bold || run.bold === true, run.italic === true);
-  const sizeOf = (runs: readonly TextRun[]): number => joined(runs).reduce((sum, run) => sum + size(run), 0);
-
   const lines: { runs: TextRun[]; indent: number; mark: string; w: number; list: boolean }[] = [];
   for (const { mark, level, runs } of source) {
     const markWidth = mark ? Math.max(fontSize * STEP, measure(mark, fontSize, bold) + fontSize * 0.4) : 0;
     // A narrow box keeps at least half of its width for the words.
     const indent = Math.min(width / 2, mark ? level * fontSize * STEP + markWidth : 0);
     const room = Math.max(1, width - indent);
-    let line: TextRun[] = [];
-    let first = true;
-    const end = () => {
-      const done = joined(line);
-      lines.push({ runs: done, indent, mark: first ? mark : "", w: indent + done.reduce((sum, run) => sum + size(run), 0), list: mark !== "" });
-      first = false;
-      line = [];
-    };
-    for (const word of wordsOf(runs)) {
-      if (sizeOf([...line, ...word]) <= room) {
-        line.push(...word);
-        continue;
-      }
-      if (line.length) end();
-      if (sizeOf(word) <= room) {
-        line = word;
-        continue;
-      }
-      // A word that is too long breaks where it must.
-      for (const piece of word) {
-        for (const letter of piece.text) {
-          const next = { ...piece, text: letter };
-          if (line.length && sizeOf([...line, next]) > room) end();
-          line.push(next);
-        }
-      }
-    }
-    end();
+    wrapRuns(runs, room, size).forEach((done, i) => {
+      lines.push({ runs: done, indent, mark: i === 0 ? mark : "", w: indent + done.reduce((sum, run) => sum + size(run), 0), list: mark !== "" });
+    });
   }
 
   const longest = Math.max(0, ...lines.map((line) => line.w));

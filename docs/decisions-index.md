@@ -152,6 +152,7 @@
 | [ADR-0146](adr/0146-present-and-record.md) | Talks and walks | |
 | [ADR-0147](adr/0147-boards-in-order.md) | Spaces and digests | |
 | [ADR-0148](adr/0148-mail-and-activity.md) | Mail and activity | |
+| [ADR-0149](adr/0149-documents.md) | Documents in live Markdown | |
 
 ## Status key
 

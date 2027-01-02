@@ -152,6 +152,15 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `isIconPath(value)` is true for path data that a page can draw as an icon, up to `MAX_ICON_PATH` characters.
 - `LANGUAGES` lists the languages of a code block, and `MAX_CODE_LENGTH` is 10,000.
 
+## Documents (ADR-0149)
+
+- The kind `doc` holds live Markdown in `text`, up to `MAX_DOC_TEXT`, which is 50,000 characters.
+- `parseDoc(text)` returns the blocks of a document in order. A table and a code block name their first line and how many lines they take.
+- `plainDoc(text)` returns the words without marks, and `docTitle(text)` the first heading or the first words.
+- `taskAt(text, line)` tells where the mark of a task stands, and whether it holds a tick.
+- `liveTextOf(doc, id)` returns the `Y.Text` of an object for an editor that writes each key at once.
+- A line longer than `MAX_MARKED_LINE` shows its marks as they are.
+
 ## Items (ADR-0112)
 
 An item is a note with `kind` set to `note`, or an element. Each write runs in one transaction.

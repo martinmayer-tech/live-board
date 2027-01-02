@@ -24,7 +24,7 @@ export function mostTextHeight(text: string, fontSize: number, width: number): n
 function spillOf(item: BoardItem): number {
   const line = "strokeWidth" in item ? item.strokeWidth * 6 : 0;
   // A note cuts its text, and nothing else does.
-  if (item.kind === "note" || item.kind === "card" || item.kind === "ink" || item.kind === "stamp") return EDGE + line;
+  if (item.kind === "note" || item.kind === "card" || item.kind === "doc" || item.kind === "ink" || item.kind === "stamp") return EDGE + line;
   if (item.kind === "image" || item.kind === "icon") return EDGE;
   if (item.kind === "frame") return EDGE + item.text.length * FRAME_TITLE.fontSize;
   // An agent may give a table less height than its words need.

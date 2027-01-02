@@ -22,7 +22,7 @@ export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
 
 let letter: number | undefined;
 /** The width of a letter as a part of its height. Every letter of this font has the same one. */
-function letterWidth(): number {
+export function letterWidth(): number {
   if (letter !== undefined) return letter;
   const context = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
   if (!context) return 0.6;
