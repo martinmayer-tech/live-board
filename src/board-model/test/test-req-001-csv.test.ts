@@ -14,6 +14,14 @@ describe("req-001-csv: rows of a spreadsheet come in and go out", () => {
     expect(readCsv("\ufeffSEP=,\r\na;b;c,d")).toEqual([["a;b;c", "d"]]);
   });
 
+  it("AC-1: only the first row chooses the sign, and only the start of a text or a cell holds a mark", () => {
+    expect(readCsv("a,b\r1;2;3,4")).toEqual([["a", "b"], ["1;2;3", "4"]]);
+    expect(readCsv("a,b\nsep=;\nc;d")).toEqual([["a", "b"], ["sep=;", ""], ["c;d", ""]]);
+    expect(readCsv("a\ufeffb,c")).toEqual([["a\ufeffb", "c"]]);
+    expect(readCsv("it'=x,y")).toEqual([["it'=x", "y"]]);
+    expect(writeCsv([["a=b", "-12.34", "-1.2.3"]])).toBe("\ufeffa=b,-12.34,'-1.2.3\r\n");
+  });
+
   it("AC-1: leaves blank rows out, fills short ones, and stops at the limit", () => {
     expect(readCsv("a,b,c\n\n ,,\n1\n")).toEqual([["a", "b", "c"], ["1", "", ""]]);
     expect([readCsv(""), readCsv(" \n\n"), readCsv("one")]).toEqual([[], [], [["one"]]]);
