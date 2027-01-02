@@ -27,6 +27,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - The list of a person's boards with their titles, and the role `viewer` (0000139).
 - Deleted boards, and the erase of their contents after 30 days (0000143).
 - Every object and comment of a board for agents, in batches (0000140).
+- Recorded walks through each board, with a voice (0000162).
 - An open link per board, guests with no account, and comments for people who can't edit (0000159).
 
 ## Out of scope

@@ -776,6 +776,130 @@ paths:
         "405": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/walks:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the walk routes
+      operationId: preflightWalks
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List the recorded walks of the board, the newest first (ADR-0146)
+      operationId: listWalks
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "200":
+          description: The walks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [walks]
+                properties:
+                  walks: { type: array, items: { $ref: "#/components/schemas/Walk" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Keep a recorded walk, without its sound (ADR-0146)
+      operationId: addWalk
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, track]
+              properties:
+                title: { type: string, minLength: 1, description: "The server drops hidden characters, and keeps 80 characters." }
+                track: { $ref: "#/components/schemas/WalkTrack" }
+      responses:
+        "201":
+          description: The board has the walk.
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/walks/{walk}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - { name: walk, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Read the track of a walk (ADR-0146)
+      operationId: readWalk
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "200":
+          description: The track.
+          content:
+            application/json:
+              schema: { type: object, required: [track], properties: { track: { $ref: "#/components/schemas/WalkTrack" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a walk of one's own, or any walk as the owner (ADR-0146)
+      operationId: deleteWalk
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "204": { description: The walk is gone. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/walks/{walk}/sound:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - { name: walk, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Read the voice of a walk (ADR-0146)
+      operationId: readWalkSound
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "200":
+          description: The sound, as the browser recorded it.
+          content:
+            audio/*:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Give a walk of one's own its voice, once (ADR-0146)
+      description: The bytes decide the type, which is WebM, Ogg, or MP4.
+      operationId: addWalkSound
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          audio/*:
+            schema: { type: string, format: binary, maxLength: 8388608 }
+      responses:
+        "204": { description: The walk has its voice. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/versions:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -1252,7 +1376,7 @@ components:
     Error:
       description: >-
         An error code. 400 invalid-request, 401 unauthorised, 403 origin-not-allowed, 404 not-found,
-        405 method-not-allowed, 409 too-many-tokens, too-many-pictures, or too-many-versions, 413 body-too-large or board-too-large,
+        405 method-not-allowed, 409 too-many-tokens, too-many-pictures, too-many-versions, or too-many-walks, 413 body-too-large or board-too-large,
         415 unsupported-media-type, 426 upgrade-required, 429 too-many-requests, too-many-streams, or rate-limited,
         503 agent-tokens-off, versions-off, space-tickets-off, space-unavailable, or auth-unavailable.
         A note route also answers 403 out-of-scope or read-only.
@@ -1344,6 +1468,28 @@ components:
         properties:
           id: { type: string }
           name: { type: string }
+    Walk:
+      type: object
+      required: [id, title, author, ms, hasSound, createdAt, mayDelete]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        author: { type: string }
+        ms: { type: integer, minimum: 1, maximum: 300000 }
+        hasSound: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        mayDelete: { type: boolean }
+    WalkTrack:
+      type: object
+      required: [ms, steps]
+      properties:
+        ms: { type: integer, minimum: 1, maximum: 300000 }
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 3100
+          description: "Each step is [time, x, y, w, h], with the place of the pointer as two more numbers."
+          items: { type: array, minItems: 5, maxItems: 7, items: { type: number } }
     BoardVersion:
       type: object
       required: [id, name, author, createdAt, canDelete]

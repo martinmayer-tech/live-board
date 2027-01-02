@@ -39,6 +39,7 @@ export const fakeReact = {
   },
   useEffect: effect,
   useLayoutEffect: effect,
+  useEffectEvent: (run: unknown) => run,
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
 };
 

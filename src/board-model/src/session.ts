@@ -20,6 +20,11 @@ export interface Vote {
   dots: number;
   open: boolean;
 }
+/** A talk that plays on each page: the awareness client of the presenter, and the frame that shows (ADR-0146). */
+export interface Talk {
+  by: number;
+  frame: string;
+}
 export interface Session extends Activities {
   timer: Timer | null;
   /** The id of the current round of private writing, or `""`. */
@@ -27,6 +32,7 @@ export interface Session extends Activities {
   vote: Vote | null;
   /** The awareness client that everyone follows, or 0. */
   leader: number;
+  talk: Talk | null;
 }
 
 function readTimer(value: unknown): Timer | null {
@@ -39,6 +45,11 @@ function readVote(value: unknown): Vote | null {
   return isId(id) && whole(dots, 1, MAX_DOTS) && typeof open === "boolean" ? { id, dots, open } : null;
 }
 
+function readTalk(value: unknown): Talk | null {
+  const { by, frame } = fieldsOf(value);
+  return whole(by, 1, 0xffffffff) && isId(frame) ? { by, frame } : null;
+}
+
 /** Any peer can write these roots, so a bad value reads as nothing. */
 export function readSession(doc: Y.Doc): Session {
   const root = doc.getMap<unknown>(SESSION_ROOT);
@@ -49,6 +60,7 @@ export function readSession(doc: Y.Doc): Session {
     round: isId(round) ? round : "",
     vote: readVote(root.get("vote")),
     leader: whole(leader, 0, 0xffffffff) ? leader : 0,
+    talk: readTalk(root.get("talk")),
   };
 }
 
@@ -74,6 +86,11 @@ export function pauseTimer(doc: Y.Doc, now: number): void {
 
 export function clearTimer(doc: Y.Doc): void {
   write(doc, "timer", null);
+}
+
+/** Shows a frame on every page, or ends the talk. */
+export function setTalk(doc: Y.Doc, talk: Talk | null): void {
+  write(doc, "talk", talk);
 }
 
 /** Starts a round of private writing, or ends it and shows every note. */
@@ -177,6 +194,7 @@ export function copySession(from: Y.Doc, to: Y.Doc): void {
   if (session.timer) write(to, "timer", session.timer);
   if (session.round) write(to, "round", session.round);
   if (session.leader) write(to, "leader", session.leader);
+  if (session.talk) write(to, "talk", session.talk);
   copyActivities(from, to);
   if (!session.vote) return;
   write(to, "vote", session.vote);

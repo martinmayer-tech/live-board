@@ -27,6 +27,8 @@ import { handleNoticeRoute } from "./notice-routes.ts";
 import { createMemoryNotices, createNoticeWatch, NOTICE_MS } from "./notices.ts";
 import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
+import { handleWalkRoute } from "./walk-routes.ts";
+import { createMemoryWalks } from "./walks.ts";
 import { createPresenceStamp } from "./presence.ts";
 import type { ProximityClient } from "./proximity.ts";
 import { handleVersionRoute } from "./version-routes.ts";
@@ -156,6 +158,9 @@ const NOTICE_REQUESTS_PER_MINUTE = 120;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
 const PICTURE_ADDS_PER_MINUTE = 60;
 const PICTURE_READS_PER_MINUTE = 1200;
+/** The sound of one walk can weigh 8 MB (ADR-0146). */
+const WALK_CHANGES_PER_MINUTE = 20;
+const WALK_READS_PER_MINUTE = 120;
 /** Visits through one link, and passwords tried on it, in each minute (ADR-0143). */
 const VISITS_PER_MINUTE = 300;
 const PASSWORDS_PER_MINUTE = 60;
@@ -253,6 +258,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowOwnerRequest = createKeyRateCap(OWNER_REQUESTS_PER_SECOND);
   const allowSpaceTicket = createKeyRateCap(SPACE_TICKETS_PER_MINUTE, 60_000);
   const pictures = store?.pictures ?? createMemoryPictures();
+  const walks = store ? store.walks : createMemoryWalks();
+  const allowWalkChange = createKeyRateCap(WALK_CHANGES_PER_MINUTE, 60_000);
+  const allowWalkRead = createKeyRateCap(WALK_READS_PER_MINUTE, 60_000);
   const allowPictureAdd = createKeyRateCap(PICTURE_ADDS_PER_MINUTE, 60_000);
   const allowPictureRead = createKeyRateCap(PICTURE_READS_PER_MINUTE, 60_000);
   const allowVersionRequest = createKeyRateCap(VERSION_REQUESTS_PER_MINUTE, 60_000);
@@ -776,6 +784,14 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         logger,
       };
       if (await handlePictureRoute(request, response, pictureRoutes)) return responseSent();
+      const walkRoutes = {
+        checkVisitor,
+        roleOf: members && roleOf,
+        allowedOrigins,
+        allowRequest: (user: ConnectionUser, reads: boolean) => (reads ? allowWalkRead(user.userId) : allowWalkChange(payerOf(user))),
+        logger,
+      };
+      if (walks && (await handleWalkRoute(request, response, { ...walkRoutes, walks }))) return responseSent();
       const versionRoutes = {
         versions,
         members,

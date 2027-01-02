@@ -1,11 +1,11 @@
 import { useState, useSyncExternalStore } from "react";
 import { Icon } from "./Icon.tsx";
-import { Player } from "./Player.tsx";
+import { Player, type Stage } from "./Player.tsx";
 import { isFrame } from "./prototype.ts";
 import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
 
 /** Undo, redo, search, reactions, the map, and zoom, at the bottom right. */
-export function ViewBar({ editor, ...files }: ShareProps) {
+export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stage }) {
   const { zoom, canUndo, canRedo, readOnly, panel, map } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
   const [playing, setPlaying] = useState(false);
@@ -49,11 +49,14 @@ export function ViewBar({ editor, ...files }: ShareProps) {
           <Icon name="play" />
         </button>
       )}
+      <button type="button" className="icon-button" data-testid="present" aria-label="Slides and walks" aria-expanded={panel === "present"} title="Slides and walks" onClick={() => editor.showPanel(panel === "present" ? null : "present")}>
+        <Icon name="slides" />
+      </button>
       <button type="button" className="icon-button wide-only" data-testid="keys" aria-label="Keys and colours" aria-haspopup="dialog" aria-keyshortcuts="?" title="Keys and colours (?)" onClick={() => editor.showHelp(true)}>
         <Icon name="keyboard" />
       </button>
       <ShareMenu editor={editor} {...files} />
-      {playing && <Player editor={editor} pictures={files.pictures} onClose={() => setPlaying(false)} />}
+      {playing && <Player editor={editor} stage={stage} pictures={files.pictures} onClose={() => setPlaying(false)} />}
     </div>
   );
 }

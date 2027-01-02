@@ -33,7 +33,7 @@ export interface BoardState {
   /** True while the list of keys shows. */
   help: boolean;
   /** The bar that is open at the top or the bottom. */
-  panel: "find" | "talk" | null;
+  panel: "find" | "talk" | "present" | null;
   /** True while the small map shows. */
   map: boolean;
 }

@@ -1,6 +1,6 @@
 import {
   answerPoll, authorMark, castVote, cellsOf, clearPoll, clearRooms, clearTimer, clearTurns, clearVote, closePoll, closeVote, isPrivate, joinCells, nextTurn, pauseTimer, readBallots, readPollResult, readPresence,
-  readSession, roomOf, runTimer, setLeader, setMusic, setNameless, setPrivate, startPoll, startRooms, startTurns, startVote, timeLeft, totalVotes, votesOf, ANSWERS_ROOT, BALLOTS_ROOT, SESSION_ROOT,
+  readSession, roomOf, runTimer, setLeader, setMusic, setNameless, setPrivate, setTalk, startPoll, startRooms, startTurns, startVote, timeLeft, totalVotes, votesOf, ANSWERS_ROOT, BALLOTS_ROOT, SESSION_ROOT,
   type Activities, type BoardItem, type Poll, type PollResult, type Session, type View,
 } from "board-model";
 import type * as Y from "yjs";
@@ -26,6 +26,8 @@ export interface SessionView extends Session {
   result: PollResult;
   /** The frame of this person's group, or `""`. */
   room: string;
+  /** True when this page shows the slides of someone who presents. */
+  watching: boolean;
 }
 
 /** The part of the Yjs awareness that a session reads. */
@@ -37,8 +39,8 @@ export interface Awareness {
 }
 
 const EMPTY: SessionView = {
-  timer: null, round: "", vote: null, leader: 0, poll: null, turns: null, rooms: null, music: "", nameless: false,
-  people: [], following: 0, mine: new Map(), totals: new Map(), result: { people: 0, mine: [], counts: [] }, room: "",
+  timer: null, round: "", vote: null, leader: 0, talk: null, poll: null, turns: null, rooms: null, music: "", nameless: false,
+  people: [], following: 0, mine: new Map(), totals: new Map(), result: { people: 0, mine: [], counts: [] }, room: "", watching: false,
 };
 const ROOTS = [SESSION_ROOT, BALLOTS_ROOT, ANSWERS_ROOT];
 
@@ -107,10 +109,11 @@ export class BoardSession {
     const room = rooms && this.awareness ? roomOf(rooms, this.awareness.clientID) : "";
     this.state.set({
       ...session, timer: same(session.timer, before.timer), vote: same(session.vote, before.vote), mine: votesOf(ballots, this.me), totals: totalVotes(ballots),
-      poll: same(session.poll, before.poll), turns: same(session.turns, before.turns), rooms, room, result: same(readPollResult(this.doc, this.me), before.result),
+      talk: same(session.talk, before.talk), poll: same(session.poll, before.poll), turns: same(session.turns, before.turns), rooms, room, result: same(readPollResult(this.doc, this.me), before.result),
     });
     if (room && rooms !== before.rooms) this.goToRoom();
     // A new leader takes everyone along, and each person can still leave.
+    if (session.talk?.by !== before.talk?.by) this.watch(true);
     if (session.leader !== before.leader) this.follow(session.leader === this.awareness?.clientID ? 0 : session.leader);
   }
 
@@ -155,6 +158,30 @@ export class BoardSession {
   /** Brings everyone to this person's view, or lets them go. */
   lead(on: boolean): void {
     if (this.awareness) setLeader(this.doc, on ? this.awareness.clientID : 0);
+  }
+
+  // Talks
+
+  /** The person who presents now, unless it is this one. */
+  get presenter(): Person | undefined {
+    const { talk, people } = this.state.get();
+    return people.find(({ clientId }) => clientId === talk?.by);
+  }
+
+  get presents(): boolean {
+    const { talk } = this.state.get();
+    return talk !== null && talk.by === this.awareness?.clientID;
+  }
+
+  /** Shows a frame on every page. An empty id ends the talk, but never the talk of someone else. */
+  present(frame: string): void {
+    if (!this.awareness || this.readOnly || (!frame && !this.presents)) return;
+    setTalk(this.doc, frame ? { by: this.awareness.clientID, frame } : null);
+  }
+
+  /** Comes along to the talk of someone else, or leaves it. */
+  watch(on: boolean): void {
+    this.state.set({ watching: on && this.state.get().talk !== null && !this.presents });
   }
 
   // Groups and turns
@@ -315,6 +342,9 @@ export function clockText(ms: number): string {
   const seconds = Math.ceil(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
+
+/** The time that has passed. It rounds down, so a clock starts at 0:00. */
+export const elapsedText = (ms: number): string => clockText(Math.floor(Math.max(0, ms) / 1000) * 1000);
 
 const GUEST_KEY = "live-board:guest";
 

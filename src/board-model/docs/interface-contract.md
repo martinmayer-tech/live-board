@@ -114,6 +114,7 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `startPoll`, `answerPoll`, `closePoll`, and `clearPoll` run a poll, and `readPollResult` counts its answers (ADR-0145). `rangeOf` gives the average and the range of an estimate.
 - `startTurns` and `nextTurn` give turns by chance. `startRooms` spreads people over frames, and `roomOf` names the frame of one.
 - `setMusic` and `setNameless` set the music and the work without names.
+- `setTalk` shows a frame on every page, or ends the talk (ADR-0146). `readTrack`, `walkStep`, and `walkAt` check, build, and play the track of a recorded walk.
 - `authorMark` makes the value of `by`, which a new item carries during private writing.
 - The presence of a person may hold `view`, the box that they see.
 

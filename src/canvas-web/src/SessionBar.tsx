@@ -126,7 +126,7 @@ const never = () => () => undefined;
 
 /** The name of the board (as `children`), its people, and what the group does together, at the top left. */
 export function SessionBar({ session, editor, comments, onTimeUp, children }: { session: BoardSession; editor: BoardEditor; comments?: Pick<BoardComments, "state">; onTimeUp?: () => void; children?: ReactNode }) {
-  const { timer, round, vote, leader, people, following, turns, room, music, nameless } = useSyncExternalStore(session.state.subscribe, session.state.get);
+  const { timer, round, vote, leader, people, following, talk, watching, turns, room, music, nameless } = useSyncExternalStore(session.state.subscribe, session.state.get);
   const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState(false);
   const leading = people.find((person) => person.clientId === (following || leader));
@@ -146,6 +146,12 @@ export function SessionBar({ session, editor, comments, onTimeUp, children }: { 
       <div className="session-pills">
         {timer && <TimerPill timer={timer} session={session} readOnly={readOnly} onEnd={onTimeUp} />}
         {turns && <TurnPill turns={turns} session={session} readOnly={readOnly} />}
+        {talk && !watching && session.presenter && (
+          <div className="bar session-pill" data-testid="talk-note">
+            <span role="status"><strong>{session.presenter.name}</strong> presents</span>
+            <button type="button" className="text-button strong" data-testid="talk-join" onClick={() => session.watch(true)}>Watch</button>
+          </div>
+        )}
         {room !== "" && <RoomPill session={session} />}
         {music !== "" && <MusicPill />}
         {nameless && <div className="bar session-pill" role="status" data-testid="nameless-note">Names are hidden</div>}

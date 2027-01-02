@@ -48,6 +48,7 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-connectors.test.ts`: ends, sides, copies, and deletes of connectors, and each route in eight orientations (0000132).
 - `test/test-req-001-ink.test.ts`: the coding of strokes, refused points, and the emoji of a stamp (0000134).
 - `test/test-req-001-activities.test.ts`: polls, turns, groups, music, and hidden names (0000161).
+- `test/test-req-001-walk.test.ts`: slides, talks, and the track of a walk (0000162).
 - `test/test-req-001-more-to-place.test.ts`: the rule for icon paths, code blocks, and the new shapes (0000160).
 - `test/test-req-001-session.test.ts`: the timer, private marks, votes, broken values, and the view (0000135).
 - `test/test-req-001-links.test.ts`: links, and what a deletion or a copy does to them (0000136).

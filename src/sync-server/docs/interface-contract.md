@@ -202,6 +202,18 @@ The routes under `/api/v1/boards/{id}/versions` hold older states of a board (AD
 - A board past 30 names gets 409 `too-many-versions`. A person past 60 requests a minute gets 429.
 - A store without versions gives 503 `versions-off`. Tokens and origins follow the picture routes.
 
+## Walks
+
+The routes under `/api/v1/boards/{id}/walks` hold recorded walks through a board (ADR-0146).
+
+- `GET` lists them as `{ walks: [{ id, title, author, ms, hasSound, createdAt, mayDelete }] }`, the newest first.
+- `POST` with `{ title, track }` keeps a walk, and answers 201 with its `id`. A track past 512 KiB gets 413.
+- `POST /{walkId}/sound` adds the voice as raw bytes of WebM, Ogg, or MP4, up to 8 MiB. Only the author adds it, once.
+- `GET /{walkId}` answers with `{ track }`, and `GET /{walkId}/sound` with the bytes.
+- `DELETE /{walkId}` deletes a walk of one's own. The owner deletes any walk. Others get 404.
+- People and guests who can't edit only play, and get 403 `read-only` for the rest.
+- A board past 20 walks gets 409 `too-many-walks`. A person past 20 changes or 120 reads a minute gets 429.
+
 ## Configuration
 
 - A blank value counts as unset for every setting (ADR-0035).

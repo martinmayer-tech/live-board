@@ -1,3 +1,4 @@
+import { encode } from "uqr";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { listThreads, startThread } from "board-model";
@@ -24,7 +25,7 @@ vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
   return Promise.resolve(typeof found === "string" ? Response.json({ error: found }, { status: 403 }) : found === undefined ? new Response(null, { status: 204 }) : Response.json(found));
 });
 const { GuestDoor } = await import("./GuestDoor.tsx");
-const { LinkPanel, passwordWish } = await import("./LinkPanel.tsx");
+const { LinkCode, LinkPanel, passwordWish } = await import("./LinkPanel.tsx");
 
 const BASE = "https://sync.test";
 const CODE = "c".repeat(43);
@@ -220,6 +221,14 @@ describe("0000159 REQ-001: the link form of the owner", () => {
     page.text();
     await settle();
     expect(page.text()).toBe("");
+  });
+
+  it("0000162 REQ-004: a QR code holds the address and nothing else", () => {
+    const code = (address: string) => mount(createElement(LinkCode, { address })).all((_, type) => type === "path")[0]?.["d"] as string;
+    const address = `https://board.test/#plan?link=${CODE}`;
+    const { data } = encode(address, { ecc: "M", border: 4 });
+    expect(code(address).split("M")).toHaveLength(data.flat().filter(Boolean).length + 1);
+    expect(code(address)).not.toBe(code(`${address}d`));
   });
 
   it("AC-1: the client calls the routes of the link", async () => {

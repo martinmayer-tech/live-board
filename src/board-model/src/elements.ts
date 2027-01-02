@@ -45,6 +45,8 @@ export const MAX_INK_POINTS = 2000;
 /** The hash of a picture, which `sync-server` keeps apart from the board document (ADR-0120). */
 export const PICTURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const MAX_ALT_LENGTH = 300;
+export const MAX_SPEAKER_NOTES = 4000;
+const MAX_STEP = 10_000;
 const INK_PATTERN = /^\d{1,5},\d{1,5}(?: \d{1,5},\d{1,5})*$/;
 /** The paint that draws nothing. */
 export const NO_PAINT = "none";
@@ -143,7 +145,15 @@ export const KINDS = {
     due: day,
   },
   // A frame stores no list of its contents. It holds what lies inside it (ADR-0115).
-  frame: { ...BOX, text: liveText, fill: paint("#ffffff") },
+  frame: {
+    ...BOX,
+    text: liveText,
+    fill: paint("#ffffff"),
+    // A frame is a slide as well: what the speaker says, whether it stays out, and its place from 1 (ADR-0146).
+    notes: { ok: (value) => typeof value === "string" && value.length <= MAX_SPEAKER_NOTES, fallback: "" } as Rule<string>,
+    skip: flag,
+    step: { ok: (value) => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_STEP, fallback: 0 } as Rule<number>,
+  },
   ink: {
     ...BOX,
     points: { ok: (value) => typeof value === "string" && value.length <= MAX_INK_POINTS * 12 && INK_PATTERN.test(value) } as Rule<string>,

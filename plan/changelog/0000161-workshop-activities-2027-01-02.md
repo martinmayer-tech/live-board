@@ -2,7 +2,7 @@
 
 **Feature:** Workshop activities
 **Version:** 0.119.0
-**PR:** pending
+**PR:** [#42](https://github.com/martinmayer-tech/live-board/pull/42)
 
 ## What changed
 
