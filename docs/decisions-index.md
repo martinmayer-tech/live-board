@@ -150,6 +150,7 @@
 | [ADR-0142](adr/0142-every-feature-of-the-two.md) | Every feature of Miro and FigJam | |
 | [ADR-0143](adr/0143-open-links-and-guests.md) | A link lets anyone in, with a signed guest token | |
 | [ADR-0144](adr/0144-more-to-place.md) | An icon brings its own lines, and code is a kind of its own | |
+| [ADR-0145](adr/0145-session-activities.md) | Activities live in the board, and the page makes its own music | |
 
 ## Status key
 

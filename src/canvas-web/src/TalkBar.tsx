@@ -2,9 +2,10 @@ import { MAX_WORDS_LENGTH } from "board-model";
 import { useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import { REACTIONS, type BoardTalk } from "./board-talk.ts";
+import { EmojiFinder } from "./EmojiFinder.tsx";
 import { Icon } from "./Icon.tsx";
 
-/** Sends an emoji or a few words to the people who are here (ADR-0132). */
+/** Sends an emoji or a few words to the people who are here (ADR-0132). Two raised hands make a high five (ADR-0145). */
 export function TalkBar({ editor, talk }: { editor: BoardEditor; talk: BoardTalk }) {
   const { panel } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   return panel === "talk" ? <Talker editor={editor} talk={talk} /> : null;
@@ -13,6 +14,7 @@ export function TalkBar({ editor, talk }: { editor: BoardEditor; talk: BoardTalk
 function Talker({ editor, talk }: { editor: BoardEditor; talk: BoardTalk }) {
   const { words } = useSyncExternalStore(talk.state.subscribe, talk.state.get);
   const [text, setText] = useState("");
+  const [finding, setFinding] = useState(false);
   const send = () => {
     talk.say(text);
     setText("");
@@ -24,7 +26,9 @@ function Talker({ editor, talk }: { editor: BoardEditor; talk: BoardTalk }) {
         {REACTIONS.map(([stamp, name]) => (
           <button key={stamp} type="button" className="icon-button" aria-label={name} title={name} onClick={() => talk.react(stamp)}>{stamp}</button>
         ))}
+        <button type="button" className="text-button" data-testid="more-emoji" aria-expanded={finding} onClick={() => setFinding(!finding)}>More</button>
       </div>
+      {finding && <EmojiFinder onPick={(emoji) => talk.react(emoji)} />}
       <input
         type="text"
         autoFocus

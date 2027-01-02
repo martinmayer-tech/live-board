@@ -19,6 +19,7 @@ import { measureText } from "./item-text.ts";
 import { cellBox, cellUnder, edgeNear, tableLayout, type Cell, type TableItem } from "./table-layout.ts";
 import { BRANCH_GAP, OPPOSITE, TWIG_GAP, besideOf, isAcross, isLaidOut, joinedTo, mapLayout, nextSide, rootOf } from "./mind-map.ts";
 import { sortNotes, type NoteOrder } from "./sort-notes.ts";
+import { framesInOrder } from "./prototype.ts";
 import { itemsFromText, notesFromText } from "./paste-text.ts";
 import { gridChoice } from "./grid-choice.ts";
 import { canBranch, openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
@@ -270,6 +271,19 @@ export class BoardEditor {
     this.insert(notesFromText(list).map((note) => ({ ...note, colour, author: this.signature })));
     this.setTool({ name: "select" });
     this.zoomFit(this.selectedItems());
+    this.focus();
+  }
+
+  /** The frames that lie in no other frame, in reading order. */
+  outerFrames(): BoardItem[] {
+    const frames = framesInOrder(this.surface.items);
+    return frames.filter((frame) => !frames.some((other) => other !== frame && holds(other, frame)));
+  }
+
+  /** Adds rows of text as a table in the middle of the view, such as the answers of a poll. */
+  addTable(rows: readonly (readonly string[])[]): void {
+    this.insert(itemsFromText(rows.map((row) => row.map((cell) => cell.replace(/\s+/g, " ")).join("\t")).join("\n")));
+    this.setTool({ name: "select" });
     this.focus();
   }
 

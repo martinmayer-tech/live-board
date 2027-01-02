@@ -111,6 +111,9 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 
 - `readSession(doc)` returns the timer, the round, the vote, and the leader. A bad value reads as nothing.
 - `castVote` adds or removes one dot, and `readBallots` counts the valid ones.
+- `startPoll`, `answerPoll`, `closePoll`, and `clearPoll` run a poll, and `readPollResult` counts its answers (ADR-0145). `rangeOf` gives the average and the range of an estimate.
+- `startTurns` and `nextTurn` give turns by chance. `startRooms` spreads people over frames, and `roomOf` names the frame of one.
+- `setMusic` and `setNameless` set the music and the work without names.
 - `authorMark` makes the value of `by`, which a new item carries during private writing.
 - The presence of a person may hold `view`, the box that they see.
 
@@ -172,7 +175,7 @@ Presence holds the short-lived state of one person on a board. It travels as Yjs
 - `Cursor`: `x` and `y` in world units.
 - `PresenceUser`: `id`, `name`, `colour`.
 - `Presence`: `user` and `cursor`. `cursor` holds a `Cursor` or `null`.
-- A presence may also hold `area`, `words`, and `reaction` (ADR-0132). `area` is the frame around the selection. `words` hold up to `MAX_WORDS_LENGTH` (120) visible characters. `reaction` is a stamp with a number that counts up.
+- A presence may also hold `area`, `words`, and `reaction` (ADR-0132). `area` is the frame around the selection. `words` hold up to `MAX_WORDS_LENGTH` (120) visible characters. `reaction` is any single emoji with a number that counts up (ADR-0145).
 - `restoreItems(target, source)` makes the objects of one board those of another in one transaction, and returns how many it changed. The name, the comments, and the session stay (ADR-0133).
 - `visibleWords(text)` returns the words as others see them.
 - `PRESENCE_MAX_BYTES` is 1024. sync-server drops a state whose JSON text takes more than 1024 bytes in UTF-8.

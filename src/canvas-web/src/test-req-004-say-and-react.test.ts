@@ -1,4 +1,4 @@
-import { STAMPS } from "board-model";
+import { isEmoji } from "board-model";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardTalk, REACTION_MS, REACTIONS, WORDS_MS } from "./board-talk.ts";
@@ -82,7 +82,7 @@ describe("req-004-say-and-react: the bar", () => {
     h.editor.showPanel("talk");
     const view = start();
     for (const [stamp, name] of REACTIONS) {
-      expect(STAMPS).toContain(stamp);
+      expect(isEmoji(stamp)).toBe(true);
       view.click(name);
       expect(talk.state.get().reaction?.stamp).toBe(stamp);
     }

@@ -205,6 +205,10 @@ body,
   animation: rise 2s ease-out forwards;
 }
 
+.rising.five {
+  font-size: 72px;
+}
+
 @keyframes rise {
   0% {
     opacity: 0;

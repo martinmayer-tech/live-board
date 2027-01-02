@@ -1,13 +1,15 @@
-import { plainText, timeLeft, type Timer } from "board-model";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { timeLeft, type Timer, type Turns } from "board-model";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { BoardComments } from "./board-comments.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import { clockText, initials, type BoardSession, type Person } from "./board-session.ts";
 import { Icon } from "./Icon.tsx";
+import { VOLUMES, volumeChoice } from "./kept-choice.ts";
+import { PollCard } from "./PollCard.tsx";
+import { SessionPanel } from "./SessionPanel.tsx";
 
 const MINUTE = 60_000;
 const SHOWN_PEOPLE = 5;
-const SHOWN_RESULTS = 5;
 
 /** The time that is left, a few times a second while the timer runs. */
 function useTimeLeft(timer: Timer): number {
@@ -21,8 +23,15 @@ function useTimeLeft(timer: Timer): number {
   return timeLeft(timer, Math.max(now, timer.endsAt - timer.left));
 }
 
-function TimerPill({ timer, session, readOnly }: { timer: Timer; session: BoardSession; readOnly: boolean }) {
+function TimerPill({ timer, session, readOnly, onEnd }: { timer: Timer; session: BoardSession; readOnly: boolean; onEnd: (() => void) | undefined }) {
   const left = useTimeLeft(timer);
+  const over = left === 0;
+  const ran = useRef(false);
+  useEffect(() => {
+    // A page that opens after the end stays silent.
+    if (over && ran.current) onEnd?.();
+    ran.current = !over;
+  }, [over, onEnd]);
   const paused = timer.endsAt === 0;
   return (
     <div className={left === 0 ? "bar session-pill over" : "bar session-pill"} data-testid="timer">
@@ -62,45 +71,49 @@ function People({ people, following, session }: { people: readonly Person[]; fol
   );
 }
 
-function VotePanel({ session, editor }: { session: BoardSession; editor: BoardEditor }) {
-  const { vote } = session.state.get();
-  const [dots, setDots] = useState(3);
-  if (!vote) {
-    return (
-      <div className="panel-row">
-        <label>
-          Dots each <input type="number" min={1} max={20} value={dots} onChange={(e) => setDots(Math.max(1, Math.min(20, Math.round(Number(e.target.value)) || 1)))} />
-        </label>
-        <button type="button" className="text-button strong" data-testid="vote-start" onClick={() => session.startVote(dots)}>Start the vote</button>
-      </div>
-    );
-  }
-  if (vote.open) return <button type="button" className="text-button strong" data-testid="vote-end" onClick={() => session.endVote()}>End the vote, and show the result</button>;
-  const { results } = session;
+const nextOf = ({ names, at }: Turns): string | undefined => names[at + 1];
+
+function TurnPill({ turns, session, readOnly }: { turns: Turns; session: BoardSession; readOnly: boolean }) {
+  const next = nextOf(turns);
   return (
-    <>
-      {results.length === 0 ? <p>Nobody voted.</p> : (
-        <ol className="vote-results" data-testid="vote-results">
-          {results.slice(0, SHOWN_RESULTS).map(([item, count]) => (
-            <li key={item.id}>
-              <button type="button" className="text-button" onClick={() => { editor.select([item.id]); editor.zoomFit([item]); }}>
-                <strong>{count}</strong> {"text" in item && item.text.trim() ? plainText(item.text).slice(0, 60) : "An empty note"}
-              </button>
-            </li>
-          ))}
-        </ol>
+    <div className="bar session-pill" data-testid="turns">
+      <span role="status"><strong>{turns.names[turns.at]}</strong> goes now, {turns.at + 1} of {turns.names.length}</span>
+      {!readOnly && <button type="button" className="text-button" data-testid="turns-next" title={next ? `Next: ${next}` : "Everyone had a turn"} onClick={() => session.nextTurn()}>{next ? "Next person" : "Done"}</button>}
+      {!readOnly && next && (
+        <button type="button" className="icon-button" aria-label="Stop the turns" title="Stop the turns" onClick={() => session.endTurns()}>
+          <Icon name="close" size={18} />
+        </button>
       )}
-      <button type="button" className="text-button strong" data-testid="vote-clear" onClick={() => session.clearVote()}>Clear the vote</button>
-    </>
+    </div>
   );
 }
 
-function Switch({ on, label, testId, onChange }: { on: boolean; label: string; testId: string; onChange: (on: boolean) => void }) {
+function RoomPill({ session }: { session: BoardSession }) {
+  const { room } = session.state.get();
+  const frame = session.item(room);
+  const name = frame?.kind === "frame" && frame.text.trim() ? frame.text.trim().slice(0, 40) : "a frame without a name";
   return (
-    <button type="button" role="switch" aria-checked={on} className="switch" data-testid={testId} onClick={() => onChange(!on)}>
-      <span className="switch-track" />
-      {label}
-    </button>
+    <div className="bar session-pill" data-testid="room">
+      <span role="status">Your group works in <strong>{name}</strong></span>
+      <button type="button" className="text-button" onClick={() => session.goToRoom()}>Show it</button>
+    </div>
+  );
+}
+
+const VOLUME_NAMES: Readonly<Record<string, string>> = { "0": "Off", "0.25": "Quiet", "0.5": "Medium", "0.75": "Loud", "1": "Loudest" };
+
+/** Each person sets how loud the music is for them alone. */
+function MusicPill() {
+  const volume = volumeChoice();
+  const { value } = useSyncExternalStore(volume.state.subscribe, volume.state.get);
+  return (
+    <div className="bar session-pill" data-testid="music">
+      <label>
+        Music <select data-testid="volume" value={value} onChange={(e) => volume.choose(e.target.value as typeof value)}>
+          {VOLUMES.map((each) => <option key={each} value={each}>{VOLUME_NAMES[each]}</option>)}
+        </select>
+      </label>
+    </div>
   );
 }
 
@@ -112,8 +125,8 @@ function Standing({ comments }: { comments: Pick<BoardComments, "state"> | undef
 const never = () => () => undefined;
 
 /** The name of the board (as `children`), its people, and what the group does together, at the top left. */
-export function SessionBar({ session, editor, comments, children }: { session: BoardSession; editor: BoardEditor; comments?: Pick<BoardComments, "state">; children?: ReactNode }) {
-  const { timer, round, vote, leader, people, following } = useSyncExternalStore(session.state.subscribe, session.state.get);
+export function SessionBar({ session, editor, comments, onTimeUp, children }: { session: BoardSession; editor: BoardEditor; comments?: Pick<BoardComments, "state">; onTimeUp?: () => void; children?: ReactNode }) {
+  const { timer, round, vote, leader, people, following, turns, room, music, nameless } = useSyncExternalStore(session.state.subscribe, session.state.get);
   const { readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState(false);
   const leading = people.find((person) => person.clientId === (following || leader));
@@ -123,36 +136,28 @@ export function SessionBar({ session, editor, comments, children }: { session: B
       {children}
       {readOnly ? <div className="bar session-pill" data-testid="view-only"><Standing comments={comments} /></div> : (
         <div className="bar">
-          <button type="button" className="icon-button" data-testid="session-toggle" aria-label="Run a session" title="Timer, private writing, votes" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="icon-button" data-testid="session-toggle" aria-label="Run a session" title="Timer, votes, polls, groups, and music" aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon name="session" />
           </button>
-          {open && (
-            <div className="session-panel bar" role="group" aria-label="Run a session" data-testid="session-panel">
-              <h2>Timer</h2>
-              <div className="panel-row">
-                {[1, 3, 5, 10, 15].map((minutes) => (
-                  <button key={minutes} type="button" className="text-button" data-testid={`timer-${minutes}`} onClick={() => session.startTimer(minutes * MINUTE)}>{minutes} min</button>
-                ))}
-              </div>
-              <h2>Writing</h2>
-              <Switch on={round !== ""} label="Hide what others write" testId="private-toggle" onChange={(on) => session.setPrivate(on)} />
-              <h2>Vote</h2>
-              <VotePanel session={session} editor={editor} />
-              <h2>View</h2>
-              <Switch on={session.leads} label="Bring everyone to my view" testId="lead-toggle" onChange={(on) => session.lead(on)} />
-            </div>
-          )}
+          {open && <SessionPanel session={session} editor={editor} />}
         </div>
       )}
       {people.length > 0 && <People people={people} following={following} session={session} />}
-      {timer && <TimerPill timer={timer} session={session} readOnly={readOnly} />}
-      {round !== "" && <div className="bar session-pill" role="status" data-testid="private-note">Private writing. Others can&apos;t see your new notes yet</div>}
-      {vote?.open && !readOnly && <div className="bar session-pill" role="status" data-testid="vote-note">{dotsLeft === 0 ? "No dots left. Press a dot to take it back" : `Press a note to vote. Dots left: ${dotsLeft}`}</div>}
-      {following !== 0 && leading && (
-        <div className="bar session-pill" role="status" data-testid="following-note" style={{ borderColor: leading.colour }}>
-          Following {leading.name}. Move the board to stop
-        </div>
-      )}
+      <div className="session-pills">
+        {timer && <TimerPill timer={timer} session={session} readOnly={readOnly} onEnd={onTimeUp} />}
+        {turns && <TurnPill turns={turns} session={session} readOnly={readOnly} />}
+        {room !== "" && <RoomPill session={session} />}
+        {music !== "" && <MusicPill />}
+        {nameless && <div className="bar session-pill" role="status" data-testid="nameless-note">Names are hidden</div>}
+        {round !== "" && <div className="bar session-pill" role="status" data-testid="private-note">Private writing. Others can&apos;t see your new notes yet</div>}
+        {vote?.open && !readOnly && <div className="bar session-pill" role="status" data-testid="vote-note">{dotsLeft === 0 ? "No dots left. Press a dot to take it back" : `Press a note to vote. Dots left: ${dotsLeft}`}</div>}
+        {following !== 0 && leading && (
+          <div className="bar session-pill" role="status" data-testid="following-note" style={{ borderColor: leading.colour }}>
+            Following {leading.name}. Move the board to stop
+          </div>
+        )}
+      </div>
+      <PollCard session={session} editor={editor} readOnly={readOnly} />
     </div>
   );
 }

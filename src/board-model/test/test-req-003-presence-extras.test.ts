@@ -18,7 +18,7 @@ describe("req-003-presence-extras: selection, words, and reactions in the presen
   it("AC-2: a bad value stays out, and the rest stays", () => {
     const bad = [
       { area: { x: 0, y: 0, w: 0, h: 1 } }, { area: 5 }, { words: 5 }, { words: "" }, { words: " \u200b\n" }, { reaction: null }, { reaction: "🎉" },
-      { reaction: { stamp: "<b>", at: 1 } }, { reaction: { stamp: "🎉" } }, { reaction: { stamp: "🎉", at: 1.5 } }, { reaction: { stamp: "🎉", at: "1" } },
+      { reaction: { stamp: "<b>", at: 1 } }, { reaction: { stamp: "🐙🐙", at: 1 } }, { reaction: { stamp: "🎉" } }, { reaction: { stamp: "🎉", at: 1.5 } }, { reaction: { stamp: "🎉", at: "1" } },
     ];
     for (const more of bad) {
       expect(Object.keys(stamp(more) ?? {})).toEqual(["user", "cursor"]);

@@ -1,6 +1,6 @@
 /** Presence: the short-lived state of one person on a board, sent as Yjs awareness (ADR-0008). */
 import { POSITION_LIMIT } from "./address.ts";
-import { STAMPS, type Stamp } from "./elements.ts";
+import { isEmoji, type Stamp } from "./elements.ts";
 import { visibleName, visibleText } from "./visible-text.ts";
 
 /** Largest presence state, in bytes of JSON, that sync-server relays. */
@@ -92,8 +92,7 @@ export function parseView(value: unknown): View | undefined {
 export function parseReaction(value: unknown): Reaction | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { stamp, at } = value as Record<string, unknown>;
-  const known = STAMPS.find((each) => each === stamp);
-  return known && Number.isSafeInteger(at) ? { stamp: known, at: at as number } : undefined;
+  return isEmoji(stamp) && Number.isSafeInteger(at) ? { stamp, at: at as number } : undefined;
 }
 
 /** The fields that a presence may lack. One without a good value stays out. */

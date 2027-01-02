@@ -1,6 +1,7 @@
-import * as Y from "yjs";
-import { ID_PATTERN } from "./address.ts";
+import type * as Y from "yjs";
+import { copyActivities, readActivities, type Activities } from "./activities.ts";
 import { generateId } from "./notes.ts";
+import { fieldsOf, isId, whole } from "./read-values.ts";
 
 /** What a group does together right now: a timer, private writing, a vote, and a view to follow (ADR-0117). */
 export const SESSION_ROOT = "session";
@@ -19,7 +20,7 @@ export interface Vote {
   dots: number;
   open: boolean;
 }
-export interface Session {
+export interface Session extends Activities {
   timer: Timer | null;
   /** The id of the current round of private writing, or `""`. */
   round: string;
@@ -27,10 +28,6 @@ export interface Session {
   /** The awareness client that everyone follows, or 0. */
   leader: number;
 }
-
-const whole = (value: unknown, min: number, max: number): value is number => Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
-const isId = (value: unknown): value is string => typeof value === "string" && ID_PATTERN.test(value);
-const fieldsOf = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
 function readTimer(value: unknown): Timer | null {
   const { endsAt, left } = fieldsOf(value);
@@ -47,6 +44,7 @@ export function readSession(doc: Y.Doc): Session {
   const root = doc.getMap<unknown>(SESSION_ROOT);
   const [round, leader] = [root.get("round"), root.get("leader")];
   return {
+    ...readActivities(doc),
     timer: readTimer(root.get("timer")),
     round: isId(round) ? round : "",
     vote: readVote(root.get("vote")),
@@ -179,6 +177,7 @@ export function copySession(from: Y.Doc, to: Y.Doc): void {
   if (session.timer) write(to, "timer", session.timer);
   if (session.round) write(to, "round", session.round);
   if (session.leader) write(to, "leader", session.leader);
+  copyActivities(from, to);
   if (!session.vote) return;
   write(to, "vote", session.vote);
   for (const [voter, own] of readBallots(from, () => true)) {

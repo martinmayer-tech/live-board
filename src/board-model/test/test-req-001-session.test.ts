@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe("the timer (ADR-0117)", () => {
   it("runs, pauses, and goes on from where it was", () => {
-    expect(readSession(doc)).toEqual({ timer: null, round: "", vote: null, leader: 0 });
+    expect(readSession(doc)).toEqual({ timer: null, round: "", vote: null, leader: 0, poll: null, turns: null, rooms: null, music: "", nameless: false });
     runTimer(doc, 60_000, 1000);
     expect(readSession(doc).timer).toEqual({ endsAt: 61_000, left: 60_000 });
     expect([1000, 31_000, 61_000, 90_000].map((now) => timeLeft(readSession(doc).timer!, now))).toEqual([60_000, 30_000, 0, 0]);

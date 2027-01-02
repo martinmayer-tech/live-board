@@ -1,6 +1,7 @@
 import {
-  authorMark, castVote, cellsOf, clearTimer, clearVote, closeVote, isPrivate, joinCells, pauseTimer, readBallots, readPresence, readSession, runTimer, setLeader, setPrivate, startVote, timeLeft,
-  totalVotes, votesOf, BALLOTS_ROOT, SESSION_ROOT, type BoardItem, type Session, type View,
+  answerPoll, authorMark, castVote, cellsOf, clearPoll, clearRooms, clearTimer, clearTurns, clearVote, closePoll, closeVote, isPrivate, joinCells, nextTurn, pauseTimer, readBallots, readPollResult, readPresence,
+  readSession, roomOf, runTimer, setLeader, setMusic, setNameless, setPrivate, startPoll, startRooms, startTurns, startVote, timeLeft, totalVotes, votesOf, ANSWERS_ROOT, BALLOTS_ROOT, SESSION_ROOT,
+  type Activities, type BoardItem, type Poll, type PollResult, type Session, type View,
 } from "board-model";
 import type * as Y from "yjs";
 import { NO_PICTURE } from "./board-pictures.ts";
@@ -21,6 +22,10 @@ export interface SessionView extends Session {
   mine: ReadonlyMap<string, number>;
   /** All dots, by item. The bars show them only once the vote is over. */
   totals: ReadonlyMap<string, number>;
+  /** The answers to the poll. The bars show them only once the poll is over. */
+  result: PollResult;
+  /** The frame of this person's group, or `""`. */
+  room: string;
 }
 
 /** The part of the Yjs awareness that a session reads. */
@@ -31,7 +36,11 @@ export interface Awareness {
   off(event: "change", run: () => void): void;
 }
 
-const EMPTY: SessionView = { timer: null, round: "", vote: null, leader: 0, people: [], following: 0, mine: new Map(), totals: new Map() };
+const EMPTY: SessionView = {
+  timer: null, round: "", vote: null, leader: 0, poll: null, turns: null, rooms: null, music: "", nameless: false,
+  people: [], following: 0, mine: new Map(), totals: new Map(), result: { people: 0, mine: [], counts: [] }, room: "",
+};
+const ROOTS = [SESSION_ROOT, BALLOTS_ROOT, ANSWERS_ROOT];
 
 /** The text that covers a note from someone else during private writing. */
 export const HIDDEN_TEXT = "Private for now";
@@ -44,6 +53,10 @@ export class BoardSession {
   readonly state = new Store<SessionView>(EMPTY);
   /** Shows the view of the followed person. */
   onView: ((view: View) => void) | undefined;
+  /** Shows the frame of this person's group. */
+  onRoom: ((frame: string) => void) | undefined;
+  /** The name of this person, for the order of turns. */
+  myName = "";
   private items: ReadonlyMap<string, BoardItem> = new Map();
   private seen: View | undefined;
   private peopleKey = "[]";
@@ -57,7 +70,7 @@ export class BoardSession {
     /** The id of this person, which stays the same after a reload. */
     private readonly me: string,
   ) {
-    for (const root of [SESSION_ROOT, BALLOTS_ROOT]) doc.getMap(root).observe(this.read);
+    for (const root of ROOTS) doc.getMap(root).observe(this.read);
     awareness?.on("change", this.readPeople);
     this.refresh();
     this.refreshPeople();
@@ -71,7 +84,7 @@ export class BoardSession {
   }
 
   destroy(): void {
-    for (const root of [SESSION_ROOT, BALLOTS_ROOT]) this.doc.getMap(root).unobserve(this.read);
+    for (const root of ROOTS) this.doc.getMap(root).unobserve(this.read);
     this.awareness?.off("change", this.readPeople);
   }
 
@@ -90,7 +103,13 @@ export class BoardSession {
     const ballots = readBallots(this.doc, this.exists);
     const before = this.state.get();
     const same = <T extends object | null>(next: T, old: T): T => (JSON.stringify(next) === JSON.stringify(old) ? old : next);
-    this.state.set({ ...session, timer: same(session.timer, before.timer), vote: same(session.vote, before.vote), mine: votesOf(ballots, this.me), totals: totalVotes(ballots) });
+    const rooms = same(session.rooms, before.rooms);
+    const room = rooms && this.awareness ? roomOf(rooms, this.awareness.clientID) : "";
+    this.state.set({
+      ...session, timer: same(session.timer, before.timer), vote: same(session.vote, before.vote), mine: votesOf(ballots, this.me), totals: totalVotes(ballots),
+      poll: same(session.poll, before.poll), turns: same(session.turns, before.turns), rooms, room, result: same(readPollResult(this.doc, this.me), before.result),
+    });
+    if (room && rooms !== before.rooms) this.goToRoom();
     // A new leader takes everyone along, and each person can still leave.
     if (session.leader !== before.leader) this.follow(session.leader === this.awareness?.clientID ? 0 : session.leader);
   }
@@ -138,6 +157,75 @@ export class BoardSession {
     if (this.awareness) setLeader(this.doc, on ? this.awareness.clientID : 0);
   }
 
+  // Groups and turns
+
+  /** Everyone here, with this person. */
+  private get here(): Person[] {
+    return [...(this.awareness ? [{ clientId: this.awareness.clientID, name: this.myName, colour: "" }] : []), ...this.state.get().people];
+  }
+
+  /** Spreads everyone over some frames. Each page then moves to its own. */
+  splitInto(frames: readonly string[]): void {
+    this.doc.transact(() => {
+      // Nobody follows a leader out of their group.
+      setLeader(this.doc, 0);
+      startRooms(this.doc, frames, this.here.map(({ clientId }) => clientId));
+    });
+  }
+
+  goToRoom(): void {
+    const { room } = this.state.get();
+    if (room) this.onRoom?.(room);
+  }
+
+  /** Ends the groups, and brings everyone to this person's view. */
+  bringBack(): void {
+    this.doc.transact(() => {
+      clearRooms(this.doc);
+      this.lead(true);
+    });
+  }
+
+  drawTurns(): void {
+    startTurns(this.doc, this.here.map(({ name }) => name));
+  }
+
+  nextTurn(): void {
+    nextTurn(this.doc);
+  }
+
+  endTurns(): void {
+    clearTurns(this.doc);
+  }
+
+  // Polls
+
+  ask(poll: Pick<Poll, "kind" | "question" | "choices">): boolean {
+    return startPoll(this.doc, poll);
+  }
+
+  answer(said: readonly string[]): void {
+    if (!this.readOnly) answerPoll(this.doc, this.me, said);
+  }
+
+  endPoll(): void {
+    closePoll(this.doc);
+  }
+
+  clearPoll(): void {
+    clearPoll(this.doc);
+  }
+
+  // Sound and names
+
+  setMusic(music: Activities["music"]): void {
+    setMusic(this.doc, music);
+  }
+
+  setNameless(on: boolean): void {
+    setNameless(this.doc, on);
+  }
+
   // Timer
 
   startTimer(ms: number, now = Date.now()): void {
@@ -177,8 +265,8 @@ export class BoardSession {
 
   /** The item as this page shows it. A covered item is locked, so nobody opens, moves, or copies its text. */
   readonly mask = (item: BoardItem): BoardItem => {
-    const { round } = this.state.get();
-    if (!isPrivate(item, round, this.author)) return item;
+    const { round, nameless } = this.state.get();
+    if (!isPrivate(item, round, this.author)) return nameless && item.kind === "note" && item.author ? { ...item, author: "" } : item;
     if (item.kind === "image") return { ...item, picture: NO_PICTURE, alt: HIDDEN_TEXT, locked: true };
     if (item.kind === "table") return { ...item, cells: joinCells(cellsOf(item.cells).map((row) => row.map(() => ""))), locked: true };
     if (item.kind === "card") return { ...item, text: HIDDEN_TEXT, person: "", due: "", status: "todo", locked: true };
