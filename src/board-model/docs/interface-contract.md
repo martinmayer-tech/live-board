@@ -161,6 +161,14 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `liveTextOf(doc, id)` returns the `Y.Text` of an object for an editor that writes each key at once.
 - A line longer than `MAX_MARKED_LINE` shows its marks as they are.
 
+## Plans (ADR-0150)
+
+- A `card` also holds `start`, `effort` from 0 to `MAX_EFFORT`, `tags` as a note has them, and `steps`.
+- `steps` is live text with a Markdown task on each line. `stepsOf(steps)` reads it, and `joinSteps(steps)` writes it.
+- `taskLinks(items)` gives the order of the tasks. A connector with one arrow points at the task that waits.
+- `daysOf(task)` gives the first and the last day. `clashes(link)` is true when a task starts before the other one ends.
+- A poll may name the task in `item`, and `effortFrom(counts)` gives the points that most people chose.
+
 ## Items (ADR-0112)
 
 An item is a note with `kind` set to `note`, or an element. Each write runs in one transaction.

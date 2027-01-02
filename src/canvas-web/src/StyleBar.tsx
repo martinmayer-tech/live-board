@@ -221,8 +221,9 @@ function barPlace(box: NonNullable<BoardState["selectionBox"]>): { left: number;
 
 /** The controls for the selected items. It shows only what every one of them has. */
 export function StyleBar({ editor }: { editor: BoardEditor }) {
-  const { selected, selectionBox } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
-  if (!selectionBox || selected.length === 0) return null;
+  const { selected, selectionBox, plan } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  // The plan shows its own panel for the chosen tasks.
+  if (plan || !selectionBox || selected.length === 0) return null;
   // A new selection gets a new bar, so an open panel never covers the next thing that a person picks.
   return <Bar key={selected.map((item) => item.id).join()} editor={editor} selected={selected} selectionBox={selectionBox} />;
 }
@@ -234,7 +235,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
   const locked = selected.every((item) => item.locked);
   const panels: [Panel, string, ReactNode, boolean][] = [
     ["code", "Language and ground", <Icon key="i" name="code" size={18} />, selected.every((item) => item.kind === "code")],
-    ["task", "Status, person, and day", <Icon key="i" name="card" size={18} />, selected.every((item) => item.kind === "card")],
+    ["task", "Status, person, days, and steps", <Icon key="i" name="card" size={18} />, selected.every((item) => item.kind === "card")],
     ["table", "Rows and columns", <Icon key="i" name="table" size={18} />, selected.length === 1 && selected[0]?.kind === "table"],
     ["shape", "Shape", <Icon key="i" name="shapes" size={18} />, allHave(selected, "shape")],
     ["ends", "Route and ends", <Icon key="i" name="connector" size={18} />, allHave(selected, "route")],

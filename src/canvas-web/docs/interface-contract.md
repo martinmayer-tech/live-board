@@ -214,6 +214,12 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `doc-window`, `doc-editor`, `doc-reader` | The wide view, and the text to write or to read | A document is open |
 | `doc-level`, `doc-{look}`, `doc-undo` | The looks of the text, and undo | A person writes in a document |
 | `doc-read`, `doc-download`, `doc-print`, `doc-close` | The reading view, the Markdown file, the print, and the way back | A document is open |
+| `plan`, `plan-window` | The way into the plan, and the plan itself | The board holds a task |
+| `plan-lanes`, `plan-table`, `plan-time` | The choice of a view | The plan is open |
+| `plan-words`, `plan-person`, `plan-tag`, `plan-by` | The filters, and the grouping | The plan is open |
+| `plan-side`, `plan-show` | The chosen tasks, and the way to them on the board | A writer chose a task in the plan |
+| `plan-bar`, `grip-start`, `grip-end` | A task on the timeline, and its two ends | The timeline shows |
+| `poll-effort` | The button that gives the task the points of the poll | A poll about a task ended |
 | `part-{name}` | One part of the session panel: `timer`, `writing`, `vote`, `view`, `poll`, `turns`, `groups`, or `music` | The session panel is open |
 | `poll`, `poll-count`, `poll-result`, `poll-range` | The question, how many people answered, and the result | A poll runs or ended |
 | `turns`, `room`, `music`, `nameless-note` | The pills of turns, of the group, of music, and of hidden names | The activity runs |

@@ -76,7 +76,7 @@ const ACCOUNTS = /^(?:[\w:.-]{1,64}(?: [\w:.-]{1,64}){0,9})?$/;
 export const isAccounts = (value: unknown): value is string => typeof value === "string" && ACCOUNTS.test(value);
 
 /** The optional fields, with the value that stays out of the store. */
-const EXTRAS = {
+export const EXTRAS = {
   z: { ok: (value: unknown) => isFiniteNumber(value) && Math.abs(value) <= 1e12, fallback: 0 },
   group: { ok: (value: unknown) => typeof value === "string" && ID_PATTERN.test(value), fallback: "" },
   locked: { ok: (value: unknown) => typeof value === "boolean", fallback: false },

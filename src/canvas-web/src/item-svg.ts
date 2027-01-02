@@ -6,7 +6,7 @@ import { drawnInk } from "./ink-line.ts";
 import { LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
 import { docGround, layoutDoc, type DocItem } from "./doc-layout.ts";
-import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
+import { CHIP_ALPHA, CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot } from "./note-foot.ts";
 import { LINK_COLOUR, layoutText } from "./rich-layout.ts";
@@ -79,7 +79,7 @@ function noteSvg(item: Extract<BoardItem, { kind: "note" }>, measure: Measure): 
 }
 
 function cardSvg(item: CardItem, measure: Measure): SvgNode[] {
-  const { status, due, person, height } = cardFoot(item, measure);
+  const { status, due, person, height, chips } = cardFoot(item, measure);
   const box = { x: item.x + CARD_EDGE + NOTE_PADDING, y: item.y + NOTE_PADDING, w: item.w - CARD_EDGE - 2 * NOTE_PADDING, h: item.h };
   const [text] = letters({ ...item, align: "left", bold: false }, box, measure, false, NOTE_LINE_HEIGHT);
   const inside = text?.children?.filter((line) => Number(line.attrs["y"]) <= item.y + item.h - height);
@@ -92,6 +92,10 @@ function cardSvg(item: CardItem, measure: Measure): SvgNode[] {
     small({ ...status, x: status.x + CHIP_PADDING }, "#ffffff"),
     ...(due ? [small(due, due.late ? LATE_COLOUR : item.textColour, due.late)] : []),
     ...(person ? [small(person, item.textColour)] : []),
+    ...chips.flatMap((chip): SvgNode[] => [
+      { tag: "rect", attrs: { x: round(item.x + chip.x), y: round(item.y + chip.y), width: round(chip.w), height: chip.h, rx: chip.h / 2, fill: item.textColour, fillOpacity: CHIP_ALPHA } },
+      small({ ...chip, x: chip.x + CHIP_PADDING }, item.textColour),
+    ]),
   ];
 }
 

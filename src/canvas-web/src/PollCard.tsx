@@ -1,6 +1,7 @@
-import { MAX_CHOICE_LENGTH, MAX_OWN_WORDS, rangeOf, type Poll, type PollResult } from "board-model";
+import { MAX_CHOICE_LENGTH, MAX_OWN_WORDS, effortFrom, rangeOf, type Poll, type PollResult } from "board-model";
 import { useState } from "react";
 import type { BoardEditor } from "./board-editor.ts";
+import { effortText } from "./card-layout.ts";
 import type { BoardSession } from "./board-session.ts";
 
 const round = (value: number): string => String(Math.round(value * 10) / 10);
@@ -77,6 +78,8 @@ function Result({ poll, result: { counts, people } }: { poll: Poll; result: Poll
 export function PollCard({ session, editor, readOnly }: { session: BoardSession; editor: BoardEditor; readOnly: boolean }) {
   const { poll, result } = session.state.get();
   if (!poll) return null;
+  const task = editor.shown.get().items.find((item) => item.id === poll.item);
+  const effort = effortFrom(result.counts);
   const keep = () => editor.addTable([[poll.question, "Answers"], ...result.counts.map(([words, count]) => [words, String(count)])]);
   return (
     <details className="bar poll-card" open data-testid="poll">
@@ -92,6 +95,11 @@ export function PollCard({ session, editor, readOnly }: { session: BoardSession;
           <Result poll={poll} result={result} />
           {!readOnly && (
             <div className="panel-row">
+              {task?.kind === "card" && effort !== undefined && (
+                <button type="button" className="text-button strong" data-testid="poll-effort" disabled={task.effort === effort || task.locked} onClick={() => editor.changeTasks(new Map([[task.id, { effort }]]))}>
+                  {task.effort === effort ? `The task has ${effortText(effort)}` : `Give the task ${effortText(effort)}`}
+                </button>
+              )}
               {result.people > 0 && <button type="button" className="text-button strong" data-testid="poll-keep" onClick={keep}>Put it on the board</button>}
               <button type="button" className="text-button" data-testid="poll-clear" onClick={() => session.clearPoll()}>Clear the poll</button>
             </div>

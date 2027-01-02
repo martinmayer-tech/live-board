@@ -1,40 +1,17 @@
-import { MAX_TAGS, MAX_TAG_LENGTH, linksIn, tagsOf, type BoardItem, type NoteItem } from "board-model";
-import { useState, useSyncExternalStore } from "react";
+import { linksIn, type BoardItem, type NoteItem } from "board-model";
+import { useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
+import { TagRow } from "./TagRow.tsx";
 
 const isNote = (item: BoardItem): item is NoteItem => item.kind === "note";
 
 /** The tags of the board, and the name on the chosen notes (ADR-0135). */
 export function NotePanel({ editor, items }: { editor: BoardEditor; items: readonly BoardItem[] }) {
-  const [tag, setTag] = useState("");
-  const board = useSyncExternalStore(editor.shown.subscribe, editor.shown.get).items;
   const notes = items.filter(isNote);
-  const known = [...new Set(board.filter(isNote).flatMap((note) => tagsOf(note.tags)))].sort((a, b) => a.localeCompare(b));
-  const full = notes.some((note) => tagsOf(note.tags).length >= MAX_TAGS);
   const names = [...new Set(notes.map((note) => note.author).filter(Boolean))];
   return (
     <div className="note-panel">
-      <div className="panel-row" role="group" aria-label="Tags">
-        {known.map((name) => {
-          const on = notes.every((note) => tagsOf(note.tags).includes(name));
-          return (
-            <button key={name} type="button" className="tag-button" data-testid="tag" aria-pressed={on} disabled={!on && full} onClick={() => editor.tag(name, !on)}>
-              {name}
-            </button>
-          );
-        })}
-      </div>
-      <form
-        className="panel-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          editor.tag(tag, true);
-          setTag("");
-        }}
-      >
-        <input aria-label="New tag" placeholder={full ? `A note holds ${MAX_TAGS} tags` : "New tag"} data-testid="new-tag" maxLength={MAX_TAG_LENGTH} disabled={full} value={tag} onChange={(e) => setTag(e.target.value.replace(",", ""))} />
-        <button type="submit" className="text-button" disabled={!tag.trim()}>Add</button>
-      </form>
+      <TagRow editor={editor} items={items} />
       {names.length > 0 && (
         <p>
           Written by {names.join(", ")}{" "}

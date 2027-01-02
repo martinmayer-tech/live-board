@@ -43,7 +43,7 @@ export {
 } from "./session.ts";
 export type { Session, Talk, Timer, Vote } from "./session.ts";
 export {
-  ANSWERS_ROOT, MAX_CHOICE_LENGTH, MAX_CHOICES, MAX_OWN_WORDS, MAX_QUESTION_LENGTH, MAX_ROOMS, MAX_TURNS, MUSIC, POLL_KINDS, answerPoll, clearPoll, clearRooms, clearTurns, closePoll, nextTurn, rangeOf,
+  ANSWERS_ROOT, MAX_CHOICE_LENGTH, MAX_CHOICES, MAX_OWN_WORDS, MAX_QUESTION_LENGTH, MAX_ROOMS, MAX_TURNS, MUSIC, POLL_KINDS, answerPoll, clearPoll, clearRooms, clearTurns, closePoll, nextTurn, effortFrom, rangeOf,
   readPollResult, roomOf, setMusic, setNameless, shuffled, startPoll, startRooms, startTurns,
 } from "./activities.ts";
 export type { Activities, Music, Poll, PollKind, PollResult, Rooms, Turns } from "./activities.ts";
@@ -72,3 +72,5 @@ export type { Direction, Joint } from "./diagram-layout.ts";
 export { MAX_DIAGRAM_NODES, MAX_DIAGRAM_TEXT, diagramFromText, isDiagramText } from "./diagram.ts";
 export type { Diagram } from "./diagram.ts";
 export { MAX_NAME_LENGTH, visibleName } from "./visible-text.ts";
+export { MAX_EFFORT, MAX_STEPS, MAX_STEP_LENGTH, clashes, daysOf, joinSteps, stepsOf, taskLinks, taskTitle } from "./tasks.ts";
+export type { Step, Task, TaskLink } from "./tasks.ts";

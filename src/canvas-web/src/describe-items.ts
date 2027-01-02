@@ -1,5 +1,5 @@
 import { cellsOf, docTitle, plainText, tagsOf, type BoardItem, type ItemKind } from "board-model";
-import { STATUS_LOOK, dayText, isLate } from "./card-layout.ts";
+import { STATUS_LOOK, dayText, effortText, isLate, stepsText } from "./card-layout.ts";
 import { LANGUAGE_NAMES } from "./code-layout.ts";
 import { SHAPE_LABELS } from "./shape-labels.ts";
 
@@ -19,7 +19,7 @@ function wordsOf(item: BoardItem): string {
 
 /** What a task or a table says beside its words. */
 function factsOf(item: BoardItem): (string | false)[] {
-  if (item.kind === "card") return [STATUS_LOOK[item.status].label, item.person && `For ${item.person}`, item.due && `Due ${dayText(item.due, undefined, "long")}${isLate(item) ? ", late" : ""}`];
+  if (item.kind === "card") return [STATUS_LOOK[item.status].label, item.person && `For ${item.person}`, item.due && `Due ${dayText(item.due, undefined, "long")}${isLate(item) ? ", late" : ""}`, item.start && `Starts ${dayText(item.start, undefined, "long")}`, item.effort > 0 && effortText(item.effort), item.steps && stepsText(item.steps), item.tags && `Tags: ${tagsOf(item.tags).join(", ")}`];
   if (item.kind === "code") return [LANGUAGE_NAMES[item.language]];
   if (item.kind !== "table") return [];
   const rows = cellsOf(item.cells);

@@ -1,11 +1,14 @@
 import {
   answerPoll, authorMark, castVote, cellsOf, clearPoll, clearRooms, clearTimer, clearTurns, clearVote, closePoll, closeVote, isPrivate, joinCells, nextTurn, pauseTimer, readBallots, readPollResult, readPresence,
-  readSession, roomOf, runTimer, setLeader, setMusic, setNameless, setPrivate, setTalk, startPoll, startRooms, startTurns, startVote, timeLeft, totalVotes, votesOf, ANSWERS_ROOT, BALLOTS_ROOT, SESSION_ROOT,
+  readSession, roomOf, runTimer, setLeader, setMusic, setNameless, setPrivate, setTalk, startPoll, startRooms, startTurns, startVote, timeLeft, totalVotes, votesOf, ANSWERS_ROOT, BALLOTS_ROOT, MAX_QUESTION_LENGTH, SESSION_ROOT,
   type Activities, type BoardItem, type Poll, type PollResult, type Session, type View,
 } from "board-model";
 import type * as Y from "yjs";
 import { NO_PICTURE } from "./board-pictures.ts";
 import { Store } from "./board-state.ts";
+
+/** What a person picks for the effort of a task. */
+export const EFFORTS = ["0", "1", "2", "3", "5", "8", "13", "20", "40", "100", "?"];
 
 export interface Person {
   clientId: number;
@@ -227,8 +230,14 @@ export class BoardSession {
 
   // Polls
 
-  ask(poll: Pick<Poll, "kind" | "question" | "choices">): boolean {
+  ask(poll: Pick<Poll, "kind" | "question" | "choices" | "item">): boolean {
     return startPoll(this.doc, poll);
+  }
+
+  /** Asks how large a task is (ADR-0150). Returns false while another poll runs. */
+  askEffort(item: string, title: string): boolean {
+    if (this.readOnly || this.state.get().poll?.open) return false;
+    return this.ask({ kind: "one", question: `How many points? ${title}`.slice(0, MAX_QUESTION_LENGTH), choices: EFFORTS, item });
   }
 
   answer(said: readonly string[]): void {
@@ -296,7 +305,7 @@ export class BoardSession {
     if (!isPrivate(item, round, this.author)) return nameless && item.kind === "note" && item.author ? { ...item, author: "" } : item;
     if (item.kind === "image") return { ...item, picture: NO_PICTURE, alt: HIDDEN_TEXT, locked: true };
     if (item.kind === "table") return { ...item, cells: joinCells(cellsOf(item.cells).map((row) => row.map(() => ""))), locked: true };
-    if (item.kind === "card") return { ...item, text: HIDDEN_TEXT, person: "", due: "", status: "todo", locked: true };
+    if (item.kind === "card") return { ...item, text: HIDDEN_TEXT, person: "", due: "", start: "", effort: 0, tags: "", steps: "", status: "todo", locked: true };
     if (!("text" in item) || item.text.trim() === "") return item.kind === "note" && item.tags ? { ...item, tags: "" } : item;
     return { ...item, text: HIDDEN_TEXT, locked: true, ...(item.kind === "note" ? { tags: "", author: "" } : {}) };
   };

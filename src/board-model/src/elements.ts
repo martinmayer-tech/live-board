@@ -2,9 +2,10 @@ import { ID_PATTERN, POSITION_LIMIT } from "./address.ts";
 import * as Y from "yjs";
 import { isIconPath } from "./icon-path.ts";
 import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
+import { MAX_EFFORT, MAX_STEPS_TEXT } from "./tasks.ts";
 import { visibleName } from "./visible-text.ts";
 import {
-  BoardModelError, COLOUR_PATTERN, MAX_CODE_TEXT, MAX_DOC_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isAccounts, isNoteText, setTextOf, wellFormed,
+  BoardModelError, COLOUR_PATTERN, EXTRAS, MAX_CODE_TEXT, MAX_DOC_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isAccounts, isNoteText, setTextOf, wellFormed,
 } from "./notes.ts";
 
 /** Every object on a board but a sticky note, in one Yjs root (ADR-0112). */
@@ -146,6 +147,11 @@ export const KINDS = {
     status: oneOf(STATUSES, "todo"),
     person: { ok: (value) => typeof value === "string" && visibleName(value) === value, fallback: "" } as Rule<string>,
     due: day,
+    // What a plan needs beside the day (ADR-0150): the first day, the effort in points, tags as a note has them, and steps to tick.
+    start: day,
+    effort: number(0, MAX_EFFORT, 0),
+    tags: EXTRAS.tags as Rule<string>,
+    steps: { ok: (value) => typeof value === "string" && value.length <= MAX_STEPS_TEXT, fallback: "", live: MAX_STEPS_TEXT } as Rule<string>,
   },
   // A frame stores no list of its contents. It holds what lies inside it (ADR-0115).
   frame: {

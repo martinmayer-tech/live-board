@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { Icon } from "./Icon.tsx";
+import { tasksOf } from "./plan-view.ts";
 import { Player, type Stage } from "./Player.tsx";
 import { isFrame } from "./prototype.ts";
 import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
@@ -8,6 +9,7 @@ import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
 export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stage }) {
   const { zoom, canUndo, canRedo, readOnly, panel, map } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
+  const plannable = useSyncExternalStore(editor.shown.subscribe, () => tasksOf(editor.shown.get().items).length > 0);
   const [playing, setPlaying] = useState(false);
   return (
     <div className="view-bar bar" role="toolbar" aria-label="Undo, find, and zoom" onClick={editor.focusAfterPointer}>
@@ -47,6 +49,11 @@ export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stag
       {playable && (
         <button type="button" className="icon-button" data-testid="play" aria-label="Play the frames" aria-haspopup="dialog" title="Play the frames" onClick={() => setPlaying(true)}>
           <Icon name="play" />
+        </button>
+      )}
+      {plannable && (
+        <button type="button" className="icon-button" data-testid="plan" aria-label="Plan of all tasks" aria-haspopup="dialog" title="Plan of all tasks" onClick={() => editor.showPlan("lanes")}>
+          <Icon name="plan" />
         </button>
       )}
       <button type="button" className="icon-button" data-testid="present" aria-label="Slides and walks" aria-expanded={panel === "present"} title="Slides and walks" onClick={() => editor.showPanel(panel === "present" ? null : "present")}>
