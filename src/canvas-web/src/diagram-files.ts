@@ -23,7 +23,7 @@ export async function readDiagramFile(file: File): Promise<{ items: BoardItem[] 
     }
     // Most boards never open such a file, so its reader loads with the first one.
     const pages = /\.vsdx$/i.test(file.name)
-      ? await (await import("./visio-file.ts")).readVisio(new Uint8Array(await file.arrayBuffer()))
+      ? await (await import("./visio-file.ts")).readVisio(file)
       : await (await import("./drawio-file.ts")).readDrawio(await file.text());
     const items = boardItems(framePages(pages, moveDiagram));
     return items.length ? { items } : { problem: "it holds no objects" };

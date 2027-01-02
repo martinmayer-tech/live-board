@@ -58,6 +58,10 @@ import { PresentPanel } from "./PresentPanel.tsx";
 import { TalkScreen } from "./TalkScreen.tsx";
 import type { Stage } from "./Player.tsx";
 import { FindBar } from "./FindBar.tsx";
+import { Palette } from "./Palette.tsx";
+import { RowsDialog } from "./RowsDialog.tsx";
+import { saveBackup } from "./backup.ts";
+import type { Command } from "./commands.ts";
 import { centreOf, unionOf } from "./geometry.ts";
 import { mapWasOpen } from "./small-map.ts";
 import { SmallMap } from "./SmallMap.tsx";
@@ -113,9 +117,10 @@ interface BoardProps {
   guestToken: SyncAuth["token"] | undefined;
   /** Runs with the name of the board, now and after each change of it. */
   onTitle: ((title: string) => void) | undefined;
+  loadBoards: (() => Promise<BoardEntry[]>) | undefined;
 }
 
-function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken, onTitle }: BoardProps) {
+function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken, onTitle, loadBoards }: BoardProps) {
   const templates = useMemo(() => token && createTemplateClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), token), [token]);
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -430,6 +435,16 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
     tools.editor.setReadOnly(viewOnly);
   }, [tools, viewOnly]);
 
+  const toggleWork = () => {
+    tools?.comments.showList(false);
+    setWorkOpen(!workOpen);
+  };
+  /** What the page itself can do, for the command list (ADR-0152). */
+  const commands: Command[] = [
+    ...(guestToken ? [] : [{ id: "history", label: "Version history", icon: "history" as const, also: "restore undo", run: openVersions }]),
+    ...(notices ? [{ id: "work", label: "Who did what", icon: "people" as const, also: "activity", run: toggleWork }] : []),
+    { id: "comments", label: "All comments", icon: "comment", run: () => tools?.comments.showList(true) },
+  ];
   return (
     <div className="board" ref={hostRef}>
       <div className="overlay" ref={overlayRef} />
@@ -442,6 +457,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           <DocWindow editor={tools.editor} />
           <PlanWindow editor={tools.editor} />
           <FindBar editor={tools.editor} />
+          <Palette editor={tools.editor} more={commands} loadBoards={loadBoards} />
+          <RowsDialog editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <PresentPanel editor={tools.editor} walks={tools.walks} />
           <LayersPanel editor={tools.editor} />
@@ -458,10 +475,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
                 </button>
               )}
               {notices && (
-                <button type="button" className="icon-button" data-testid="work-toggle" aria-label="Who did what" title="Who did what" aria-expanded={workOpen} onClick={() => {
-                  tools.comments.showList(false);
-                  setWorkOpen(!workOpen);
-                }}>
+                <button type="button" className="icon-button" data-testid="work-toggle" aria-label="Who did what" title="Who did what" aria-expanded={workOpen} onClick={toggleWork}>
                   <Icon name="people" />
                 </button>
               )}
@@ -509,6 +523,8 @@ interface BoardPageProps {
   /** Runs with the board name each time the server lets the person in. */
   onOpened?: (boardName: string) => void;
   onTitle?: (title: string) => void;
+  /** The boards of the person, for the command list. Undefined for a guest. */
+  loadBoards?: () => Promise<BoardEntry[]>;
 }
 
 /** The voice of one board. The page joins its space once sync-server lets the person in (ADR-0103). */
@@ -547,7 +563,7 @@ function useVoiceHook(voice: BoardVoice): void {
   }, [voice]);
 }
 
-function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
+function BoardPage({ boardName, auth, onOpened, onTitle, loadBoards }: BoardPageProps) {
   const [sync, setSync] = useState<Sync | null>(null);
   const [reset, setReset] = useState<{ generation: number; pending: PendingItem[]; renewed: boolean } | null>(null);
   // Voice belongs to the page, not to the sync, so a history reset keeps the call (ADR-0103).
@@ -582,7 +598,7 @@ function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
       created.destroy();
     };
   }, [boardName, auth, onOpened, voice, reset?.generation, reset?.pending]);
-  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} token={auth?.guest ? undefined : auth?.token} guestToken={auth?.guest ? auth.token : undefined} onTitle={onTitle} /> : null;
+  return sync ? <OpenBoard sync={sync} voice={voice} reset={reset !== null && !reset.renewed} me={me} pictures={pictures} boardName={boardName} token={auth?.guest ? undefined : auth?.token} guestToken={auth?.guest ? auth.token : undefined} onTitle={onTitle} loadBoards={loadBoards} /> : null;
 }
 
 /** Sends the view of a page whose pointer is elsewhere, well inside the limit of the server (ADR-0009). */
@@ -682,6 +698,10 @@ function SignedInApp({ config }: { config: AuthConfig }) {
     () => (syncAuth ? createHomeClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.subject, syncAuth.token) : undefined),
     [syncAuth],
   );
+  const backup = useMemo(
+    () => (syncAuth ? (...[boards, options]: [Parameters<typeof saveBackup>[0], Parameters<typeof saveBackup>[3]]) => saveBackup(boards, apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), syncAuth.token, options) : undefined),
+    [syncAuth],
+  );
   const [space, setSpace] = useState<string | undefined>();
   const goHome = useCallback((joined?: string) => {
     setSpace(joined);
@@ -711,7 +731,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
   if (isHome(hash) && loadBoards && removeBoard) {
     return (
       <>
-        <HomePage load={loadBoards} remove={removeBoard} notices={notices} templates={templates} home={home} space={space} />
+        <HomePage load={loadBoards} remove={removeBoard} notices={notices} templates={templates} home={home} space={space} backup={backup} />
         <div className="account-bar" data-testid="account-bar">
           <span data-testid="user-name">{displayName(auth.user)}</span>
           <button type="button" data-testid="sign-out" onClick={auth.signOut}>
@@ -727,7 +747,7 @@ function SignedInApp({ config }: { config: AuthConfig }) {
       {invite !== null && memberClient ? (
         <JoinBoard key={hash} client={memberClient} invite={invite} onJoined={readHash} onNewBoard={() => startNewBoard()} />
       ) : (
-        <BoardPage key={boardName} boardName={boardName} auth={syncAuth} onOpened={open} />
+        <BoardPage key={boardName} boardName={boardName} auth={syncAuth} onOpened={open} loadBoards={loadBoards ?? undefined} />
       )}
       <div className="account-bar" data-testid="account-bar">
         <span data-testid="user-name">{displayName(auth.user)}</span>
@@ -761,7 +781,7 @@ function OpenApp() {
   const boardName = boardNameFromHash(hash);
   const remember = useCallback((title: string) => rememberBoard(() => localStorage, boardIdOf(boardName), title), [boardName]);
   if (isHome(hash)) return <HomePage load={loadRecent} remove={forget} />;
-  return <BoardPage key={boardName} boardName={boardName} onTitle={remember} />;
+  return <BoardPage key={boardName} boardName={boardName} onTitle={remember} loadBoards={loadRecent} />;
 }
 
 export function App() {

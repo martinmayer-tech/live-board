@@ -51,7 +51,7 @@ export default async function globalSetup(): Promise<void> {
   const second = await createUser("Grace");
   const third = await createUser("Alan");
   // Each later test file signs in with its own users, so no account signs in from two workers (ADR-0063).
-  const extra = [await createUser("Dana"), await createUser("Edsger"), await createUser("Barbara"), await createUser("Ken"), await createUser("Joan"), await createUser("Radia"), await createUser("Frances"), await createUser("Jean"), await createUser("Betty"), await createUser("Hedy"), await createUser("Annie"), await createUser("Evelyn"), await createUser("Mary"), await createUser("Katherine")];
+  const extra = [await createUser("Dana"), await createUser("Edsger"), await createUser("Barbara"), await createUser("Ken"), await createUser("Joan"), await createUser("Radia"), await createUser("Frances"), await createUser("Jean"), await createUser("Betty"), await createUser("Hedy"), await createUser("Annie"), await createUser("Evelyn"), await createUser("Mary"), await createUser("Katherine"), await createUser("Rosalind")];
   process.env.E2E_USERNAME = first.username;
   process.env.E2E_PASSWORD = first.password;
   process.env.E2E_USERNAME_2 = second.username;

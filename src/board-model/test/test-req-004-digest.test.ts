@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { addItem, deleteItems, digestOf, encodeInk, MAX_MARKS, MAX_WORDS, placesOf, readSession, setPrivate, updateItems, type NewItem } from "../src/index.ts";
+import { addItem, deleteItems, digestOf, encodeInk, joinSteps, MAX_MARKS, MAX_WORDS, placesOf, readSession, setPrivate, updateItems, type NewItem } from "../src/index.ts";
 
 const board = (...items: NewItem[]) => {
   const doc = new Y.Doc();
@@ -68,6 +68,19 @@ describe("0000163 REQ-004: the words of a board", () => {
     expect(long.length).toBeLessThan(200);
   });
 
+  it("AC-2: a cut in front of the words shows as dots, and the first word decides the place", () => {
+    const words = `cake first\n${"a ".repeat(30)}cake and ${"b ".repeat(100)}order\n${"c".repeat(30)}cake`;
+    const found = placesOf({ words, items: "a\nb\nc" }, ["order", "cake"], 9);
+    expect(found.find(({ item }) => item === "a")?.words).toBe("cake first");
+    expect(found.find(({ item }) => item === "b")?.words).toBe(`…${"a ".repeat(15)}cake and ${"b ".repeat(40)}b`);
+    expect(found.find(({ item }) => item === "c")?.words).toBe(`${"c".repeat(30)}cake`);
+  });
+
+  it("AC-1: keeps the steps of a card apart", () => {
+    const steps = joinSteps([{ text: "Bake", done: true }, { text: "Ship", done: false }]);
+    expect(digestOf(board({ kind: "card", ...size, text: "Cake", steps }).doc).words).toBe("Cake Bake Ship");
+  });
+
   it("AC-1: reads the words of each kind, and a picture by its description", () => {
     const { doc } = board(
       note("**Bold** idea", { tags: "urgent" }), { kind: "card", ...size, text: "Ship", person: "Ada" }, { kind: "text", ...size, text: "Title" },
@@ -97,6 +110,13 @@ describe("0000163 REQ-002 AC-3: the mark of each kind", () => {
     const first = (item: object) => marks({ ...size, ...item } as unknown as NewItem)[0]?.[5];
     expect([first({ kind: "code", text: "a", dark: true }), first({ kind: "code", text: "a", dark: false })]).toEqual(["#1f2328", "#aeb4bd"]);
     expect([first({ kind: "card", text: "a", fill: "#abcdef" }), first({ kind: "frame", text: "", fill: "#fedcba" }), first({ kind: "frame", text: "", fill: "none" })]).toEqual(["#abcdef", "#fedcba", "#aeb4bd"]);
+  });
+
+  it("shows each round shape as round, and one with corners as a box", () => {
+    const kind = (shape: string) => marks({ kind: "shape", ...size, shape, fill: "#abcdef" } as unknown as NewItem)[0]?.[0];
+    const round = ["ellipse", "cloud", "junction", "joinOr", "eventMiddle", "eventEnd", "eventMessage", "eventTimer"];
+    expect(round.filter((shape) => kind(shape) !== "round")).toEqual([]);
+    expect([kind("diamond"), kind("gatewayOnly")]).toEqual(["box", "box"]);
   });
 
   it("tells every kind apart", () => {

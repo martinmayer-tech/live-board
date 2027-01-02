@@ -33,6 +33,7 @@ function zip(parts: Record<string, string>, packed = true): Uint8Array<ArrayBuff
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(Object.keys(parts).length, 10);
+  end.writeUInt32LE(Buffer.concat(list).length, 12);
   end.writeUInt32LE(at, 16);
   return new Uint8Array(Buffer.concat([...files, ...list, end]));
 }
@@ -67,10 +68,10 @@ describe("req-003-diagram-files: a small reader of XML (ADR-0151)", () => {
 describe("req-003-diagram-files: packed files", () => {
   it("AC-3: opens the parts of a ZIP file, packed or not", async () => {
     for (const packed of [true, false]) {
-      const read = openZip(zip({ "a.txt": "hello", "b/c.txt": "world" }, packed));
-      expect([await read?.("a.txt"), await read?.("b/c.txt"), await read?.("none")]).toEqual(["hello", "world", undefined]);
+      const open = await openZip(new Blob([zip({ "a.txt": "hello", "b/c.txt": "world" }, packed)]));
+      expect([open?.names, await open?.read("a.txt"), await open?.read("b/c.txt"), await open?.read("none")]).toEqual([["a.txt", "b/c.txt"], "hello", "world", undefined]);
     }
-    expect([openZip(bytes("no zip at all, though it is long enough")), openZip(new Uint8Array())]).toEqual([undefined, undefined]);
+    expect([await openZip(new Blob(["no zip at all, though it is long enough"])), await openZip(new Blob())]).toEqual([undefined, undefined]);
   });
 
   it("AC-4: stops at a limit, and at damaged data", async () => {
@@ -249,7 +250,7 @@ describe("req-003-diagram-files: what the page can't read", () => {
 
   it("AC-4: a file that doesn't open leaves a notice, and the next one still lands where a person dropped it", async () => {
     const pictures = { tell: vi.fn(), add: vi.fn() } as unknown as BoardPictures & { tell: ReturnType<typeof vi.fn> };
-    const editor = { insertPicture: vi.fn(), insertDoc: vi.fn(), insertTemplate: vi.fn() };
+    const editor = { insertPicture: vi.fn(), insertDoc: vi.fn(), insertTemplate: vi.fn(), showRows: vi.fn() };
     await addFiles([new File(["?"], "bad.mmd"), new File(["a --> b"], "good.mmd")], pictures, editor, { x: 5, y: 6 });
     expect(pictures.tell.mock.calls).toEqual([["bad.mmd didn't open: line 1 is not a box or a link."]]);
     expect(editor.insertTemplate.mock.calls).toEqual([[expect.arrayContaining([expect.objectContaining({ kind: "connector" })]), { x: 5, y: 6 }]]);

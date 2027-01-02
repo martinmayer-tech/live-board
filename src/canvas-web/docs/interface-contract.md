@@ -306,6 +306,10 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `rowAbove`, `rowBelow`, `deleteRow`, `columnLeft`, `columnRight`, `deleteColumn`, `wider`, `narrower`, `table-head` | Buttons for rows, columns, and the head row | The person opened **Rows and columns** on a table |
 | `status-todo`, `status-doing`, `status-review`, `status-blocked`, `status-done`, `task-person`, `task-me`, `task-due` | The status, person, and day of a task | The person opened **Status, person, and day** on tasks |
 | `find-bar`, `find-words`, `find-count`, `find-next` | Search on the board | The person opened the search |
+| `replace-words`, `replace-one`, `replace-all` | Other words for the found ones | A writer opened the search |
+| `commands`, `palette`, `palette-words`, `command-{id}` | The button for the command list, the list, its field, and one choice | The board is open. The list shows after Ctrl+K |
+| `rows-dialog`, `rows-notes`, `rows-tasks`, `rows-table`, `rows-named`, `rows-count`, `rows-preview`, `rows-add` | What the rows of a file become | A writer opened a CSV file |
+| `backup`, `backup-save`, `backup-step`, `backup-open`, `backup-file`, `backup-notice`, `backup-board` | A backup, and the boards in one | The home page is open. `backup-save` needs a sign-in |
 | `talk-bar`, `talk-words`, `talk-send`, `my-words` | Words and reactions | The person opened the bar |
 | `find`, `talk`, `map` | Buttons for search, talk, and the small map | Always |
 | `history` | Button for the version history | Always |

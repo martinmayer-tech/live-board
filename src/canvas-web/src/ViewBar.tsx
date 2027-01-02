@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { Icon } from "./Icon.tsx";
 import { tasksOf } from "./plan-view.ts";
 import { Player, type Stage } from "./Player.tsx";
@@ -7,10 +7,9 @@ import { ShareMenu, type ShareProps } from "./ShareMenu.tsx";
 
 /** Undo, redo, search, reactions, the map, and zoom, at the bottom right. */
 export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stage }) {
-  const { zoom, canUndo, canRedo, readOnly, panel, map } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { zoom, canUndo, canRedo, readOnly, panel, map, dialog } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const playable = useSyncExternalStore(editor.shown.subscribe, () => editor.shown.get().items.some(isFrame));
   const plannable = useSyncExternalStore(editor.shown.subscribe, () => tasksOf(editor.shown.get().items).length > 0);
-  const [playing, setPlaying] = useState(false);
   return (
     <div className="view-bar bar" role="toolbar" aria-label="Undo, find, and zoom" onClick={editor.focusAfterPointer}>
       {!readOnly && (
@@ -26,6 +25,9 @@ export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stag
       )}
       <button type="button" className="icon-button" data-testid="find" aria-label="Find on the board" aria-expanded={panel === "find"} title="Find (Ctrl+F)" onClick={() => editor.showPanel(panel === "find" ? null : "find")}>
         <Icon name="find" />
+      </button>
+      <button type="button" className="icon-button wide-only" data-testid="commands" aria-label="Actions" aria-haspopup="dialog" aria-keyshortcuts="Control+K" title="Actions, objects, and boards (Ctrl+K)" onClick={() => editor.showPanel("commands")}>
+        <Icon name="command" />
       </button>
       <button type="button" className="icon-button" data-testid="talk" aria-label="Say or react" aria-expanded={panel === "talk"} title="Say or react (/)" onClick={() => editor.showPanel(panel === "talk" ? null : "talk")}>
         <Icon name="react" />
@@ -50,7 +52,7 @@ export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stag
         <Icon name="fit" />
       </button>
       {playable && (
-        <button type="button" className="icon-button" data-testid="play" aria-label="Play the frames" aria-haspopup="dialog" title="Play the frames" onClick={() => setPlaying(true)}>
+        <button type="button" className="icon-button" data-testid="play" aria-label="Play the frames" aria-haspopup="dialog" title="Play the frames" onClick={() => editor.showDialog("play")}>
           <Icon name="play" />
         </button>
       )}
@@ -66,7 +68,7 @@ export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stag
         <Icon name="keyboard" />
       </button>
       <ShareMenu editor={editor} {...files} />
-      {playing && <Player editor={editor} stage={stage} pictures={files.pictures} onClose={() => setPlaying(false)} />}
+      {dialog === "play" && <Player editor={editor} stage={stage} pictures={files.pictures} onClose={() => editor.showDialog(null)} />}
     </div>
   );
 }

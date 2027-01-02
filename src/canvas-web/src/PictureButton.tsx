@@ -11,11 +11,11 @@ export function PictureButton({ editor, pictures }: { editor: BoardEditor; pictu
   const { busy, notice } = useSyncExternalStore(pictures.state.subscribe, pictures.state.get);
   return (
     <>
-      <button type="button" className="icon-button" data-testid="tool-picture" aria-label="Picture, document, or diagram file" title="Picture, Markdown, draw.io, or Visio file. You can also drop one" onClick={() => file.current?.click()}>
+      <button type="button" className="icon-button" data-testid="tool-picture" aria-label="Picture, document, diagram, or CSV file" title="Picture, Markdown, CSV, draw.io, or Visio file. You can also drop one" onClick={() => file.current?.click()}>
         <Icon name="picture" />
       </button>
       <input
-        ref={file} type="file" hidden multiple accept={`image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt,${DIAGRAM_TYPES}`} data-testid="picture-file" onChange={(e) => {
+        ref={file} type="file" hidden multiple accept={`image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt,.csv,.tsv,${DIAGRAM_TYPES}`} data-testid="picture-file" onChange={(e) => {
           void addFiles([...(e.target.files ?? [])], pictures, editor);
           e.target.value = "";
         }}

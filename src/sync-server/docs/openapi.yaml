@@ -570,6 +570,31 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/file:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight
+      operationId: preflightBoardFile
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read a board as a board file (ADR-0152)
+      description: Each member may read it. What someone writes in private stays out. An object names its picture, and `/pictures` gives the bytes.
+      operationId: readBoardFile
+      security: [{ personToken: [] }]
+      responses:
+        "200":
+          description: The name and the objects of the board, from back to front.
+          content:
+            application/json:
+              schema: { type: object, required: [title, format, version, items], properties: { title: { type: string }, format: { type: string }, version: { type: integer }, items: { type: array, items: { type: object } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/bin:
     options:
       summary: Answer the browser's preflight

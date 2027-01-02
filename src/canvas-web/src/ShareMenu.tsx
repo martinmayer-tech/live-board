@@ -1,3 +1,4 @@
+import { writeCsv, type BoardItem } from "board-model";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import { boardFile, drawingOf, picturesOf, readBoardFile, saveFile, svgFile, type Drawing } from "./board-export.ts";
@@ -5,7 +6,10 @@ import type { BoardPictures } from "./board-pictures.ts";
 import { Icon } from "./Icon.tsx";
 import type { SpaceEntry } from "./home-client.ts";
 import { whyNotKept, type TemplateClient } from "./own-templates.ts";
-import { jpegOf, pdfFile, type PdfPage } from "./pdf-file.ts";
+import { rowsFromItems } from "./csv-items.ts";
+import { overlaps, type Box } from "./geometry.ts";
+import { itemsIn } from "./item-shape.ts";
+import { jpegOf, partsOf, pdfFile, type PdfPage } from "./pdf-file.ts";
 import { framesInOrder } from "./prototype.ts";
 import { measureText } from "./item-text.ts";
 
@@ -24,30 +28,46 @@ export interface ShareProps {
   onCopy: ((file: string) => void) | undefined;
 }
 
-type Kind = "png" | "pdf" | "svg" | "json";
-const KINDS: [Kind, string][] = [["png", "Picture (PNG)"], ["pdf", "Pages (PDF)"], ["svg", "Drawing (SVG)"], ["json", "Board file (JSON)"]];
+type Kind = "png" | "pdf" | "sheet" | "svg" | "csv" | "json";
+const KINDS: [Kind, string][] = [["png", "Picture (PNG)"], ["pdf", "Pages (PDF)"], ["sheet", "One page (PDF)"], ["svg", "Drawing (SVG)"], ["csv", "Rows (CSV)"], ["json", "Board file (JSON)"]];
+
+/** Lines, heads, and titles reach past the box of their object by less than this. */
+const EDGE = 400;
+
+/** What a part of a sheet can show, with the depth of each object kept. */
+function nearPart(items: readonly BoardItem[], { x, y, w, h }: Box): BoardItem[] {
+  const around = { x: x - EDGE, y: y - EDGE, w: w + 2 * EDGE, h: h + 2 * EDGE };
+  const near = new Set(itemsIn(items, around));
+  return items.filter((item) => near.has(item) || (item.kind === "frame" && overlaps(item, around)));
+}
 
 /** Saves the board or the selection as a file, and adds the contents of a board file. */
 export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates, title }: ShareProps) {
-  const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const { selected, readOnly } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { selected, readOnly, panel } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const { items } = useSyncExternalStore(editor.shown.subscribe, editor.shown.get);
+  const open = panel === "share";
+  const shut = () => editor.showPanel(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [spaces, setSpaces] = useState<readonly SpaceEntry[]>([]);
   const [into, setInto] = useState("");
+  const frames = framesInOrder(selected.length ? selected : items);
+  const framesAlone = frames.length > 0 && (selected.length === 0 || frames.length === selected.length);
   /** One page for each chosen frame, or for every frame, or else one page for the drawing. */
-  const pdf = async (drawing: Drawing): Promise<Blob | null> => {
-    const frames = framesInOrder(selected.length ? selected : items);
-    const sheets = frames.length && (selected.length === 0 || frames.length === selected.length) ? frames.map((frame) => drawingOf(items, [frame]) as Drawing) : [drawing];
+  const pdf = async (drawing: Drawing, whole: boolean): Promise<Blob | null> => {
+    const sheets = framesAlone && !whole ? frames.map((frame) => drawingOf(items, [frame]) as Drawing) : [drawing];
     await picturesOf(sheets.flatMap((sheet) => sheet.items), pictures);
     const pages: PdfPage[] = [];
-    for (const sheet of sheets) {
-      const picture = await snapshot(sheet);
-      const page = picture && (await jpegOf(picture));
-      if (!page) return null;
-      pages.push({ ...page, size: sheet.box });
+    for (const { items: drawn, box } of sheets) {
+      const made = [];
+      for (const part of partsOf(box)) {
+        const picture = await snapshot({ items: nearPart(drawn, part), box: part });
+        const jpeg = picture && (await jpegOf(picture));
+        if (!jpeg) return null;
+        made.push({ ...jpeg, at: { x: part.x - box.x, y: part.y - box.y, w: part.w, h: part.h } });
+      }
+      pages.push({ pictures: made, size: box });
     }
     return pdfFile(pages, title?.() || name);
   };
@@ -76,15 +96,16 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
       await picturesOf(drawing.items, pictures);
       blob = await snapshot(drawing);
     }
-    else if (kind === "pdf") blob = await pdf(drawing);
+    else if (kind === "pdf" || kind === "sheet") blob = await pdf(drawing, kind === "sheet");
+    else if (kind === "csv") blob = new Blob([writeCsv(rowsFromItems(selected.length ? drawing.items : items, items))], { type: "text/csv" });
     else if (kind === "json") blob = new Blob([await boardFile(drawing, pictures)], { type: "application/json" });
     else {
       const addresses = await picturesOf(drawing.items, pictures);
       blob = new Blob([svgFile(drawing, measureText, (id) => addresses[id])], { type: "image/svg+xml" });
     }
     if (!blob) return setNotice("The browser couldn't draw this file. Choose fewer objects.");
-    saveFile(blob, `${name}.${kind}`);
-    setOpen(false);
+    saveFile(blob, `${name}.${kind === "sheet" ? "pdf" : kind}`);
+    shut();
   };
   const copy = async () => {
     const drawing = drawingOf(items, []);
@@ -95,12 +116,12 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
     const found = await readBoardFile(await chosen.text(), pictures);
     if (!found?.length) return setNotice("This file holds no board.");
     editor.insertTemplate(found);
-    setOpen(false);
+    shut();
   };
   const toggle = () => {
     setNotice("");
     setNaming(null);
-    setOpen(!open);
+    editor.showPanel(open ? null : "share");
   };
   return (
     <>
@@ -110,7 +131,7 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
       {open && (
         <div className="share-menu bar" role="group" aria-label="Save or open a file" data-testid="share-menu">
           <p>{selected.length ? "Save the selection as" : "Save the board as"}</p>
-          {KINDS.map(([kind, label]) => (
+          {KINDS.filter(([kind]) => kind !== "sheet" || framesAlone).map(([kind, label]) => (
             <button key={kind} type="button" className="text-button" data-testid={`save-${kind}`} disabled={items.length === 0} onClick={() => void save(kind)}>{label}</button>
           ))}
           <span className="bar-line across" />

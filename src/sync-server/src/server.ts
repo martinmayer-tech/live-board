@@ -10,6 +10,7 @@ import { allowsBoard, isAgentToken, isGuestToken, verifyAgentToken } from "./age
 import { createKeyRateCap } from "./board-api.ts";
 import { createEventStreams, followUnlessResetting } from "./board-events.ts";
 import { createHistoryReset, DEFAULT_HISTORY, type HistorySettings } from "./history.ts";
+import { handleFileRoute } from "./file-route.ts";
 import { handleItemRoute } from "./item-routes.ts";
 import { handleBoardRoute, tooManyRequests, type AgentIdentity, type BoardAccess, type BoardRouteOptions } from "./board-routes.ts";
 import { pathOf, refuseUpgrade, RouteError, sendError } from "./http.ts";
@@ -164,6 +165,8 @@ const SPACE_TICKETS_PER_MINUTE = 10;
 /** Invites, joins, and removals per person in each minute (ADR-0103). */
 const MEMBER_CHANGES_PER_MINUTE = 30;
 const BOARD_LISTS_PER_MINUTE = 120;
+/** A backup reads one board after the other. */
+const FILE_READS_PER_MINUTE = 60;
 /** Changes of spaces and stars, and searches, per person in each minute (ADR-0147). */
 const SPACE_CHANGES_PER_MINUTE = 60;
 /** The wait before another try, after the check of a space change failed. */
@@ -316,6 +319,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowVersionRequest = createKeyRateCap(VERSION_REQUESTS_PER_MINUTE, 60_000);
   const allowSpaceChange = createKeyRateCap(SPACE_CHANGES_PER_MINUTE, 60_000);
   const allowBoardList = createKeyRateCap(BOARD_LISTS_PER_MINUTE, 60_000);
+  const allowFileRead = createKeyRateCap(FILE_READS_PER_MINUTE, 60_000);
   const allowNoticeRequest = createKeyRateCap(NOTICE_REQUESTS_PER_MINUTE, 60_000);
   const allowTemplateRequest = createKeyRateCap(TEMPLATE_REQUESTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
@@ -613,6 +617,24 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     return found;
   }
 
+  /** Reads a board from the store. `onSize` hears how large it is, and may refuse it. */
+  async function readStored<T>(documentName: string, view: (doc: Y.Doc) => T, onSize?: (bytes: number) => void): Promise<T> {
+    const state = await boards.fetch(documentName);
+    if (state) onSize?.(state.byteLength);
+    const doc = new Y.Doc();
+    try {
+      if (state) Y.applyUpdate(doc, state);
+      return view(doc);
+    } finally {
+      doc.destroy();
+    }
+  }
+
+  const viewBoard = async <T>(documentName: string, view: (doc: Y.Doc) => T): Promise<T> => {
+    const loaded = hocuspocus.hocuspocus.documents.get(documentName);
+    return loaded ? view(loaded) : readStored(documentName, view);
+  };
+
   /** Board reads and edits for the agent routes (ADR-0023). */
   const boardAccess: BoardAccess = {
     async read(documentName, agent, view, weigh) {
@@ -624,19 +646,11 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         ownerBytes.charge(ownerId, weigh(value));
         return value;
       }
-      const state = await boards.fetch(documentName);
-      if (state) {
+      return readStored(documentName, view, (size) => {
         // Parallel reads all pass the first check while the store answers.
         checkBytes(agent);
-        ownerBytes.charge(ownerId, state.byteLength);
-      }
-      const doc = new Y.Doc();
-      try {
-        if (state) Y.applyUpdate(doc, state);
-        return view(doc);
-      } finally {
-        doc.destroy();
-      }
+        ownerBytes.charge(ownerId, size);
+      });
     },
     edit: (documentName, agent, change) => editAs(documentName, agentUser(agent), change),
   };
@@ -857,6 +871,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       }
       const search = async (names: readonly string[], words: readonly string[], limit: number) => (await boards.search?.(names, words, limit)) ?? [];
       if (stars && (await handleShelfRoute(request, response, { ...personRoute, stars, summaries: boardSummaries, search, keptMs: DELETED_BOARD_MS }))) return responseSent();
+      if (await handleFileRoute(request, response, { ...personRoute, allowRequest: allowFileRead, view: viewBoard })) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
       const visitorRoutes = { checkVisitor, roleOf, allowedOrigins, logger };
       const linkRoutes = { ...visitorRoutes, links, secret: options.agentTokenSecret, allowChange: allowMemberChange, allowAccess, allowVisit, allowPassword, onChange: closeGuests };

@@ -9,7 +9,8 @@ import { readBoardFile } from "./board-export.ts";
 import type { TemplateClient } from "./own-templates.ts";
 import { PictureButton } from "./PictureButton.tsx";
 import type { Tool } from "./board-state.ts";
-import { Icon, type IconName } from "./Icon.tsx";
+import { Icon } from "./Icon.tsx";
+import { TOOLS } from "./tool-list.ts";
 import { allParts } from "./wireframes.ts";
 import { unionOf } from "./geometry.ts";
 import { FONT } from "./item-text.ts";
@@ -17,20 +18,6 @@ import { SvgItems } from "./SvgItems.tsx";
 import { partItems, templateItems } from "./templates.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 import { DiagramDialog } from "./DiagramDialog.tsx";
-
-const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
-  { tool: { name: "select" }, label: "Select", keys: "V", icon: "select" },
-  { tool: { name: "hand" }, label: "Move around", keys: "H", icon: "hand" },
-  { tool: { name: "note" }, label: "Sticky note", keys: "N", icon: "note" },
-  { tool: { name: "text" }, label: "Text", keys: "T", icon: "text" },
-  { tool: { name: "connector" }, label: "Connector", keys: "L", icon: "connector" },
-  { tool: { name: "frame" }, label: "Frame", keys: "F", icon: "frame" },
-  { tool: { name: "card" }, label: "Task", keys: "K", icon: "card" },
-  { tool: { name: "table" }, label: "Table", keys: "B", icon: "table" },
-  { tool: { name: "code" }, label: "Code", keys: "X", icon: "code" },
-  { tool: { name: "doc" }, label: "Document", keys: "W", icon: "doc" },
-  { tool: { name: "comment" }, label: "Comment", keys: "C", icon: "comment" },
-];
 
 function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
   return (
@@ -56,10 +43,9 @@ function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
 
 /** The tools at the left edge. A press on the board then uses the chosen one. */
 export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor; pictures: BoardPictures; templates?: TemplateClient | undefined }) {
-  const { tool, noteColour } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { tool, noteColour, dialog } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
-  const [dialog, setDialog] = useState<"gallery" | "diagram" | "list" | null>(null);
-  const close = () => setDialog(null);
+  const close = () => editor.showDialog(null);
   const choose = (next: Tool) => {
     setOpen(null);
     editor.setTool(next);
@@ -95,13 +81,13 @@ export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor;
         <Icon name="wireframe" />
       </button>
       <span className="bar-line across" />
-      <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => setDialog("gallery")}>
+      <button type="button" className="icon-button" data-testid="tool-templates" aria-label="Templates" aria-haspopup="dialog" title="Templates" onClick={() => editor.showDialog("gallery")}>
         <Icon name="templates" />
       </button>
-      {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => setDialog("diagram")} own={templates && { client: templates, onPick: addOwn }} />}
+      {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => editor.showDialog("diagram")} own={templates && { client: templates, onPick: addOwn }} />}
       {dialog === "diagram" && <DiagramDialog onAdd={(items) => editor.insertTemplate(items)} onClose={close} />}
       {dialog === "list" && <NoteListDialog editor={editor} onClose={close} />}
-      {tool.name === "note" && !open && <NoteTools editor={editor} colour={noteColour} onList={() => setDialog("list")} />}
+      {tool.name === "note" && !open && <NoteTools editor={editor} colour={noteColour} onList={() => editor.showDialog("list")} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}
       {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}
       {open === "parts" && !drawing && <PartsPanel onPick={(part) => choose({ name: "part", part })} />}

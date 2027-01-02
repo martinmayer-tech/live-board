@@ -1,7 +1,7 @@
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import type { Point } from "./camera.ts";
-import { MAX_DOC_TEXT } from "board-model";
+import { MAX_CSV_TEXT, MAX_DOC_TEXT, readCsv } from "board-model";
 import { diagramFiles, readDiagramFile } from "./diagram-files.ts";
 
 const STEP = 24;
@@ -23,20 +23,30 @@ export async function addPictures(files: readonly File[], pictures: Pick<BoardPi
 /** The files of Markdown or plain text among some files. */
 export const docFiles = (files: Iterable<File>): File[] => [...files].filter(({ name, type }) => /\.(md|markdown|txt)$/i.test(name) || type === "text/markdown");
 
+/** The files of rows among some files. */
+export const rowFiles = (files: Iterable<File>): File[] => [...files].filter(({ name, type }) => /\.(csv|tsv)$/i.test(name) || type === "text/csv");
+
 /** Every file among some files that the board can take. */
 export const knownFiles = (files: Iterable<File>): File[] => {
   const all = [...files];
-  return [...new Set([...pictureFiles(all), ...docFiles(all), ...diagramFiles(all)])];
+  return [...new Set([...pictureFiles(all), ...docFiles(all), ...rowFiles(all), ...diagramFiles(all)])];
 };
 
 /** Puts pictures, documents, and diagrams on the board. A notice says what the page can't read, and that a document past the limit loses its end. */
-export async function addFiles(files: readonly File[], pictures: Pick<BoardPictures, "add" | "tell">, editor: Pick<BoardEditor, "insertPicture" | "insertDoc" | "insertTemplate">, at?: Point): Promise<void> {
+export async function addFiles(files: readonly File[], pictures: Pick<BoardPictures, "add" | "tell">, editor: Pick<BoardEditor, "insertPicture" | "insertDoc" | "insertTemplate" | "showRows">, at?: Point): Promise<void> {
   let shift = 0;
   for (const file of docFiles(files)) {
     const text = (await file.text()).replace(/^\ufeff/, "");
     editor.insertDoc(text, shift, at);
     if (text.length > MAX_DOC_TEXT) pictures.tell(`${file.name} is too long for one document, so its end is missing.`);
     shift += STEP;
+  }
+  // One window asks about one file, so the others wait for another drop.
+  const [sheet] = rowFiles(files);
+  if (sheet) {
+    const rows = sheet.size > MAX_CSV_TEXT ? [] : readCsv(await sheet.text());
+    if (rows.length) editor.showRows({ name: sheet.name, rows });
+    else pictures.tell(`${sheet.name} didn't open: ${sheet.size > MAX_CSV_TEXT ? "it is over 5 MB" : "it holds no rows"}.`);
   }
   const diagrams = diagramFiles(files);
   for (const file of diagrams) {

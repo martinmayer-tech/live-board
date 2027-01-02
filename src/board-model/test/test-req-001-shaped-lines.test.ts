@@ -97,6 +97,13 @@ describe("req-001-shaped-lines: a line jumps over others", () => {
     expect(all()[0]?.hops).toBe("");
   });
 
+  it("AC-2: a bent line doesn't jump where either of two lines ends", () => {
+    const over = loose(0, 50, 100, 50, { jumps: true, bends: "50,90" });
+    expect(board(over, loose(97, 0, 97, 100)).line().hops).toBe("");
+    expect(board(loose(0, 50, 100, 50, { jumps: true }), loose(50, 200, 50, 48, { bends: "70,100" })).line().hops).toBe("");
+    expect(board(over, loose(25, 0, 25, 100)).line().hops).toBe("25,70");
+  });
+
   it("AC-2: a line whose jumps stay the same stays the same object, and loses them with its wish", () => {
     const lines = cross({ jumps: true }).all();
     expect(withHops(lines)[0]).toBe(lines[0]);
