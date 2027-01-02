@@ -11,9 +11,9 @@ export {
 export type { TextEdit } from "./notes.ts";
 export type { NewNote, Note } from "./notes.ts";
 export {
-  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH, STATUSES,
+  ALIGNS, ELEMENTS_ROOT, KINDS, LINE_HEADS, LINK_SIDES, MAX_ELEMENT_SIZE, NO_PAINT, ROUTES, SHAPES, STAMPS, LANGUAGES, MAX_CODE_LENGTH, isEmoji, createElement, isElementKind, listElements, rulesOf, MAX_ALT_LENGTH, STATUSES,
 } from "./elements.ts";
-export type { BoardElement, ElementKind, ElementOf, LineHead, NewElement, RouteName, ShapeName, Stamp, Status } from "./elements.ts";
+export type { BoardElement, ElementKind, ElementOf, Language, LineHead, NewElement, RouteName, ShapeName, Stamp, Status } from "./elements.ts";
 export {
   addItem, byDepth, deleteItems, groupItems, hasText, listItems, movePatch, noteItem, pasteItems, reorderItems, topZ, ungroupItems, updateItems, withGroups,
 } from "./items.ts";
@@ -46,6 +46,7 @@ export {
   COMMENTS_ROOT, MAX_COMMENT_LENGTH, MAX_MENTIONS, MAX_THREAD_LENGTH, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread,
 } from "./comments.ts";
 export type { Author, Message, Pin, Thread } from "./comments.ts";
+export { MAX_ICON_PATH, isIconPath } from "./icon-path.ts";
 export { encodeInk, inkLine } from "./ink.ts";
 export type { ConnectorItem, Point, Rect, Side } from "./connect.ts";
 export { AGENT_KINDS, addFacts, changeFacts, factsOf, fieldsOfKind, listFacts, listOpenNotes } from "./facts.ts";

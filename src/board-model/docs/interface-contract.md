@@ -69,6 +69,8 @@ Returns valid notes sorted by `id`. Skips entries with a missing or invalid fiel
 | `frame` | `x`, `y`, `w`, `h`, `text`, `fill`. It lies behind the other kinds, and stores no contents (ADR-0115) |
 | `ink` | `x`, `y`, `w`, `h`, `points`, `stroke`, `strokeWidth`, `highlight` |
 | `stamp` | `x`, `y`, `w`, `h`, `stamp` |
+| `icon` | `path`, `name`, `stroke`, `link` (ADR-0144) |
+| `code` | `text`, `language`, `dark`, `fontSize` (ADR-0144) |
 | `connector` | `from`, `to`, `fromSide`, `toSide`, `fromX`, `fromY`, `toX`, `toY`, `route`, `startHead`, `endHead`, `text`, `stroke`, `strokeWidth`, `dashed`, `textColour`, `fontSize`, `bold` |
 
 A connector stores no box. `from` and `to` hold an object id, or `""` for a loose end.
@@ -142,7 +144,9 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 
 - `points` is a string of pairs, such as `0,0 5000,10000`. Each number is a share of the box, from 0 to 10,000.
 - `encodeInk(line)` returns the box and the points of a line. `inkLine(ink)` returns the line in world units.
-- `STAMPS` lists the 16 stamps.
+- `STAMPS` lists the 16 stamps at hand, and `isEmoji(value)` is true for any one emoji (ADR-0144).
+- `isIconPath(value)` is true for path data that a page can draw as an icon, up to `MAX_ICON_PATH` characters.
+- `LANGUAGES` lists the languages of a code block, and `MAX_CODE_LENGTH` is 10,000.
 
 ## Items (ADR-0112)
 

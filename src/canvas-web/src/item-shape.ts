@@ -35,7 +35,7 @@ export function withContents(items: readonly BoardItem[], chosen: readonly Board
 
 /** The given items, plus the stamps whose middle lies on one of them (ADR-0116). A frame holds stamps as it holds the rest. */
 export function withStamps(items: readonly BoardItem[], chosen: readonly BoardItem[]): BoardItem[] {
-  const hosts = chosen.filter((item) => ["note", "shape", "card", "table"].includes(item.kind));
+  const hosts = chosen.filter((item) => ["note", "shape", "card", "table", "code"].includes(item.kind));
   const ids = new Set(chosen.map((item) => item.id));
   const sticks = (stamp: Box) => hosts.some((host) => holds(host, { x: stamp.x + stamp.w / 2, y: stamp.y + stamp.h / 2, w: 0, h: 0 }));
   return items.filter((item) => ids.has(item.id) || (item.kind === "stamp" && sticks(item)));

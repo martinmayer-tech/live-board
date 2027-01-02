@@ -1,4 +1,4 @@
-import { LINE_HEADS, MAX_ALT_LENGTH, NO_PAINT, ROUTES, SHAPES, type BoardItem, type ItemPatch, type LineHead, type ShapeName } from "board-model";
+import { LANGUAGES, LINE_HEADS, MAX_ALT_LENGTH, NO_PAINT, ROUTES, type BoardItem, type ItemPatch, type LineHead } from "board-model";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardState } from "./board-state.ts";
@@ -11,8 +11,8 @@ import { NotePanel, WebLinks, linksOf } from "./NotePanel.tsx";
 import { TablePanel } from "./TablePanel.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
 import { Swatches } from "./Swatches.tsx";
-import { SHAPE_LABELS } from "./shape-labels.ts";
-import { ShapeIcon } from "./ToolRail.tsx";
+import { ShapeChoices } from "./ShapeChoices.tsx";
+import { LANGUAGE_NAMES } from "./code-layout.ts";
 
 interface ActionProps {
   icon: IconName;
@@ -47,7 +47,7 @@ function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
   );
 }
 
-type Panel = "task" | "table" | "alt" | "note" | "web" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
+type Panel = "code" | "task" | "table" | "alt" | "note" | "web" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -62,7 +62,7 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
     return (
       <>
         <Swatches label="Line colour" colours={PAINTS} none={allHave(items, "fill")} value={sharedValue(items, "stroke")} onPick={(stroke) => set({ stroke })} />
-        <div className="panel-row" role="group" aria-label="Line width">
+        {allHave(items, "strokeWidth") && <div className="panel-row" role="group" aria-label="Line width">
           {[1, 2, 4, 8].map((strokeWidth) => (
             <button key={strokeWidth} type="button" className="text-button" aria-pressed={sharedValue(items, "strokeWidth") === strokeWidth} onClick={() => set({ strokeWidth })}>
               {strokeWidth} px
@@ -73,7 +73,7 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
               Dashed
             </button>
           )}
-        </div>
+        </div>}
       </>
     );
   }
@@ -90,6 +90,18 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
             {frameName(frame)}
           </button>
         ))}
+      </div>
+    );
+  }
+  if (panel === "code") {
+    const dark = sharedValue(items, "dark") === true;
+    return (
+      <div className="panel-row">
+        <select aria-label="Language" data-testid="code-language" value={(sharedValue(items, "language") as string | undefined) ?? ""} onChange={(e) => set({ language: e.target.value })}>
+          {sharedValue(items, "language") === undefined && <option value="" disabled>Several</option>}
+          {LANGUAGES.map((language) => <option key={language} value={language}>{LANGUAGE_NAMES[language]}</option>)}
+        </select>
+        <button type="button" className="text-button" data-testid="code-dark" aria-pressed={dark} onClick={() => set({ dark: !dark })}>Dark</button>
       </div>
     );
   }
@@ -143,12 +155,8 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
   }
   if (panel === "shape") {
     return (
-      <div className="shape-grid" role="group" aria-label="Shape">
-        {SHAPES.map((shape: ShapeName) => (
-          <button key={shape} type="button" className="icon-button" aria-label={SHAPE_LABELS[shape]} title={SHAPE_LABELS[shape]} aria-pressed={sharedValue(items, "shape") === shape} onClick={() => set({ shape })}>
-            <ShapeIcon shape={shape} />
-          </button>
-        ))}
+      <div className="shape-panel scroll-panel" role="group" aria-label="Shape">
+        <ShapeChoices value={sharedValue(items, "shape")} onPick={(shape) => set({ shape })} />
       </div>
     );
   }
@@ -225,13 +233,14 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
   const [open, setOpen] = useState<Panel | null>(null);
   const locked = selected.every((item) => item.locked);
   const panels: [Panel, string, ReactNode, boolean][] = [
+    ["code", "Language and ground", <Icon key="i" name="code" size={18} />, selected.every((item) => item.kind === "code")],
     ["task", "Status, person, and day", <Icon key="i" name="card" size={18} />, selected.every((item) => item.kind === "card")],
     ["table", "Rows and columns", <Icon key="i" name="table" size={18} />, selected.length === 1 && selected[0]?.kind === "table"],
     ["shape", "Shape", <Icon key="i" name="shapes" size={18} />, allHave(selected, "shape")],
     ["ends", "Route and ends", <Icon key="i" name="connector" size={18} />, allHave(selected, "route")],
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
     ["line", "Line", <Dot key="i" ring colour={sharedValue(selected, "stroke")} />, allHave(selected, "stroke")],
-    ["letters", "Text size and colour", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],
+    ["letters", allHave(selected, "textColour") ? "Text size and colour" : "Text size", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],
     ["note", "Tags and writer", <Icon key="i" name="tag" size={18} />, selected.every((item) => item.kind === "note")],
     ["web", "Links in the text", <Icon key="i" name="web" size={18} />, selected.length === 1 && linksOf(selected[0]).length > 0],
     ["alt", "Describe the picture", <Icon key="i" name="describe" size={18} />, allHave(selected, "alt")],

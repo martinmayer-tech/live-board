@@ -12,5 +12,6 @@ The component risk level is medium.
 |----|-------------|------------|--------|-----------|--------|
 | R-005 | A client writes malformed notes into the shared map | medium | low | `listNotes` validates each note and skips malformed ones | open |
 | P4-R-001 | A client claims another person's name on its cursor | medium | high | `stampPresence` sets the user from the connection, not the client | open |
+| P160-R-001 | Path data from a stranger breaks the drawing code | medium | low | `isIconPath` takes whole commands with numbers in reach only (ADR-0144) | mitigated |
 
 The write functions do not guard against direct writes to the Yjs map. The reader handles that case.

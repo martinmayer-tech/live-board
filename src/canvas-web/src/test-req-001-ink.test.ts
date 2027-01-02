@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { STAMPS, addItem, encodeInk, type ElementOf } from "board-model";
 import { createHarness, type Harness } from "./editor-harness.ts";
-import { STAMP_LABELS } from "./InkPanel.tsx";
+import { STAMP_LABELS } from "./StampPanel.tsx";
 import { drawnInk, simplifyLine, smoothLine } from "./ink-line.ts";
 import { hitItem, itemsIn } from "./item-shape.ts";
 

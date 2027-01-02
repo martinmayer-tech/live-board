@@ -149,3 +149,5 @@ For 0000156, `src/test-req-001-comfort.test.ts` and `e2e/test-req-001-comfort.sp
 For 0000157, `src/test-req-002-panels.test.ts` and `src/test-req-002-signed-in-page.test.ts` cover the panels, the dots of a vote, and the page of a signed-in person.
 
 For 0000159, `src/test-req-001-open-links.test.ts` covers the address, the door of a guest, the link form, comments through the server, and the frame rule. `e2e-auth/test-req-001-open-links.spec.ts` holds 3 tests with real guests, members, and axe-core.
+
+For 0000160, four files cover the new shapes, the code blocks, the icons and emoji, and the notes and grid: `src/test-req-001-more-shapes.test.ts`, `test-req-002-code-blocks.test.ts`, `test-req-003-icons-and-emoji.test.ts`, and `test-req-004-notes-and-grid.test.ts`. `e2e/test-req-001-more-to-place.spec.ts` holds 5 tests.

@@ -11,6 +11,7 @@ export const DEFAULT_COLOUR = "#ffe58a";
 export const MIN_SIZE = 40;
 export const MAX_SIZE = 2000;
 export const MAX_TEXT_LENGTH = 2000;
+export const MAX_CODE_TEXT = 10_000;
 
 export const COLOUR_PATTERN = /^#[0-9a-f]{6}$/;
 const ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
@@ -131,8 +132,8 @@ function assertPosition(x: number, y: number): void {
  * Throws for text past the limit. Concurrent edits can merge a note past it, so `allowed` lets an
  * edit keep that length without growing it (ADR-0043).
  */
-function assertText(text: string, allowed = MAX_TEXT_LENGTH): void {
-  const limit = Math.max(MAX_TEXT_LENGTH, allowed);
+function assertText(text: string, allowed = MAX_TEXT_LENGTH, most = MAX_TEXT_LENGTH): void {
+  const limit = Math.max(most, allowed);
   if (text.length > limit) {
     throw new BoardModelError(`text exceeds ${limit} characters`);
   }
@@ -175,6 +176,9 @@ function replaceAll(doc: Y.Doc, ytext: Y.Text, text: string): void {
 }
 
 /** The map of a note, or of any other element, that holds live text. */
+/** The longest text of the object. A code block holds more than the others. */
+const limitOf = (host: Y.Map<unknown>): number => (host.get("kind") === "code" ? MAX_CODE_TEXT : MAX_TEXT_LENGTH);
+
 function textHost(doc: Y.Doc, id: string): Y.Map<unknown> {
   const element = doc.getMap<unknown>("elements").get(id);
   return element instanceof Y.Map ? (element as Y.Map<unknown>) : getNote(doc, id);
@@ -434,7 +438,7 @@ export function beginTextEdit(doc: Y.Doc, id: string): TextEdit {
       if (used) return false;
       used = true;
       const next = wellFormed(input);
-      assertText(next, text.length);
+      assertText(next, text.length, limitOf(host));
       // A deleted host leaves its root, and a rebuilt one holds another text.
       const live = notesRoot(doc).get(id) ?? doc.getMap("elements").get(id);
       if (live !== host || host.get("text") !== ytext) return false;

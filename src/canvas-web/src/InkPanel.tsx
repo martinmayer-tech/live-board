@@ -1,4 +1,3 @@
-import { STAMPS } from "board-model";
 import type { BoardEditor } from "./board-editor.ts";
 import type { InkTool, Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
@@ -34,23 +33,6 @@ export function InkPanel({ editor, tool }: { editor: BoardEditor; tool: "pen" | 
           <Swatches label="Ink colour" colours={tool === "pen" ? PAINTS.slice(1) : HIGHLIGHTS} value={looks[tool].stroke} onPick={(stroke) => editor.setInk(tool, { stroke })} />
         </>
       )}
-    </div>
-  );
-}
-
-export const STAMP_LABELS: Record<(typeof STAMPS)[number], string> = {
-  "👍": "Thumbs up", "👎": "Thumbs down", "❤️": "Heart", "🎉": "Party", "⭐": "Star", "✅": "Done", "❌": "Cross", "❓": "Question",
-  "🔥": "Fire", "💡": "Idea", "🚀": "Rocket", "👀": "Eyes", "😂": "Laugh", "😮": "Surprise", "🙏": "Thanks", "⚠️": "Warning",
-};
-
-export function StampPanel({ onPick, chosen }: { onPick: (tool: Tool) => void; chosen: Tool }) {
-  return (
-    <div className="rail-panel stamp-panel bar" role="group" aria-label="Stamps">
-      {STAMPS.map((stamp) => (
-        <button key={stamp} type="button" className="icon-button" data-testid={`stamp-${STAMP_LABELS[stamp].toLowerCase().replace(" ", "-")}`} aria-label={STAMP_LABELS[stamp]} title={STAMP_LABELS[stamp]} aria-pressed={chosen.name === "stamp" && chosen.stamp === stamp} onClick={() => onPick({ name: "stamp", stamp })}>
-          {stamp}
-        </button>
-      ))}
     </div>
   );
 }

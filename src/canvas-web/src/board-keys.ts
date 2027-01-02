@@ -32,6 +32,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   f: { name: "frame" },
   k: { name: "card" },
   b: { name: "table" },
+  x: { name: "code" },
   p: { name: "pen" },
   m: { name: "highlighter" },
   e: { name: "eraser" },
@@ -105,7 +106,7 @@ export function keyCommand(press: KeyPress, selected: number): KeyCommand | null
 export const keyHelp = (): readonly { title: string; keys: readonly (readonly [keys: string, does: string])[] }[] => [
   {
     title: "Tools",
-    keys: [["V", "Select"], ["H", "Move around"], ["N", "Sticky note"], ["T", "Text"], ["R", "Rectangle"], ["O", "Ellipse"], ["D", "Diamond"], ["L", "Connector"], ["F", "Frame"], ["K", "Task"], ["B", "Table"], ["C", "Comment"], ["P", "Pen"], ["M", "Highlighter"], ["E", "Eraser"], ["S", "Stamp"], ["Enter", "Place the object of the tool in the middle"]],
+    keys: [["V", "Select"], ["H", "Move around"], ["N", "Sticky note"], ["T", "Text"], ["R", "Rectangle"], ["O", "Ellipse"], ["D", "Diamond"], ["L", "Connector"], ["F", "Frame"], ["K", "Task"], ["B", "Table"], ["X", "Code"], ["C", "Comment"], ["P", "Pen"], ["M", "Highlighter"], ["E", "Eraser"], ["S", "Stamp"], ["Enter", "Place the object of the tool in the middle"]],
   },
   {
     title: "Find and select",
@@ -113,7 +114,7 @@ export const keyHelp = (): readonly { title: string; keys: readonly (readonly [k
   },
   {
     title: "Change",
-    keys: [["Enter", "Write in the object"], ["Tab or Enter in a table", "Write in the next cell, or the one below"], ["Tab while writing", "Add a branch, and write in it"], ["Alt + Enter while writing", "Add one more branch beside it"], ["Arrows", "Move"], ["Shift + arrows", "Move ten times as far"], ["Alt + arrows", "Change the size"], ["Ctrl + arrows", "Add a connected copy"], ["Ctrl + D", "Duplicate"], ["Ctrl + G", "Group"], ["Ctrl + Shift + G", "Ungroup"], ["] or [", "To the front or the back"], ["Delete", "Delete"], ["Ctrl + Z", "Undo"], ["Ctrl + Shift + Z", "Redo"]],
+    keys: [["Enter", "Write in the object"], ["Tab or Enter in a table", "Write in the next cell, or the one below"], ["Escape in a code block", "End the code"], ["Tab while writing", "Add a branch, and write in it"], ["Alt + Enter while writing", "Add one more branch beside it"], ["Arrows", "Move"], ["Shift + arrows", "Move ten times as far"], ["Alt + arrows", "Change the size"], ["Ctrl + arrows", "Add a connected copy"], ["Ctrl + D", "Duplicate"], ["Ctrl + G", "Group"], ["Ctrl + Shift + G", "Ungroup"], ["] or [", "To the front or the back"], ["Delete", "Delete"], ["Ctrl + Z", "Undo"], ["Ctrl + Shift + Z", "Redo"]],
   },
   { title: "View", keys: [["+ or -", "Zoom in or out"], ["0", "Back to 100%"], ["1", "Show the whole board"], ["2", "Show the selection"], ["3", "Show or hide the small map"], ["?", "Show these keys"]] },
   { title: "Talk", keys: [["/", "Say a few words, or react"]] },

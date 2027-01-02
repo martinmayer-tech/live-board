@@ -181,6 +181,7 @@ The SDK places each voice and decides who hears whom. The distances of the board
 |---|---|
 | 2 | Shows the selection |
 | P, M, E, S | Pen, highlighter, eraser, stamp |
+| X | Code block. Inside it, Enter starts a line, Tab adds two spaces, and Escape ends it |
 | V, H, N, T, L, F, R, O, D | Select, move around, note, text, connector, frame, rectangle, ellipse, diamond |
 | Control or Command with an arrow key | Adds a joined copy on that side |
 | Control or Command with Z, Shift+Z, A, C, X, V, D | Undo, redo, select all, copy, cut, paste, duplicate |
@@ -203,6 +204,11 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `note-selection` | Outline around the selection | An item is selected and not in edit mode |
 | `ink-pen`, `ink-highlighter`, `ink-eraser` | Drawing tools | A drawing tool is in use |
 | `stamp-{name}` | One stamp | The stamp panel is open |
+| `choice-search`, `icon-choices`, `emoji-choices` | The search for icons and emoji, and what it finds | The stamp panel is open |
+| `note-tools`, `notes-from-list` | The colour of the next note, and the way to a list | The note tool is in use |
+| `note-list`, `note-list-text`, `note-list-add` | The dialog that turns lines into notes | A person opened it |
+| `code-language`, `code-dark` | The language and the ground of a code block | The code panel is open |
+| `grid`, `grid-snap` | The look of the grid, and the choice to snap | The list of keys is open |
 | `guest-door`, `guest-name`, `guest-password`, `guest-enter` | The questions to a visitor of an open link | The link is in the address, and no guest token is |
 | `link-panel`, `open-link`, `save-link`, `close-link`, `copy-link`, `copy-embed` | The form for the open link | The owner opens **Share**. The embed code needs `VITE_EMBED_ORIGINS` |
 | `link-days`, `link-locked`, `link-password` | The end and password of the link | With the form |

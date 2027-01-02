@@ -87,7 +87,7 @@ textarea:focus-visible {
 }
 
 .rail-panel .icon-button,
-.shape-grid .icon-button {
+.shape-panel .icon-button {
   width: 44px;
   height: 44px;
 }
@@ -128,11 +128,6 @@ textarea:focus-visible {
 .panel-row {
   display: flex;
   gap: 2px;
-}
-
-.shape-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 44px);
 }
 
 .swatches {
@@ -468,8 +463,120 @@ textarea:focus-visible {
   font: 14px system-ui, sans-serif;
 }
 
+.scroll-panel {
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+}
+
 .stamp-panel {
-  grid-template-columns: repeat(4, 44px);
+  display: flex;
+  box-sizing: border-box;
+  width: 340px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+}
+
+.stamp-panel input {
+  height: 36px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.stamp-panel p {
+  margin: 4px;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 44px);
+}
+
+.shape-panel {
+  display: block;
+  width: 276px;
+}
+
+.shape-group {
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
+}
+
+.shape-group p {
+  grid-column: 1 / -1;
+  margin: 8px 6px 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.swatch-any {
+  box-sizing: border-box;
+  position: relative;
+  background: conic-gradient(#ff5d5d, #ffd60a, #70e000, #4cc9f0, #7c5dff, #ff5d8f, #ff5d5d);
+}
+
+.swatch-any.chosen {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.swatch-any input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch-any:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gallery.note-list {
+  height: auto;
+}
+
+.style-panel select {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.note-list textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.note-list header h2 {
+  flex: 1;
+}
+
+.note-list footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
 }
 
 .stamp-panel .icon-button {

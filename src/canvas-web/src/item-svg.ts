@@ -4,6 +4,7 @@ import type { Point } from "./camera.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk } from "./ink-line.ts";
 import { LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
+import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
 import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot } from "./note-foot.ts";
@@ -12,7 +13,7 @@ import { shapeDetails, shapeOutline } from "./shape-path.ts";
 
 /** One SVG element as plain data, so React can show it and an export can write it (ADR-0118). */
 export interface SvgNode {
-  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan" | "image" | "title";
+  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan" | "image" | "title" | "path";
   attrs: Record<string, string | number>;
   children?: SvgNode[];
   text?: string;
@@ -147,6 +148,29 @@ function inkSvg(item: ElementOf<"ink">): SvgNode[] {
   return [{ tag: "polyline", attrs: { points: pointList(line), fill: "none", stroke: item.stroke, strokeWidth: item.strokeWidth, strokeLinejoin: "round", strokeLinecap: "round", ...opacity } }];
 }
 
+function codeSvg(item: CodeItem): SvgNode[] {
+  const { lines, letter, step, height } = codeLayout(item);
+  const look = codeLook(item);
+  const children = lines.flatMap((line, i) =>
+    line.filter((run) => run.text.trim()).map((run): SvgNode => ({
+      tag: "tspan",
+      attrs: { x: round(item.x + CODE_PADDING + run.column * letter), y: round(item.y + CODE_PADDING + i * step + (step - item.fontSize) / 2 + item.fontSize * 0.8), fill: look[run.part] },
+      // A drawing folds plain spaces into one.
+      text: run.text.replaceAll(" ", "\u00a0"),
+    })),
+  );
+  return [
+    { tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: round(Math.max(item.h, height)), rx: 8, fill: look.ground, stroke: look.edge } },
+    ...(children.length ? [{ tag: "text", attrs: { fontSize: item.fontSize, fontFamily: CODE_FONT }, children } satisfies SvgNode] : []),
+  ];
+}
+
+const iconSvg = (item: ElementOf<"icon">): SvgNode => ({
+  tag: "path",
+  attrs: { d: item.path, transform: `translate(${round(item.x)} ${round(item.y)}) scale(${item.w / 24} ${item.h / 24})`, fill: "none", stroke: item.stroke, strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round" },
+  children: item.name ? [{ tag: "title", attrs: {}, text: item.name }] : [],
+});
+
 /** The address of a picture, once the page has it. */
 export type AddressOf = (picture: string) => string | undefined;
 
@@ -169,6 +193,8 @@ export function itemSvg(item: BoardItem, measure: Measure, addressOf: AddressOf 
     case "ink": return inkSvg(item);
     case "image": return imageSvg(item, addressOf);
     case "stamp": return [{ tag: "text", attrs: { x: item.x + item.w / 2, y: round(item.y + item.h * 0.78), fontSize: round(item.h * 0.8), textAnchor: "middle" }, text: item.stamp }];
+    case "code": return codeSvg(item);
+    case "icon": return [iconSvg(item)];
     case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }];
   }
 }

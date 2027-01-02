@@ -16,6 +16,9 @@ summary: "Runtime packages, the sync-server connection, and build and test tools
 | `board-model` | workspace | Reads and writes notes, reads presence, and cleans names |
 | `proximity-client` | 0.90.0, from `vendor/` | Joins the voice space of a board, and loads LiveKit on a voice join (ADR-0103) |
 | `jose` | 6.3.1 | Signs the tokens of the voice suite |
+| `lucide-static` | 1.98.0 | The build reads its icons and their words (ADR-0144) |
+| `unicode-emoji-json` | 0.9.0 | The build reads the names of emoji (ADR-0144) |
+| `emojilib` | 4.0.3 | The build reads more words for emoji (ADR-0144) |
 | `oidc-client-ts` | 3.5.0 | Signs people in through Keycloak |
 
 ## Services

@@ -48,6 +48,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - Own templates, a PDF of frames, and pictures that come along to another board (0000155 REQ-001 to REQ-003).
 - A dark page, an app that installs, and a page that opens offline (0000156 REQ-001 to REQ-003).
 - An open link with its guests, comments without the right to edit, and boards inside other sites (0000159 REQ-001 to REQ-004).
+- Shapes for diagrams, code blocks, icons, any emoji, notes from a list, and a grid to choose (0000160 REQ-001 to REQ-004).
 
 ## Out of scope
 

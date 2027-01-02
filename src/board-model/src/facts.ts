@@ -17,6 +17,8 @@ const SIZES: Partial<Record<string, { w: number; h: number }>> = {
   frame: { w: 800, h: 600 },
   stamp: { w: 48, h: 48 },
   card: { w: 240, h: 120 },
+  icon: { w: 48, h: 48 },
+  code: { w: 420, h: 180 },
 };
 const COLUMN = 160;
 const ROW = 36;

@@ -1,9 +1,10 @@
 import { ID_PATTERN, POSITION_LIMIT } from "./address.ts";
 import * as Y from "yjs";
+import { isIconPath } from "./icon-path.ts";
 import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
 import { visibleName } from "./visible-text.ts";
 import {
-  BoardModelError, COLOUR_PATTERN, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
+  BoardModelError, COLOUR_PATTERN, MAX_CODE_TEXT, MAX_TEXT_LENGTH, NOTES_ROOT, cutText, generateId, isNoteText, setTextOf, wellFormed,
 } from "./notes.ts";
 
 /** Every object on a board but a sticky note, in one Yjs root (ADR-0112). */
@@ -12,6 +13,12 @@ export const MAX_ELEMENT_SIZE = 20_000;
 export const Z_LIMIT = 1e12;
 export const SHAPES = [
   "rect", "round", "ellipse", "diamond", "triangle", "parallelogram", "hexagon", "cylinder", "document", "star", "arrow", "cloud",
+  // Since ADR-0144, in the groups of the page: basic, flowchart, process, software, and network.
+  "pentagon", "octagon", "plus", "chevron", "trapezoid", "rightTriangle", "arrowBoth", "speech", "heart", "tape",
+  "process", "manualInput", "manualStep", "delay", "display", "storedData", "internalStorage", "offPage", "documents", "cutCorner", "paperTape", "junction", "joinOr",
+  "eventMiddle", "eventEnd", "eventMessage", "eventTimer", "gatewayOnly", "gatewayAll", "gatewayAny", "noteCorner",
+  "package", "component", "cube", "person",
+  "server", "laptop", "phone", "monitor", "firewall", "router",
 ] as const;
 export type ShapeName = (typeof SHAPES)[number];
 export const ALIGNS = ["left", "center", "right"] as const;
@@ -21,9 +28,16 @@ export const ROUTES = ["elbow", "straight", "curved"] as const;
 export const LINE_HEADS = ["none", "arrow", "triangle", "circle", "diamond", "bar", "many"] as const;
 export type RouteName = (typeof ROUTES)[number];
 export type LineHead = (typeof LINE_HEADS)[number];
-/** Emoji from a fixed list, so every page can name each one in words. */
+/** The stamps at hand. A stamp may be any other emoji too (ADR-0144). */
 export const STAMPS = ["👍", "👎", "❤️", "🎉", "⭐", "✅", "❌", "❓", "🔥", "💡", "🚀", "👀", "😂", "😮", "🙏", "⚠️"] as const;
-export type Stamp = (typeof STAMPS)[number];
+/** One emoji, as the Unicode list of emoji writes it. */
+export type Stamp = string;
+const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
+export const isEmoji = (value: unknown): value is Stamp => typeof value === "string" && value.length <= 40 && EMOJI.test(value);
+/** The languages whose words a code block colours (ADR-0144). */
+export const LANGUAGES = ["text", "javascript", "typescript", "python", "java", "csharp", "cpp", "go", "rust", "php", "ruby", "sql", "html", "css", "json", "yaml", "shell"] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const MAX_CODE_LENGTH = MAX_CODE_TEXT;
 /** Where a task stands (ADR-0136). */
 export const STATUSES = ["todo", "doing", "review", "blocked", "done"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -137,7 +151,22 @@ export const KINDS = {
     strokeWidth: number(1, 100, 4),
     highlight: flag,
   },
-  stamp: { ...BOX, stamp: oneOf(STAMPS, "👍") },
+  stamp: { ...BOX, stamp: { ok: isEmoji, fallback: "👍" } as Rule<Stamp> },
+  // It holds its own lines on a grid of 24, so a page draws it without a list of icons (ADR-0144).
+  icon: {
+    ...BOX,
+    path: { ok: isIconPath } as Rule<string>,
+    name: { ok: (value) => typeof value === "string" && visibleName(value) === value, fallback: "" } as Rule<string>,
+    stroke: colour("#1f2328"),
+    link: reference,
+  },
+  code: {
+    ...BOX,
+    text: { ok: (value) => typeof value === "string" && value.length <= MAX_CODE_LENGTH, fallback: "", live: MAX_CODE_LENGTH } as Rule<string>,
+    language: oneOf(LANGUAGES, "text"),
+    dark: flag,
+    fontSize: number(6, 400, 14),
+  },
   image: {
     ...BOX,
     picture: { ok: (value) => typeof value === "string" && PICTURE_PATTERN.test(value) } as Rule<string>,
@@ -172,7 +201,7 @@ type ValueOf<R> = R extends Rule<infer T> ? T : never;
 type FieldsOf<K extends ElementKind> = { -readonly [F in keyof (typeof KINDS)[K]]: ValueOf<(typeof KINDS)[K][F]> };
 export type ElementOf<K extends ElementKind> = { id: string; kind: K } & FieldsOf<K>;
 export type BoardElement = { [K in ElementKind]: ElementOf<K> }[ElementKind];
-type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY" | "points" | "picture";
+type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY" | "points" | "picture" | "path";
 type NewOf<K extends ElementKind> = { kind: K; id?: string } & Pick<ElementOf<K>, RequiredField & keyof FieldsOf<K>> & Partial<FieldsOf<K>>;
 export type NewElement = { [K in ElementKind]: NewOf<K> }[ElementKind];
 
