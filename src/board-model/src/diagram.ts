@@ -1,174 +1,73 @@
-import { MAX_DIAGRAM_LINKS, MAX_DIAGRAM_NODES, layOutBoxes, type Direction } from "./diagram-layout.ts";
-import type { Placed, Route } from "./diagram-routes.ts";
-import type { ShapeName } from "./elements.ts";
+import { readClasses, readEntities, readParts, readStates, isPart } from "./diagram-boxes.ts";
+import { isFlowHeader, readFlow } from "./diagram-flow.ts";
+import { drawGraph, type Diagram, type Graph, type Problem } from "./diagram-graph.ts";
+import { MAX_DIAGRAM_LINKS, MAX_DIAGRAM_NODES } from "./diagram-layout.ts";
+import { linesOf } from "./diagram-lines.ts";
+import { isSequenceLine, readSequence } from "./diagram-sequence.ts";
+import { readMermaidTree, readPlantTree } from "./diagram-tree.ts";
+import { moveBends } from "./bends.ts";
 import type { ItemPatch } from "./items.ts";
 
 /** The most text and boxes of one diagram. Past them, a person can't read it either. */
 export const MAX_DIAGRAM_TEXT = 20_000;
 export { MAX_DIAGRAM_LINKS, MAX_DIAGRAM_NODES };
+export type { Diagram };
 
-interface Node {
-  id: string;
-  text: string;
-  shape: ShapeName;
-}
-interface Link {
-  from: string;
-  to: string;
-  text: string;
-  dashed: boolean;
-  thick: boolean;
-  heads: [string, string];
-}
-interface Graph {
-  direction: Direction;
-  nodes: Map<string, Node>;
-  links: Link[];
-}
-/** New objects for `addFacts`, or what stops the text from being a diagram. */
-export type Diagram = { items: ItemPatch[]; w: number; h: number } | { problem: string };
+const MERMAID = /^(?:sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|mindmap)$/;
+const PLANT = /^@start(uml|mindmap)\b/i;
 
-const HEADER = /^(?:flowchart|graph)(?:\s+(TB|TD|BT|LR|RL))?$/i;
-const DIRECTIONS: Record<string, Direction> = { TB: "down", TD: "down", BT: "up", LR: "right", RL: "left" };
-/** Lines that style or group a flowchart. The boxes and links mean the same without them. */
-const IGNORED = /^(?:classDef|class|style|linkStyle|click|direction|subgraph)\s|^(?:end|subgraph)$/;
-/** A decision and a store stand out from the steps. */
-const FILLS: Partial<Record<ShapeName, string>> = { diamond: "#ffe58a", cylinder: "#b5d6ff" };
-/** The brackets around the words of a box, longest first. */
-const BRACKETS: readonly [string, string, ShapeName][] = [
-  ["([", "])", "round"], ["[[", "]]", "rect"], ["[(", ")]", "cylinder"], ["((", "))", "ellipse"], ["{{", "}}", "hexagon"],
-  ["[/", "/]", "parallelogram"], ["[", "]", "rect"], ["(", ")", "round"], ["{", "}", "diamond"],
-];
-const NAME = /^[\p{L}\p{N}_]+(?:[-.][\p{L}\p{N}_]+)*/u;
-const ARROW = /^(<?)(?:-\.+->|={2,}>|-{1,}>|→|-{2,}[xo](?=[\s|])|-\.+-|={3,}|-{3,})/;
-const WORDED = /^(<?)(--|==|-\.)\s*([^|]+?)\s*(?:-{2,}|={2,}|\.+-)(>?)/;
+/** Mermaid text may start with settings, which change only its looks. */
+const plainText = (text: string): string => text.replace(/^\ufeff/, "").replace(/^\s*---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n)/, (head) => "\n".repeat(head.split("\n").length - 1)).replace(/%%\{[\s\S]*?\}%%/g, (head) => "\n".repeat(head.split("\n").length - 1));
 
-/** True for text that says it is a flowchart. */
+const firstLine = (text: string): string => linesOf(plainText(text)).find((line) => !line.text.startsWith("%%"))?.text.split(";")[0]?.trim() ?? "";
+
+/** True for text that says it is a diagram. */
 export function isDiagramText(text: string): boolean {
-  return HEADER.test(statements(text)[0]?.text ?? "");
+  const first = firstLine(text);
+  return isFlowHeader(first) || MERMAID.test(first) || PLANT.test(first);
 }
 
-function statements(text: string): { text: string; line: number }[] {
-  return text.split(/\r\n|\r|\n/).flatMap((line, i) =>
-    line.replace(/%%.*$/, "").split(";").map((part) => ({ text: part.trim(), line: i + 1 })).filter((part) => part.text !== ""),
-  );
+/** PlantUML names no kind, so the lines decide. Comments between `/'` and `'/` leave blank lines. */
+function readPlant(whole: string): Diagram | Graph | Problem {
+  const text = whole.replace(/\/'[\s\S]*?'\//g, (part) => "\n".repeat(part.split("\n").length - 1));
+  const all = linesOf(text);
+  const start = all.findIndex((line) => PLANT.test(line.text));
+  const end = all.findIndex((line) => /^@end/i.test(line.text));
+  const lines = all.slice(start + 1, end < 0 ? undefined : end);
+  if (/mindmap/i.test(all[start]?.text ?? "")) return readPlantTree(text.split(/\r\n|\r|\n/).map((line) => (/^\s*@/.test(line) ? "" : line)));
+  const some = (test: (line: string) => boolean) => lines.some((line) => test(line.text));
+  if (some((line) => /^(?:abstract\s|class\s|interface\s.*\{|enum\s)/i.test(line) || /(?:<\|[-.]|[-.]\|>)/.test(line))) return readClasses(lines);
+  if (some((line) => /^state\s/i.test(line) || line.includes("[*]"))) return readStates(lines, true);
+  if (some(isSequenceLine)) return readSequence(lines);
+  // An actor appears in sequences and use cases. Only the second kind has other parts.
+  if (some((line) => isPart(line) && !/^(?:actor|database|entity|queue|control|boundary|collections)\b/i.test(line)) || some((line) => /^(?:\[[^\]*]+\]|\([^)]+\))\s*[-.]|[-.]>?\s*(?:\[[^\]*]+\]|\([^)]+\))/.test(line))) return readParts(lines);
+  return readSequence(lines);
 }
 
-const words = (text: string): string => text.trim().replace(/^"(.*)"$/s, "$1").replace(/<br\s*\/?>/gi, "\n").trim();
-
-/** Reads boxes and links from one statement, such as `a[Start] --> b & c`. */
-class Reader {
-  private rest: string;
-  private readonly graph: Graph;
-
-  constructor(text: string, graph: Graph) {
-    this.rest = text;
-    this.graph = graph;
-  }
-
-  read(): boolean {
-    let before = this.boxes();
-    if (!before) return false;
-    while (this.rest) {
-      const link = this.link();
-      const next = link && this.boxes();
-      if (!link || !next) return false;
-      for (const from of before) for (const to of next) this.graph.links.push({ ...link, from, to });
-      before = next;
-    }
-    return true;
-  }
-
-  private take(length: number): void {
-    this.rest = this.rest.slice(length).trimStart();
-  }
-
-  private boxes(): string[] | undefined {
-    const ids: string[] = [];
-    for (;;) {
-      const id = this.box();
-      if (id === undefined) return undefined;
-      ids.push(id);
-      if (!this.rest.startsWith("&")) return ids;
-      this.take(1);
-    }
-  }
-
-  private box(): string | undefined {
-    const id = NAME.exec(this.rest)?.[0];
-    if (!id) return undefined;
-    this.rest = this.rest.slice(id.length);
-    const bracket = BRACKETS.find(([open]) => this.rest.startsWith(open));
-    const known = this.graph.nodes.get(id);
-    if (!known) this.graph.nodes.set(id, { id, text: id, shape: "rect" });
-    if (bracket) {
-      const [open, close, shape] = bracket;
-      const quoted = this.rest.startsWith('"', open.length) ? this.rest.indexOf('"', open.length + 1) : open.length;
-      const end = this.rest.indexOf(close, quoted);
-      if (quoted < 0 || end < 0) return undefined;
-      this.graph.nodes.set(id, { id, text: words(this.rest.slice(open.length, end)), shape });
-      this.rest = this.rest.slice(end + close.length);
-    }
-    this.take(/^:::[\w-]+/.exec(this.rest)?.[0].length ?? 0);
-    return id;
-  }
-
-  private link(): Omit<Link, "from" | "to"> | undefined {
-    const plain = ARROW.exec(this.rest);
-    const match = plain ?? WORDED.exec(this.rest);
-    if (!match) return undefined;
-    const [line, back] = match as unknown as [string, string];
-    this.take(line.length);
-    let text = plain ? "" : words(match[3] as string);
-    const label = /^\|([^|]*)\|/.exec(this.rest);
-    if (label) {
-      text = words(label[1] as string);
-      this.take(label[0].length);
-    }
-    const head = { ">": "arrow", "→": "arrow", x: "bar", o: "circle" }[line.at(-1) as string] ?? "none";
-    return { text, dashed: /^<?-\./.test(line), thick: /^<?==/.test(line), heads: [back ? "arrow" : "none", head] };
-  }
-}
-
-function readGraph(text: string): Graph | { problem: string } {
+function read(text: string): Diagram | Graph | Problem {
   if (text.length > MAX_DIAGRAM_TEXT) return { problem: `a diagram holds at most ${MAX_DIAGRAM_TEXT} characters` };
-  const lines = statements(text);
-  const header = HEADER.exec(lines[0]?.text ?? "");
-  const graph: Graph = { direction: DIRECTIONS[(header?.[1] ?? "TD").toUpperCase()] as Direction, nodes: new Map(), links: [] };
-  for (const { text: statement, line } of header ? lines.slice(1) : lines) {
-    if (IGNORED.test(statement)) continue;
-    if (!new Reader(statement, graph).read()) return { problem: `line ${line} is not a box or a link` };
-    if (graph.nodes.size > MAX_DIAGRAM_NODES || graph.links.length > MAX_DIAGRAM_LINKS) {
-      return { problem: `a diagram holds at most ${MAX_DIAGRAM_NODES} boxes and ${MAX_DIAGRAM_LINKS} links` };
-    }
-  }
-  return graph.nodes.size ? graph : { problem: "the text holds no box" };
+  const first = firstLine(text);
+  if (PLANT.test(first)) return readPlant(text);
+  const body = plainText(text);
+  if (!MERMAID.test(first)) return readFlow(body);
+  if (first === "mindmap") return readMermaidTree(body.slice(body.indexOf("mindmap") + "mindmap".length).split(/\r\n|\r|\n/));
+  const lines = linesOf(body).map((line) => ({ ...line, text: line.text.replace(/\s*%%.*$/, "") })).filter((line) => line.text !== "");
+  const rest = lines.slice(lines.findIndex((line) => line.text === first) + 1);
+  if (first === "sequenceDiagram") return readSequence(rest, true);
+  return first === "erDiagram" ? readEntities(rest) : first.startsWith("class") ? readClasses(rest) : readStates(rest, false);
 }
 
-const LETTER = 8.5;
-const LINE = 22;
-
-function sizeOf({ text, shape }: Node): { w: number; h: number } {
-  const lines = text.split("\n");
-  const longest = Math.max(...lines.map((line) => line.length)) * LETTER;
-  const width = Math.min(240, Math.max(96, longest));
-  const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * LETTER) / width)), 0);
-  // A slanted outline leaves less room for words.
-  const [wide, high] = shape === "diamond" ? [1.6, 1.7] : shape === "ellipse" || shape === "hexagon" || shape === "parallelogram" ? [1.35, 1.25] : [1, 1];
-  const round = (value: number) => Math.ceil(value / 20) * 20;
-  return { w: round((width + 32) * wide), h: round((rows * LINE + 32) * high) };
-}
-
-/** Turns a flowchart in Mermaid text into boxes and links, with its top left corner at 0, 0 (ADR-0122). */
+/** Turns Mermaid or PlantUML text into objects, with the top left corner at 0, 0 (ADR-0122, ADR-0151). */
 export function diagramFromText(text: string): Diagram {
-  const graph = readGraph(text);
-  if ("problem" in graph) return graph;
-  const { places, routes, w, h } = layOutBoxes(new Map([...graph.nodes].map(([id, node]) => [id, { ...sizeOf(node), shape: node.shape }])), graph.links, graph.direction);
-  const names = new Map([...graph.nodes.keys()].map((id, i) => [id, `box${i}`]));
-  const boxes = [...graph.nodes].map(([id, node]): ItemPatch => ({ id: names.get(id), kind: "shape", text: node.text, fill: FILLS[node.shape] ?? "#ffffff", ...(places.get(id) as Placed) }));
-  const lines = graph.links.map(({ from, to, text: label, dashed, thick, heads }, i): ItemPatch => {
-    const { startSide, endSide } = routes[i] as Route;
-    return { kind: "connector", from: names.get(from), to: names.get(to), fromSide: startSide, toSide: endSide, text: label, dashed, strokeWidth: thick ? 4 : 2, startHead: heads[0], endHead: heads[1] };
-  });
-  return { items: [...boxes, ...lines], w, h };
+  const found = read(text);
+  return "nodes" in found ? drawGraph(found) : found;
+}
+
+/** The objects of a diagram at another place. */
+export function moveDiagram(items: readonly ItemPatch[], dx: number, dy: number): ItemPatch[] {
+  const along = (item: ItemPatch, field: string, by: number): ItemPatch => (typeof item[field] === "number" ? { [field]: item[field] + by } : {});
+  return items.map((item) => ({
+    ...item, ...along(item, "x", dx), ...along(item, "y", dy), ...along(item, "fromX", dx), ...along(item, "fromY", dy), ...along(item, "toX", dx), ...along(item, "toY", dy),
+    ...(typeof item.bends === "string" ? { bends: moveBends(item.bends, dx, dy) } : {}),
+  }));
 }

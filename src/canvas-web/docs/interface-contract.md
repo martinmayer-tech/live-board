@@ -220,6 +220,12 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `plan-side`, `plan-show` | The chosen tasks, and the way to them on the board | A writer chose a task in the plan |
 | `plan-bar`, `grip-start`, `grip-end` | A task on the timeline, and its two ends | The timeline shows |
 | `poll-effort` | The button that gives the task the points of the poll | A poll about a task ended |
+| `bend`, `bend-new` | A bend of a line, and a place to pull out a new one | A writer chose one line |
+| `jumps`, `no-bends` | The choice to jump over lines, and the way to take out all bends | The panel of a line is open |
+| `style-lanes`, `lane-name`, `lane-add`, `lanes-down` | The panel of lanes, a name, a new lane, and the way of the lanes | A writer chose one frame |
+| `layers`, `layers-panel`, `layer` | The way into the layers, the panel, and one layer | The board is open |
+| `layer-new`, `layer-add`, `layer-hide`, `layer-lock`, `layer-take`, `layer-none` | A new layer, its switches, and the way in and out for the selection | The panel of layers is open |
+| `diagram-examples` | One example for each kind of diagram | The diagram window is open |
 | `part-{name}` | One part of the session panel: `timer`, `writing`, `vote`, `view`, `poll`, `turns`, `groups`, or `music` | The session panel is open |
 | `poll`, `poll-count`, `poll-result`, `poll-range` | The question, how many people answered, and the result | A poll runs or ended |
 | `turns`, `room`, `music`, `nameless-note` | The pills of turns, of the group, of music, and of hidden names | The activity runs |
@@ -262,7 +268,7 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `own-templates`, `own-template`, `template-remove`, `template-remove-yes` | The templates of the person | The gallery is open and the person has some |
 | `copy-board` | Copies the board to a new one | The menu for files is open |
 | `view-only` | The words "View only" | The person is a viewer |
-| `diagram-open`, `diagram-dialog`, `diagram-text`, `diagram-add` | A flowchart from text | The gallery of a board is open |
+| `diagram-open`, `diagram-dialog`, `diagram-text`, `diagram-add` | A diagram from text | The gallery of a board is open |
 | `lay-down`, `lay-right`, `lay-map` | A layout for joined boxes | The arrange panel is open, and a connector joins two of the boxes |
 | `sort-notes` | The orders that the chosen notes can take | The arrange panel is open for two notes or more |
 | `keys`, `key-list` | The list of keys | A board is open |

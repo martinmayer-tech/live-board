@@ -50,6 +50,8 @@ export interface Note {
   author?: string;
   /** The accounts of the people whom the text names, with a space between them (ADR-0148). */
   named?: string;
+  /** The id of its layer. Absent without one. */
+  layer?: string;
 }
 
 export interface NewNote {
@@ -69,6 +71,8 @@ export interface NewNote {
   tags?: string;
   author?: string;
   named?: string;
+  /** The id of its layer. Absent without one. */
+  layer?: string;
 }
 
 /** Up to 10 accounts with a space between them. */
@@ -84,6 +88,7 @@ export const EXTRAS = {
   fontSize: { ok: (value: unknown) => isFiniteNumber(value) && value >= 6 && value <= 400, fallback: 14 },
   tags: { ok: (value: unknown) => typeof value === "string" && joinTags(tagsOf(value)) === value, fallback: "" },
   author: { ok: (value: unknown) => typeof value === "string" && visibleName(value) === value, fallback: "" },
+  layer: { ok: (value: unknown) => value === "" || (typeof value === "string" && ID_PATTERN.test(value)), fallback: "" },
   named: { ok: isAccounts, fallback: "" },
 } as const;
 export const EXTRA_FIELDS = Object.keys(EXTRAS) as (keyof typeof EXTRAS)[];

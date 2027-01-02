@@ -1,7 +1,9 @@
 import * as Y from "yjs";
 import { ARRANGE, KINDS, Z_LIMIT, createElement, elementsRoot, isElementKind, listElements, readElement, rulesOf, writeFields } from "./elements.ts";
 import type { BoardElement, ElementOf, NewElement, Rule } from "./elements.ts";
+import { moveBends } from "./bends.ts";
 import { settleThreads } from "./comments.ts";
+import { withHops } from "./hops.ts";
 import { resolveConnector, type ConnectorItem, type Target } from "./connect.ts";
 import { NOTES_ROOT, NOTE_RULES, createNote, generateId, listNotes, readNote } from "./notes.ts";
 import type { Note } from "./notes.ts";
@@ -20,7 +22,7 @@ export const NOTE_FIELDS: ReadonlyMap<string, Rule<unknown>> = new Map<string, R
 ]);
 
 export function noteItem(note: Note): NoteItem {
-  return { kind: "note", z: 0, group: "", locked: false, by: "", named: "", fontSize: 14, tags: "", author: "", ...note };
+  return { kind: "note", z: 0, group: "", locked: false, by: "", layer: "", named: "", fontSize: 14, tags: "", author: "", ...note };
 }
 
 /** Back to front. Frames lie behind everything else. Items at the same height keep the order of their ids, so every page draws alike. */
@@ -36,7 +38,7 @@ export function listItems(doc: Y.Doc): BoardItem[] {
   for (const element of elements) if (element.kind !== "connector") boxes.push(element);
   const targets = new Map<string, Target>(boxes.map((box) => [box.id, box]));
   const lines = elements.flatMap((element) => (element.kind === "connector" ? [resolveConnector(element, targets)] : []));
-  return [...boxes, ...lines].sort(byDepth);
+  return [...boxes, ...withHops(lines.sort(byDepth))].sort(byDepth);
 }
 
 /** The stored map of an item of either root. */
@@ -108,12 +110,13 @@ function lostLink(item: BoardItem, gone: ReadonlySet<string>): [string, ItemPatc
   return "link" in item && gone.has(item.link) ? [[item.id, { link: "" }]] : [];
 }
 
-/** The patch that moves an item. Only the loose ends of a connector move, since the others follow their objects. */
+/** The patch that moves an item. Only the loose ends and the bends of a connector move, since the others follow their objects. */
 export function movePatch(item: BoardItem, dx: number, dy: number): ItemPatch {
   if (item.kind !== "connector") return { x: item.x + dx, y: item.y + dy };
   return {
     ...(item.from ? {} : { fromX: item.fromX + dx, fromY: item.fromY + dy }),
     ...(item.to ? {} : { toX: item.toX + dx, toY: item.toY + dy }),
+    ...(item.bends ? { bends: moveBends(item.bends, dx, dy) } : {}),
   };
 }
 

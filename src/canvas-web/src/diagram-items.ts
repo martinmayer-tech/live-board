@@ -1,13 +1,19 @@
-import { addFacts, diagramFromText, listItems, type BoardItem } from "board-model";
+import { addFacts, diagramFromText, listItems, type BoardItem, type ItemPatch } from "board-model";
 import * as Y from "yjs";
 
-/** The objects of a flowchart in Mermaid text, or what stops the text from being one (ADR-0122). */
+/** New objects as a board would hold them, for a drawing of them or a paste. */
+export function boardItems(patches: readonly ItemPatch[]): BoardItem[] {
+  const scratch = new Y.Doc();
+  try {
+    addFacts(scratch, patches);
+    return listItems(scratch);
+  } finally {
+    scratch.destroy();
+  }
+}
+
+/** The objects of a diagram in Mermaid or PlantUML text, or what stops the text from being one (ADR-0122, ADR-0151). */
 export function diagramItems(text: string): { items: BoardItem[] } | { problem: string } {
   const diagram = diagramFromText(text);
-  if ("problem" in diagram) return diagram;
-  const scratch = new Y.Doc();
-  addFacts(scratch, diagram.items);
-  const items = listItems(scratch);
-  scratch.destroy();
-  return { items };
+  return "problem" in diagram ? diagram : { items: boardItems(diagram.items) };
 }

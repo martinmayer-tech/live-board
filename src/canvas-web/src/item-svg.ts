@@ -3,8 +3,11 @@ import { NOTE_PADDING } from "./board-input.ts";
 import type { Point } from "./camera.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk } from "./ink-line.ts";
-import { LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
+import { labelRoom } from "./item-shape.ts";
+import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
+import { classLayout } from "./class-box.ts";
+import { LANE_EDGE, LANE_FONT, LANE_TINT, laneLabels } from "./lane-layout.ts";
 import { docGround, layoutDoc, type DocItem } from "./doc-layout.ts";
 import { CHIP_ALPHA, CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
@@ -125,8 +128,31 @@ function shapeSvg(item: ElementOf<"shape">, measure: Measure): SvgNode[] {
   return [
     { tag: "polygon", attrs: { points: at(shapeOutline(item.shape, item.w, item.h)), fill: paint(item.fill), ...stroke } },
     ...shapeDetails(item.shape, item.w, item.h).map((line): SvgNode => ({ tag: "polyline", attrs: { points: at(line), fill: "none", ...stroke } })),
-    ...letters(item, inset(item, LABEL_PADDING), measure, true),
+    ...(item.shape === "classBox" ? classSvg(item, measure, stroke) : letters(item, { ...inset(item, LABEL_PADDING), ...labelRoom(item, item.y) }, measure, true)),
   ];
+}
+
+function classSvg(item: ElementOf<"shape">, measure: Measure, stroke: SvgNode["attrs"]): SvgNode[] {
+  const { parts, rules, step } = classLayout(item, measure);
+  return [
+    ...rules.map((y): SvgNode => ({ tag: "polyline", attrs: { points: pointList([{ x: item.x, y: item.y + y }, { x: item.x + item.w, y: item.y + y }]), fill: "none", ...stroke } })),
+    ...parts.map(({ lines, y, bold, middle }): SvgNode => ({
+      tag: "text",
+      attrs: { fontSize: item.fontSize, fill: item.textColour, textAnchor: middle ? "middle" : "start", ...(bold ? { fontWeight: 700 } : {}) },
+      children: lines.map((text, i): SvgNode => ({ tag: "tspan", text, attrs: { x: round(middle ? item.x + item.w / 2 : item.x + LABEL_PADDING), y: round(item.y + y + i * step + (step - item.fontSize) / 2 + item.fontSize * 0.8) } })),
+    })),
+  ];
+}
+
+function lanesSvg(item: ElementOf<"frame">, measure: Measure): SvgNode[] {
+  return laneLabels(item, measure).flatMap(({ x, y, w, h, head, label, cx, cy, upright }): SvgNode[] => {
+    const at = { x: round(cx), y: round(cy + LANE_FONT * 0.35) };
+    return [
+      { tag: "rect", attrs: { x: round(head.x), y: round(head.y), width: round(head.w), height: round(head.h), fill: "#1a1a1a", fillOpacity: LANE_TINT } },
+      { tag: "rect", attrs: { x: round(x), y: round(y), width: round(w), height: round(h), fill: "none", stroke: "#1a1a1a", strokeOpacity: LANE_EDGE } },
+      ...(label ? [{ tag: "text", text: label, attrs: { ...at, fontSize: LANE_FONT, fontWeight: 700, fill: FRAME_TITLE_COLOUR, textAnchor: "middle", ...(upright ? { transform: `rotate(-90 ${round(cx)} ${round(cy)})` } : {}) } } satisfies SvgNode] : []),
+    ];
+  });
 }
 
 function connectorSvg(item: Extract<BoardItem, { kind: "connector" }>, measure: Measure): SvgNode[] {
@@ -140,7 +166,7 @@ function connectorSvg(item: Extract<BoardItem, { kind: "connector" }>, measure: 
   const h = (rich?.lines.length ?? lines.length) * item.fontSize * LINE_HEIGHT;
   return [
     { tag: "polyline", attrs: { points: pointList(line), fill: "none", ...stroke, ...(item.dashed ? { strokeDasharray: `8 ${6 + item.strokeWidth}` } : {}) } },
-    ...heads.map(({ points, closed }): SvgNode => ({ tag: closed ? "polygon" : "polyline", attrs: { points: pointList(points), fill: closed ? item.stroke : "none", ...stroke } })),
+    ...heads.map(({ points, closed, hollow }): SvgNode => ({ tag: closed ? "polygon" : "polyline", attrs: { points: pointList(points), fill: hollow ? BOARD_COLOUR : closed ? item.stroke : "none", ...stroke } })),
     ...(label ? [{ tag: "rect", attrs: { x: round(middle.x - w / 2), y: round(middle.y - h / 2), width: round(w), height: round(h), rx: 4, fill: BOARD_COLOUR } } satisfies SvgNode, label] : []),
   ];
 }
@@ -227,6 +253,6 @@ export function itemSvg(item: BoardItem, measure: Measure, addressOf: AddressOf 
     case "code": return codeSvg(item);
     case "doc": return docSvg(item, measure);
     case "icon": return [iconSvg(item)];
-    case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }];
+    case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }, ...lanesSvg(item, measure)];
   }
 }

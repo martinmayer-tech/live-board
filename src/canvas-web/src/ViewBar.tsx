@@ -34,6 +34,9 @@ export function ViewBar({ editor, stage, ...files }: ShareProps & { stage?: Stag
       <button type="button" className="icon-button" data-testid="map" aria-label="Small map" aria-pressed={map} title="Small map (3)" onClick={() => editor.showMap(!map)}>
         <Icon name="map" />
       </button>
+      <button type="button" className="icon-button wide-only" data-testid="layers" aria-label="Layers" aria-expanded={panel === "layers"} title="Layers" onClick={() => editor.showPanel(panel === "layers" ? null : "layers")}>
+        <Icon name="layers" />
+      </button>
       <button type="button" className="icon-button wide-only" aria-label="Zoom out" title="Zoom out (-)" onClick={() => editor.zoomBy(-2)}>
         <Icon name="minus" />
       </button>

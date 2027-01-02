@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, MAX_TAGS, POSITION_LIMIT, AGENT_KINDS, LANGUAGES, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DOC_TEXT, MAX_EFFORT, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, STATUSES, diagramFromText, fieldsOfKind } from "board-model";
+import { ID_PATTERN, MAX_DELETES_PER_CALL, MAX_ITEMS_PER_CALL, MAX_TAGS, POSITION_LIMIT, AGENT_KINDS, LANGUAGES, LINE_HEADS, MAX_COMMENT_LENGTH, MAX_DOC_TEXT, MAX_EFFORT, MAX_DIAGRAM_TEXT, ROUTES, SHAPES, STAMPS, STATUSES, MAX_BENDS, MAX_LANES, diagramFromText, fieldsOfKind, moveDiagram } from "board-model";
 import * as z from "zod";
 import type { BoardClient, Item, ItemFields } from "./board-client.ts";
 import { boardId, refused, type ToolResult } from "./results.ts";
@@ -20,7 +20,9 @@ text may hold **bold**, *italic*, lists whose lines start with "- " or "1. ", an
 cells of a table holds its words, with a tab between cells and a new line between rows. The first row is a head unless header is false. columns holds the shares of the width, such as 1,2,1.
 A code block holds its words in text, without marks around them. Its language is one of ${LANGUAGES.join(", ")}. An icon holds the lines of an SVG path on a grid of 24 by 24 in path, and says what it shows in name.
 A doc is a page of Markdown in text, up to ${MAX_DOC_TEXT.toLocaleString("en")} characters: headings, lists, tasks such as "- [ ] call Ada", tables, quotes, and code. Use it for a report or a brief, and change a part of it by sending the whole text again.
-A card is a task: status is one of ${STATUSES.join(", ")}, person is a name, and start and due are its first and last day, such as 2026-12-31. effort is a number of points from 0 to ${MAX_EFFORT}. steps holds one step on each line, such as "- [x] call Ada". A connector with an arrow from one card to another says that the second waits for the first. A frame named after a status is a column for its cards.`;
+A card is a task: status is one of ${STATUSES.join(", ")}, person is a name, and start and due are its first and last day, such as 2026-12-31. effort is a number of points from 0 to ${MAX_EFFORT}. steps holds one step on each line, such as "- [x] call Ada". A connector with an arrow from one card to another says that the second waits for the first. A frame named after a status is a column for its cards.
+bends of a connector holds up to ${MAX_BENDS} places that the line goes through, such as "200,80 200,160", and jumps draws an arch where it crosses other lines. lanes of a frame holds up to ${MAX_LANES} names, one on each line, and laneWay is rows or columns. laneSizes holds their shares, such as 1,2.
+A shape classBox holds the name of a class, and a line of "--" starts each next part. layer names a layer that people made, by its id. An object of a locked layer doesn't change.`;
 
 /** Registers the tools for every object of a board, its comments, and diagrams (ADR-0122). */
 export function registerItemTools(server: McpServer, client: BoardClient, run: (call: () => Promise<unknown>) => Promise<ToolResult>): void {
@@ -85,7 +87,8 @@ export function registerItemTools(server: McpServer, client: BoardClient, run: (
     "draw_diagram",
     {
       description:
-        "Draw a flowchart from Mermaid text, such as `flowchart TD` and then lines like `a[Start] --> b{Ready?}` and `b -->|Yes| c[Ship]`. " +
+        "Draw a diagram from Mermaid or PlantUML text, such as `flowchart TD` and then lines like `a[Start] --> b{Ready?}` and `b -->|Yes| c[Ship]`. " +
+        "Mermaid text may hold a flowchart, sequence, class, state, or entity diagram, or a mind map. PlantUML text between @startuml and @enduml may hold a sequence, class, state, component, or use case diagram, and @startmindmap starts a mind map. " +
         "The layout is automatic. Without x and y, it goes to the right of everything on the board. Needs a write token.",
       inputSchema: { boardId, text: z.string().min(1).max(MAX_DIAGRAM_TEXT), x: place.optional(), y: place.optional() },
     },
@@ -95,8 +98,7 @@ export function registerItemTools(server: McpServer, client: BoardClient, run: (
       if ((x === undefined) !== (y === undefined)) return Promise.resolve(refused("x-and-y-together"));
       return run(async () => {
         const at = x !== undefined && y !== undefined ? { x, y } : freePlace((await client.listItems(boardId)).items);
-        const items = (diagram.items as ItemFields[]).map((item) => (item.kind === "connector" ? item : { ...item, x: (item.x as number) + at.x, y: (item.y as number) + at.y }));
-        const added = await client.addItems(boardId, items);
+        const added = await client.addItems(boardId, moveDiagram(diagram.items, at.x, at.y) as ItemFields[]);
         return { ...at, w: diagram.w, h: diagram.h, items: added };
       });
     },

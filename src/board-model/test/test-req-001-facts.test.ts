@@ -96,7 +96,7 @@ describe("req-001-facts: objects as an agent reads and writes them", () => {
 
   it("AC-1: the kinds and their fields leave out what the server sets", () => {
     expect(AGENT_KINDS).toEqual(["note", "shape", "text", "table", "card", "frame", "ink", "stamp", "icon", "code", "doc", "connector"]);
-    expect(fieldsOfKind("stamp")).toEqual(["x", "y", "w", "h", "group", "locked", "stamp"]);
+    expect(fieldsOfKind("stamp")).toEqual(["x", "y", "w", "h", "group", "locked", "layer", "stamp"]);
     expect(fieldsOfKind("note")).toContain("colour");
     const doc = new Y.Doc();
     const id = addItem(doc, note as never);

@@ -36,7 +36,10 @@ export type { Cursor, Presence, PresenceUser, Reaction, View } from "./presence.
 export { MAX_TITLE_LENGTH, META_ROOT, readTitle, setTitle } from "./title.ts";
 export { RETIRED_KEY, holdsRetired, historyRatio, rebuildBoard, restoreItems, reapplyNotes, retiredClocks } from "./history.ts";
 export { BOARD_FORMAT, MAX_IMPORT_ITEMS, itemsFromJson, itemsToJson, picturesFromJson } from "./exchange.ts";
-export { anchorOf, connectorPoints, middleOf, sideToward } from "./connect.ts";
+export { anchorOf, connectorPoints, middleOf, sideToward, stretchMiddles } from "./connect.ts";
+export { MAX_BENDS, bendsOf, joinBends } from "./bends.ts";
+export { LANE_HEAD, MAX_LANES, MAX_LANE_NAME, joinLanes, laneNames, lanesOf, type Lane } from "./lanes.ts";
+export { LAYERS_ROOT, MAX_LAYERS, addLayer, changeLayer, deleteLayer, listLayers, onLayers, type Layer } from "./layers.ts";
 export {
   BALLOTS_ROOT, MAX_DOTS, SESSION_ROOT, authorMark, castVote, clearTimer, clearVote, closeVote, isPrivate, pauseTimer, readBallots, readSession, runTimer, setLeader,
   setPrivate, startVote, timeLeft, totalVotes, votesOf, setTalk,
@@ -69,7 +72,7 @@ export { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_TABLE_TEXT, cellsOf, columnShare
 export { beginCellEdit, cellAt, deleteColumn, deleteRow, insertColumn, insertRow } from "./table.ts";
 export { layOutBoxes } from "./diagram-layout.ts";
 export type { Direction, Joint } from "./diagram-layout.ts";
-export { MAX_DIAGRAM_NODES, MAX_DIAGRAM_TEXT, diagramFromText, isDiagramText } from "./diagram.ts";
+export { MAX_DIAGRAM_NODES, MAX_DIAGRAM_TEXT, diagramFromText, isDiagramText, moveDiagram } from "./diagram.ts";
 export type { Diagram } from "./diagram.ts";
 export { MAX_NAME_LENGTH, visibleName } from "./visible-text.ts";
 export { MAX_EFFORT, MAX_STEPS, MAX_STEP_LENGTH, clashes, daysOf, joinSteps, stepsOf, taskLinks, taskTitle } from "./tasks.ts";

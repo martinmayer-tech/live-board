@@ -78,3 +78,5 @@ For 0000164, `test/test-req-002-named.test.ts` covers the field `named` and `rea
 For 0000165, `test/test-req-001-documents.test.ts` covers the reader of Markdown, its speed on hostile text, and the live text.
 
 For 0000166, `test/test-req-001-plans.test.ts` covers the fields of a task, the steps, the order, and the estimate.
+
+For 0000167, `test/test-req-001-shaped-lines.test.ts` covers bends and jumps, and `test/test-req-002-lanes-and-layers.test.ts` covers lanes and layers. `test/test-req-003-diagram-languages.test.ts` covers the diagram languages, their errors, and their limits.

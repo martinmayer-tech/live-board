@@ -169,6 +169,17 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `daysOf(task)` gives the first and the last day. `clashes(link)` is true when a task starts before the other one ends.
 - A poll may name the task in `item`, and `effortFrom(counts)` gives the points that most people chose.
 
+## Lines, lanes, and layers (ADR-0151)
+
+- `bends` of a connector holds places on the board. `bendsOf(bends)` reads them, `joinBends(points)` writes them, and `connectorPoints(line)` goes through them.
+- `stretchMiddles(line)` gives the middle of each stretch between two stops.
+- `listItems(doc)` fills `hops` of a connector with the places where it jumps over others. Nobody stores it.
+- `lanesOf(frame)` gives the place of each lane and of its name. `laneNames(lanes)` and `joinLanes(names)` read and write the names.
+- `listLayers(doc)`, `addLayer(doc, name)`, `changeLayer(doc, id, patch)`, and `deleteLayer(doc, id)` work with the layers.
+- `onLayers(items, layers)` leaves out the objects of hidden layers, and locks those of locked ones.
+- `changeFacts` refuses a change of an object in a locked layer, unless the change moves it to another one.
+- `diagramFromText(text)` reads Mermaid and PlantUML. `moveDiagram(items, dx, dy)` moves the result.
+
 ## Items (ADR-0112)
 
 An item is a note with `kind` set to `note`, or an element. Each write runs in one transaction.

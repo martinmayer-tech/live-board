@@ -71,6 +71,14 @@ describe("req-001-item-tools: agents work on a real board", () => {
     expect(await waitFor(() => listItems(person).length === 12, 1000)).toBe(true);
   });
 
+  it("AC-2: draws a sequence with its lines at the place", async () => {
+    const { x, y, w, h, items } = (await use("draw_diagram", { text: "@startuml\nAnn -> Bob : Hello\n@enduml", x: 3000, y: 2000 })).json as unknown as { x: number; y: number; w: number; h: number; items: Record<string, unknown>[] };
+    expect([x, y]).toEqual([3000, 2000]);
+    const [across, down] = [["x", "fromX", "toX"], ["y", "fromY", "toY"]].map((names) => items.flatMap((item) => names.map((name) => item[name])).filter((value): value is number => typeof value === "number" && value !== 0)) as [number[], number[]];
+    expect([Math.min(...across) >= 3000, Math.max(...across) <= 3000 + w, Math.min(...down) >= 2000, Math.max(...down) <= 2000 + h]).toEqual([true, true, true, true]);
+    expect(items.find((item) => item.text === "Hello")).toMatchObject({ kind: "connector" });
+  });
+
   it("AC-3: comments, answers, and resolves", async () => {
     const [note] = (await use("add_items", { items: [{ kind: "note", x: 0, y: 0 }] })).json.items;
     const { id } = (await use("add_comment", { on: note?.id, text: "Why?" })).json.thread;

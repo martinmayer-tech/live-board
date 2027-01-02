@@ -17,7 +17,7 @@ const GROUPS = {
     eventMiddle: "Event on the way", eventEnd: "End event", eventMessage: "Message event", eventTimer: "Timer event",
     gatewayOnly: "Gateway: one path", gatewayAll: "Gateway: all paths", gatewayAny: "Gateway: any paths", noteCorner: "Data object or note",
   },
-  "Software (UML)": { package: "Package", component: "Component", cube: "Node", person: "Person" },
+  "Software (UML)": { classBox: "Class with parts", package: "Package", component: "Component", cube: "Node", person: "Person" },
   Network: { server: "Server", laptop: "Laptop", phone: "Phone", monitor: "Screen", firewall: "Firewall", router: "Router" },
 } as const satisfies Record<string, Partial<Record<ShapeName, string>>>;
 

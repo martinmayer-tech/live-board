@@ -34,11 +34,16 @@ describe("req-002-diagram-page: people draw a flowchart from text", () => {
     const page = mount(createElement(ToolRail, { editor: h.editor, pictures }));
     page.click("tool-templates");
     page.click("diagram-open");
-    expect([page.has("template-gallery"), page.has("A flowchart with 5 boxes"), page.named("diagram-add")?.["disabled"]]).toEqual([false, true, false]);
+    expect([page.has("template-gallery"), page.has("A diagram with 5 boxes"), page.named("diagram-add")?.["disabled"]]).toEqual([false, true, false]);
     const write = (value: string) => (page.named("diagram-text")?.["onChange"] as (e: unknown) => void)({ target: { value } });
+    for (const { onClick, children } of page.all((props, type) => type === "button" && props["aria-pressed"] !== undefined && typeof props.children === "string")) {
+      (onClick as () => void)();
+      expect([children, page.all((props) => typeof props["aria-label"] === "string" && /^A diagram with \d+ boxes/.test(props["aria-label"])).length]).toEqual([children, 1]);
+    }
+    expect(page.text()).toContain("PlantUML");
     write("a[Open");
     expect(page.text()).toContain("Not a diagram yet: line 1 is not a box or a link.");
-    expect([page.has("A flowchart with 5 boxes"), page.named("diagram-add")?.["disabled"]]).toEqual([false, true]);
+    expect([page.has("A diagram with 5 boxes"), page.named("diagram-add")?.["disabled"]]).toEqual([false, true]);
     write("a[Open] --> b");
     page.click("diagram-add");
     expect([page.has("diagram-dialog"), kinds()]).toEqual([false, ["connector", "shape", "shape"]]);

@@ -163,3 +163,5 @@ For 0000164, `src/test-req-002-names-on-the-board.test.ts` covers names, calls, 
 For 0000165, `src/test-req-001-documents.test.ts` covers the layout, the looks, the buttons, undo, and files. `e2e/test-req-001-documents.spec.ts` covers the editor itself, with two browsers and axe-core.
 
 For 0000166, `src/test-req-002-plan.test.ts` covers the foot of a card, the columns, the lanes, the sorting, and the days. `e2e/test-req-002-plan.spec.ts` covers the three views, a poll, and 500 tasks.
+
+For 0000167, `src/test-req-001-bent-lines.test.ts` covers the handles and the drawn jumps. `src/test-req-002-lanes-layers-classes.test.ts` covers both panels and the class box. `src/test-req-003-diagram-files.test.ts` covers the XML, ZIP, draw.io, and Visio readers. `e2e/test-req-001-pro-diagrams.spec.ts` covers them in a browser.

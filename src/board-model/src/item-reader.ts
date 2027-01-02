@@ -1,5 +1,6 @@
 import * as Y from "yjs";
 import { elementsRoot, readElement, type BoardElement, type ElementOf } from "./elements.ts";
+import { withHops } from "./hops.ts";
 import { resolveConnector, type ConnectorItem, type Target } from "./connect.ts";
 import { byDepth, noteItem, type BoardItem, type BoxItem } from "./items.ts";
 import { NOTES_ROOT, readNote } from "./notes.ts";
@@ -82,7 +83,9 @@ export class ItemReader {
       const moved = !old || changed.has(line.id) || changed.has(line.from) || changed.has(line.to);
       this.lines.set(line.id, moved ? resolveConnector(line, targets) : old);
     }
-    this.items = [...boxes, ...this.lines.values()].sort(byDepth);
+    const lines = withHops([...this.lines.values()].sort(byDepth));
+    for (const line of lines) this.lines.set(line.id, line);
+    this.items = [...boxes, ...lines].sort(byDepth);
     return this.items;
   }
 

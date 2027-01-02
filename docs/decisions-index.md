@@ -154,6 +154,7 @@
 | [ADR-0148](adr/0148-mail-and-activity.md) | Mail and activity | |
 | [ADR-0149](adr/0149-documents.md) | Documents in live Markdown | |
 | [ADR-0150](adr/0150-planning.md) | Plan from cards and arrows | |
+| [ADR-0151](adr/0151-diagrams-in-depth.md) | Diagrams in depth | |
 
 ## Status key
 
