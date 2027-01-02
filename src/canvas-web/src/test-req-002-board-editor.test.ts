@@ -415,7 +415,7 @@ describe("the clipboard", () => {
     expect(h.editor.onForeign).not.toHaveBeenCalled();
     h.editor.board = "beta";
     expect([h.editor.pasteFrom(data), h.items().length]).toEqual([true, 2]);
-    expect(h.editor.onForeign).toHaveBeenCalledWith("alpha", [picture]);
+    expect(h.editor.onForeign).toHaveBeenCalledWith("alpha", [picture], []);
     arrive();
     await vi.waitFor(() => expect(h.items()).toHaveLength(3));
     h.editor.pasteFrom(data);

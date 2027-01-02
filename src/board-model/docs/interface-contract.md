@@ -128,6 +128,14 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 
 - An `image` element holds `picture`, the SHA-256 hash of the bytes in base64url. `alt` says what it shows, in at most 300 characters.
 - `itemsToJson(items, pictures)` puts the bytes of pictures in a board file. `picturesFromJson(json)` reads them, and drops every other value.
+- `crop` holds the part that shows, as `x,y,w,h` in ten-thousandths. `cropOf(text)` reads it, and `joinCrop(crop)` writes it. `corners` is `square`, `round`, or `circle` (ADR-0153).
+
+## Web pages and media (ADR-0153)
+
+- A `web` element holds `url`, `title`, `about`, `site`, and the picture `cover`. `isWebAddress(text)` takes only `http` and `https` addresses without a name or a password.
+- A `media` element holds `file`, `type`, `name`, `seconds`, and `cover`. The type is `video` or `sound`.
+- `itemsToJson(items, pictures, media)` puts media files in a board file too. `mediaFromJson(json)` reads them.
+- `siteOf(url)` gives the host without `www.`, and `clockOf(seconds)` a length such as `1:05`.
 
 ## Title (ADR-0121)
 

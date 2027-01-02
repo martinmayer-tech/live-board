@@ -63,10 +63,12 @@ try {
     history: historyOverrides(env),
     proximity: proximity && createProximityClient({ ...proximity, logger }),
     ...(mail ? { mail } : {}),
+    linkPreviews: env.LINK_PREVIEWS === "on",
   });
   logger.info({ agentTokens: env.AGENT_TOKEN_SECRET ? "on" : "off" }, "agent tokens");
   logger.info({ spaceTickets: proximity ? "on" : "off" }, "space tickets");
   logger.info({ mail: mail ? "on" : "off" }, "news by mail");
+  logger.info({ linkPreviews: env.LINK_PREVIEWS }, "link previews");
   await server.listen();
   logger.info({ port: server.port }, "listening");
 } catch (err) {

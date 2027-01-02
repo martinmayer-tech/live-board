@@ -123,6 +123,8 @@ const COLUMNS = ["Kind", "Text", "Colour", "Tags", "Author", "Status", "Person",
 function wordsOf(item: BoardItem): string {
   if (item.kind === "table") return cellsOf(item.cells).map((row) => row.map(plainText).join("\t")).join("\n");
   if (item.kind === "image") return item.alt;
+  if (item.kind === "web") return [item.title, item.url].filter(Boolean).join("\n");
+  if (item.kind === "media") return item.name;
   if (item.kind === "ink" || item.kind === "stamp" || item.kind === "icon") return "";
   if (item.kind === "code") return item.text;
   return item.kind === "doc" ? plainDoc(item.text) : plainText(item.text);

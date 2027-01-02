@@ -144,8 +144,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 130 | 0000165-documents | Documents | A document on the board with headings, lists, tasks, and tables, which opens in a wide view and reads Markdown. | shipped | [#46](https://github.com/martinmayer-tech/live-board/pull/46) |
 | 131 | 0000166-planning | Planning | Cards with tags, estimates, subtasks, and links between them, shown as a board with lanes, a table, or a timeline. | shipped | [#48](https://github.com/martinmayer-tech/live-board/pull/48) |
 | 132 | 0000167-diagrams-pro | Diagrams pro | Swimlanes, layers, bends in connectors, and jumps over lines. Files from Mermaid, PlantUML, draw.io, and Visio. | shipped | [#49](https://github.com/martinmayer-tech/live-board/pull/49) |
-| 133 | 0000168-in-and-out | In and out | CSV in and out, the whole board as PDF, a backup of all boards, find and replace, and a command palette. | active | pending |
-| 134 | 0000169-media | Media | Cards for web links, PDF pages, video, sound, and picture cropping on the board. | planned | pending |
+| 133 | 0000168-in-and-out | In and out | CSV in and out, the whole board as PDF, a backup of all boards, find and replace, and a command palette. | shipped | [#50](https://github.com/martinmayer-tech/live-board/pull/50) |
+| 134 | 0000169-media | Media | Cards for web links, PDF pages, video, sound, and picture cropping on the board. | active | pending |
 | 135 | 0000170-extensions | Extensions | Small apps from other makers run in a closed frame on the board, and webhooks tell other systems about changes. | planned | pending |
 | 136 | 0000171-administration | Administration | An operator page with accounts, boards, rules for sharing, and a log of who did what. | planned | pending |
 | 137 | 0000172-assistant | Assistant | Sorts notes into themes, sums up a board, and drafts diagrams, with a model that the operator connects. | planned | pending |
@@ -438,3 +438,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-02T13:12:47Z: 0000167-diagrams-pro set to active (first planned row).
 - 2027-01-02T13:50:10Z: 0000167-diagrams-pro set to shipped (PR 49).
 - 2027-01-02T13:53:31Z: 0000168-in-and-out set to active (first planned row).
+- 2027-01-02T14:56:21Z: 0000168-in-and-out set to shipped (PR 50).
+- 2027-01-02T14:56:34Z: 0000169-media set to active (first planned row).

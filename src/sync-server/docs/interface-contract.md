@@ -204,6 +204,19 @@ People issue agent tokens through the routes above, with their Keycloak access t
 - With auth off, anyone may add and read, as on the board itself.
 - A picture carries `private, immutable` caching, `nosniff`, and a policy that lets it run nothing.
 
+## Media and previews
+
+The routes under `/api/v1/boards/{id}/media` hold the videos and sounds of a board in parts (ADR-0153).
+
+- `POST` with `{ id, size }` begins a file, and answers the number of parts. `POST .../{media}/{part}` adds one part of 2 MiB.
+- The first part decides the type. Anything but MP4, WebM, OGG, WAV, FLAC, or MP3 gets 415 `unsupported-media-type`.
+- A file holds at most 50 MiB, and a board 500 MiB. Past that, the answer is 413 `body-too-large` or 409 `too-many-files`.
+- Only writers add files. Everyone who can open the board reads them, a guest too. An agent token gets 401.
+- A file counts once it is whole. The server drops one that isn't whole after 24 hours.
+- `POST /api/v1/boards/{id}/previews` with `{ url }` reads the title, the words, and the picture of a web page.
+- The server asks public addresses on ports 80 and 443 only. It sends no cookie, and no name of a person or a board.
+- `LINK_PREVIEWS=off` turns the previews off. The route then gets 503 `previews-off`.
+
 ## Versions
 
 The routes under `/api/v1/boards/{id}/versions` hold older states of a board (ADR-0133).
@@ -254,6 +267,7 @@ The routes under `/api/v1/boards/{id}/walks` hold recorded walks through a board
 - Without `DATABASE_URL`, agent token records live in memory, so a restart voids every agent token.
 - `SMTP_HOST` names the mail server, and turns news by mail on. It needs `SMTP_FROM`, `PAGE_URL`, and `API_URL`. Without one of them, the server doesn't start (ADR-0148).
 - `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_SSL`, and `SMTP_STARTTLS` mean the same as for Keycloak. `MAIL_AFTER_MINUTES` is 10 by default.
+- `LINK_PREVIEWS` is `on` or `off`. The default is `on` (ADR-0153).
 - `PROXIMITY_URL` is the internal `http` or `https` URL of the proximity service, and `PROXIMITY_CLIENT_SECRET` the secret of its backend client. One without the other stops startup. Both unset leave boards without voice (ADR-0103).
 - `PROXIMITY_CLIENT_ID` is that client, `live-board-backend` by default.
 - `AUTH_DISABLED=true` ignores these three settings.

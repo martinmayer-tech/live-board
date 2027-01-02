@@ -21,6 +21,7 @@ summary: "Runtime packages, the sync-server connection, and build and test tools
 | `emojilib` | 4.0.3 | The build reads more words for emoji (ADR-0144) |
 | `uqr` | 0.1.3 | The page draws the QR code of a link with it (ADR-0146) |
 | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands` | 6.7.6, 6.44.5, 6.11.2 | The editor of a document, which loads on demand (ADR-0149) |
+| `pdfjs-dist` | 6.5.438 | The reader of PDF files, which loads with the first one (ADR-0153). Its licence is Apache-2.0 |
 | `oidc-client-ts` | 3.5.0 | Signs people in through Keycloak |
 
 ## Services

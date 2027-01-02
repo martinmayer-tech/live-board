@@ -1,7 +1,7 @@
 import { writeCsv, type BoardItem } from "board-model";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
-import { boardFile, drawingOf, picturesOf, readBoardFile, saveFile, svgFile, type Drawing } from "./board-export.ts";
+import { boardFile, drawingOf, pictureBytes, readBoardFile, saveFile, svgFile, type Drawing } from "./board-export.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import { Icon } from "./Icon.tsx";
 import type { SpaceEntry } from "./home-client.ts";
@@ -57,7 +57,7 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
   /** One page for each chosen frame, or for every frame, or else one page for the drawing. */
   const pdf = async (drawing: Drawing, whole: boolean): Promise<Blob | null> => {
     const sheets = framesAlone && !whole ? frames.map((frame) => drawingOf(items, [frame]) as Drawing) : [drawing];
-    await picturesOf(sheets.flatMap((sheet) => sheet.items), pictures);
+    await pictureBytes(sheets.flatMap((sheet) => sheet.items), pictures);
     const pages: PdfPage[] = [];
     for (const { items: drawn, box } of sheets) {
       const made = [];
@@ -93,14 +93,14 @@ export function ShareMenu({ editor, pictures, snapshot, name, onCopy, templates,
     let blob: Blob | null;
     if (kind === "png") {
       // The drawing takes only the pictures that the page has, and it never asked for those off the screen.
-      await picturesOf(drawing.items, pictures);
+      await pictureBytes(drawing.items, pictures);
       blob = await snapshot(drawing);
     }
     else if (kind === "pdf" || kind === "sheet") blob = await pdf(drawing, kind === "sheet");
     else if (kind === "csv") blob = new Blob([writeCsv(rowsFromItems(selected.length ? drawing.items : items, items))], { type: "text/csv" });
     else if (kind === "json") blob = new Blob([await boardFile(drawing, pictures)], { type: "application/json" });
     else {
-      const addresses = await picturesOf(drawing.items, pictures);
+      const addresses = await pictureBytes(drawing.items, pictures);
       blob = new Blob([svgFile(drawing, measureText, (id) => addresses[id])], { type: "image/svg+xml" });
     }
     if (!blob) return setNotice("The browser couldn't draw this file. Choose fewer objects.");

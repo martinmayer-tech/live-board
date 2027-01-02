@@ -167,3 +167,5 @@ For 0000166, `src/test-req-002-plan.test.ts` covers the foot of a card, the colu
 For 0000167, `src/test-req-001-bent-lines.test.ts` covers the handles and the drawn jumps. `src/test-req-002-lanes-layers-classes.test.ts` covers both panels and the class box. `src/test-req-003-diagram-files.test.ts` covers the XML, ZIP, draw.io, and Visio readers. `e2e/test-req-001-pro-diagrams.spec.ts` covers them in a browser.
 
 For 0000168, `src/test-req-001-rows.test.ts` covers rows in and out, and the parts of a large page. `src/test-req-002-commands.test.ts` covers replace and the command list. `src/test-req-003-backup.test.ts` covers the ZIP file, the waits, and the home page. `e2e/test-req-001-in-and-out.spec.ts` and `e2e-auth/test-req-003-backup.spec.ts` cover them in a browser.
+
+For 0000169, `src/test-req-001-media.test.ts` covers cards, players, uploads, and files. `src/test-req-003-crop-and-pages.test.ts` covers the crop and the pages of a PDF file. `e2e/test-req-001-media.spec.ts` covers all of it in a browser, with a fake microphone and on the built page.

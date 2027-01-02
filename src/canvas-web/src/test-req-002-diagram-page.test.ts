@@ -30,7 +30,7 @@ describe("req-002-diagram-page: people draw a flowchart from text", () => {
   });
 
   it("AC-3: the dialog draws while a person writes, and adds the result", () => {
-    const pictures = { state: new Store({ loaded: 0, busy: 0, notice: "" }) } as unknown as BoardPictures;
+    const pictures = { state: new Store({ loaded: 0, busy: 0, notice: "" }), media: { state: new Store({ adding: null }) } } as unknown as BoardPictures;
     const page = mount(createElement(ToolRail, { editor: h.editor, pictures }));
     page.click("tool-templates");
     page.click("diagram-open");

@@ -1,9 +1,11 @@
-import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ElementOf } from "board-model";
+import { NO_PAINT, connectorPoints, cropOf, middleOf, type BoardItem, type ElementOf } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import type { Point } from "./camera.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk } from "./ink-line.ts";
 import { labelRoom } from "./item-shape.ts";
+import { playerOf } from "./known-players.ts";
+import { MEDIA_RADIUS, cornersOf, mediaCard, webCard, type MediaCard, type MediaItem, type WebItem } from "./media-card.ts";
 import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, NOTE_LINE_HEIGHT, wrapText, type Measure } from "./item-text.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
 import { classLayout } from "./class-box.ts";
@@ -17,7 +19,7 @@ import { shapeDetails, shapeOutline } from "./shape-path.ts";
 
 /** One SVG element as plain data, so React can show it and an export can write it (ADR-0118). */
 export interface SvgNode {
-  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan" | "image" | "title" | "path";
+  tag: "g" | "polygon" | "polyline" | "rect" | "circle" | "text" | "tspan" | "image" | "title" | "path" | "svg" | "clipPath";
   attrs: Record<string, string | number>;
   children?: SvgNode[];
   text?: string;
@@ -235,7 +237,31 @@ function imageSvg(item: ElementOf<"image">, addressOf: AddressOf): SvgNode[] {
   const box = { x: item.x, y: item.y, width: item.w, height: item.h };
   const href = addressOf(item.picture);
   const children: SvgNode[] = item.alt ? [{ tag: "title", attrs: {}, text: item.alt }] : [];
-  return [href ? { tag: "image", attrs: { ...box, href, preserveAspectRatio: "none" }, children } : { tag: "rect", attrs: { ...box, fill: "#e6e6e1" }, children }];
+  if (!href) return [{ tag: "rect", attrs: { ...box, fill: "#e6e6e1" }, children }];
+  const round = cornersOf(item);
+  const clip: SvgNode["attrs"] = round ? { clipPath: `url(#corners-${item.id})` } : {};
+  const { x, y, w, h } = cropOf(item.crop);
+  const whole: SvgNode = { tag: "image", attrs: { ...box, href, preserveAspectRatio: "none", ...clip }, children };
+  // The inner drawing holds the whole picture as a square of one, and shows a part of it.
+  const part: SvgNode = { tag: "g", attrs: clip, children: [{ tag: "svg", attrs: { ...box, viewBox: `${x} ${y} ${w} ${h}`, preserveAspectRatio: "none" }, children: [{ tag: "image", attrs: { x: 0, y: 0, width: 1, height: 1, href, preserveAspectRatio: "none" }, children }] }] };
+  const drawn = item.crop ? part : whole;
+  return round ? [{ tag: "clipPath", attrs: { id: `corners-${item.id}` }, children: [{ tag: "rect", attrs: { ...box, rx: round.rx, ry: round.ry } }] }, drawn] : [drawn];
+}
+
+function mediaSvg(item: WebItem | MediaItem, card: MediaCard, addressOf: AddressOf): SvgNode[] {
+  const { x, y, w, h } = item;
+  const ground: SvgNode = { tag: "rect", attrs: { x, y, width: w, height: h, rx: MEDIA_RADIUS, fill: card.ground, stroke: "#1a1a1a", strokeOpacity: 0.25 } };
+  const href = card.cover && item.cover ? addressOf(item.cover) : undefined;
+  const at = ({ x: left, y: top, w: width, h: height }: { x: number; y: number; w: number; h: number }) => ({ x: round(x + left), y: round(y + top), width: round(width), height: round(height) });
+  // The browser fills the box with the picture, and cuts what goes past it.
+  const cover: SvgNode[] = card.cover && href ? [{ tag: "image", attrs: { ...at(card.cover), href, preserveAspectRatio: "xMidYMid slice" } }] : [];
+  const strip: SvgNode[] = card.strip ? [{ tag: "rect", attrs: { ...at(card.strip), fill: "#000000", fillOpacity: 0.6 } }] : [];
+  const texts = card.texts.map((line): SvgNode => ({ tag: "text", attrs: { x: round(x + line.x), y: round(y + line.y + line.size), fontSize: line.size, fontWeight: line.bold ? 700 : 400, fill: line.colour }, text: line.text }));
+  const sign = (r: number, cx: number, cy: number): SvgNode[] => [
+    { tag: "circle", attrs: { cx: round(cx), cy: round(cy), r: round(r), fill: "#1f2328", fillOpacity: 0.8, stroke: "#ffffff", strokeWidth: Math.max(1, round(r / 14)) } },
+    { tag: "polygon", attrs: { points: [[cx - r * 0.3, cy - r * 0.45], [cx + r * 0.5, cy], [cx - r * 0.3, cy + r * 0.45]].map((point) => point.map((n) => round(n)).join(",")).join(" "), fill: "#ffffff" } },
+  ];
+  return [ground, ...cover, ...strip, ...texts, ...(card.play ? sign(card.play.r, x + card.play.x, y + card.play.y) : [])];
 }
 
 /** An item as SVG, in world units. A frame draws its ground alone, since its name belongs to the board. */
@@ -253,6 +279,8 @@ export function itemSvg(item: BoardItem, measure: Measure, addressOf: AddressOf 
     case "code": return codeSvg(item);
     case "doc": return docSvg(item, measure);
     case "icon": return [iconSvg(item)];
+    case "web": return mediaSvg(item, webCard(item, measure, playerOf(item.url) !== undefined), addressOf);
+    case "media": return mediaSvg(item, mediaCard(item, measure), addressOf);
     case "frame": return [{ tag: "rect", attrs: { x: item.x, y: item.y, width: item.w, height: item.h, fill: paint(item.fill) } }, ...lanesSvg(item, measure)];
   }
 }

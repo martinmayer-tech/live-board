@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
@@ -15,7 +16,7 @@ function contentSecurityPolicyTag(env: Record<string, string>): Plugin {
     proximityUrl: env.VITE_PROXIMITY_URL || undefined,
     livekitUrl: env.VITE_LIVEKIT_URL || undefined,
   };
-  const policy = contentSecurityPolicy(addresses);
+  const policy = contentSecurityPolicy(addresses, env.VITE_PLAYERS);
   return {
     name: "content-security-policy",
     apply: "build",
@@ -42,12 +43,40 @@ function offlineWorker(): Plugin {
       handler(_, bundle) {
         const { "sw.js": worker, "index.html": page, ...assets } = bundle;
         if (worker?.type !== "chunk" || page?.type !== "asset") throw new Error("the build holds no worker or no page");
-        const files = ["/", ...[...Object.keys(assets), ...publicFiles].map((name) => `/${name}`)];
+        // A page of a PDF file needs the server anyway, so its reader stays out of the copy for offline use.
+        const files = ["/", ...[...Object.keys(assets).filter((name) => !name.startsWith("assets/pdf-")), ...publicFiles].map((name) => `/${name}`)];
         const version = createHash("sha256").update(files.join()).update(page.source).digest("hex").slice(0, 16);
         const code = worker.code.replace(/\b(\w+)\.__KEPT_FILES__/, () => `(${JSON.stringify({ version, files })})`);
         if (code === worker.code) throw new Error("the worker has no place for its files");
         worker.code = code;
       },
+    },
+  };
+}
+
+/** Puts the files of the PDF reader beside the page, under a name of their own for each version (ADR-0153). */
+function pdfReader(): Plugin {
+  const require = createRequire(import.meta.url);
+  const home = dirname(require.resolve("pdfjs-dist/package.json"));
+  const { version } = JSON.parse(readFileSync(join(home, "package.json"), "utf8")) as { version: string };
+  const folder = `assets/pdf-${version}/`;
+  const files = new Map([[`${folder}pdf.worker.js`, join(home, "legacy/build/pdf.worker.min.mjs")], [`${folder}LICENSE`, join(home, "LICENSE")]]);
+  for (const part of ["cmaps", "standard_fonts", "iccs", "wasm"]) {
+    // The policy of the page allows no WebAssembly.
+    for (const name of readdirSync(join(home, part))) if (!name.endsWith(".wasm") && !name.startsWith("quickjs")) files.set(`${folder}${part}/${name}`, join(home, part, name));
+  }
+  return {
+    name: "pdf-reader",
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const file = files.get((request.url ?? "").slice(1));
+        if (!file) return next();
+        response.setHeader("Content-Type", file.endsWith("js") ? "text/javascript" : "application/octet-stream");
+        response.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      if (this.environment.config.consumer === "client") for (const [fileName, file] of files) this.emitFile({ type: "asset", fileName, source: readFileSync(file) });
     },
   };
 }
@@ -89,7 +118,7 @@ const libraryChunks = [
 ];
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), contentSecurityPolicyTag(loadEnv(mode, process.cwd(), "VITE_")), offlineWorker(), pickerLists()],
+  plugins: [react(), contentSecurityPolicyTag(loadEnv(mode, process.cwd(), "VITE_")), pdfReader(), offlineWorker(), pickerLists()],
   // These browsers know light-dark(). A rewrite for older ones would give the board the dark colours too (ADR-0140).
   build: { cssTarget: ["chrome123", "firefox120", "safari17.5"], rolldownOptions: { output: { codeSplitting: { groups: libraryChunks } } } },
   server: { host: "127.0.0.1", port: 5173, strictPort: true },

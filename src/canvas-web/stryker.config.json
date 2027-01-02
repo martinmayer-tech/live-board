@@ -17,6 +17,8 @@
     "!src/selection-outline.ts",
     "!src/text-editor.ts",
     "!src/doc-editor.ts",
+    "!src/read-media.ts",
+    "!src/pdf-pages.ts",
     "!src/voice-chat-fake.ts",
     "!src/hook-runtime.ts",
     "!src/editor-harness.ts",

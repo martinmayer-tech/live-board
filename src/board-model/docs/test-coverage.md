@@ -82,3 +82,5 @@ For 0000166, `test/test-req-001-plans.test.ts` covers the fields of a task, the 
 For 0000167, `test/test-req-001-shaped-lines.test.ts` covers bends and jumps, and `test/test-req-002-lanes-and-layers.test.ts` covers lanes and layers. `test/test-req-003-diagram-languages.test.ts` covers the diagram languages, their errors, and their limits.
 
 For 0000168, `test/test-req-001-csv.test.ts` covers the reader and the writer of CSV.
+
+For 0000169, `test/test-req-001-media.test.ts` covers the new fields, addresses, and crops, and the files in a board file.

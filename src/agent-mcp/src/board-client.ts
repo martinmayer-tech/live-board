@@ -1,4 +1,4 @@
-import { AGENT_KINDS, COLOUR_PATTERN, ID_PATTERN, MAX_CODE_LENGTH, MAX_COMMENT_LENGTH, MAX_SIZE, MAX_TEXT_LENGTH, MAX_TITLE_LENGTH, MIN_SIZE, POSITION_LIMIT } from "board-model";
+import { AGENT_KINDS, CLOSED_KINDS, COLOUR_PATTERN, ID_PATTERN, MAX_CODE_LENGTH, MAX_COMMENT_LENGTH, MAX_SIZE, MAX_TEXT_LENGTH, MAX_TITLE_LENGTH, MIN_SIZE, POSITION_LIMIT } from "board-model";
 import * as z from "zod";
 
 /** A note as the sync-server note routes return it (openapi.yaml, schema Note). */
@@ -104,7 +104,7 @@ const noteBody = z.object({ note: noteShape });
 
 const id = z.string().regex(ID_PATTERN);
 const itemShape = z
-  .object({ id, kind: z.enum([...AGENT_KINDS, "image"]), text: z.string().max(MAX_CODE_LENGTH).optional() })
+  .object({ id, kind: z.enum([...AGENT_KINDS, ...CLOSED_KINDS]), text: z.string().max(MAX_CODE_LENGTH).optional() })
   .catchall(z.union([z.string(), z.number(), z.boolean()]));
 const itemsBody = z.object({ items: z.array(itemShape) });
 const boardBody = itemsBody.extend({ title: z.string().max(MAX_TITLE_LENGTH) });

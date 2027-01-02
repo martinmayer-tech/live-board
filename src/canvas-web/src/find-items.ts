@@ -1,5 +1,6 @@
-import { MAX_CODE_LENGTH, MAX_DOC_TEXT, MAX_TABLE_TEXT, MAX_TEXT_LENGTH, cellsOf, plainDoc, plainText, type BoardItem, type ItemPatch } from "board-model";
+import { MAX_CODE_LENGTH, MAX_DOC_TEXT, MAX_LINK_TITLE, MAX_MEDIA_NAME, MAX_TABLE_TEXT, MAX_TEXT_LENGTH, cellsOf, plainDoc, plainText, type BoardItem, type ItemPatch } from "board-model";
 import { STATUS_LOOK } from "./card-layout.ts";
+import { NO_PICTURE } from "./board-pictures.ts";
 import { HIDDEN_TEXT } from "./board-session.ts";
 
 /** Text without case and accents, so "cafe" finds "Café". */
@@ -10,6 +11,8 @@ function wordsOf(item: BoardItem): string {
   if (item.kind === "image") return item.alt;
   if (item.kind === "ink" || item.kind === "stamp") return "";
   if (item.kind === "icon") return item.name;
+  if (item.kind === "web") return item.title === HIDDEN_TEXT && !item.url ? "" : [item.title, item.about, item.site, item.url].join("\n");
+  if (item.kind === "media") return item.file === NO_PICTURE ? "" : item.name;
   if (item.kind === "table") return cellsOf(item.cells).flatMap((row) => row.map(plainText)).join("\n");
   // The words of a covered note stay secret, and so does the cover.
   return item.locked && item.text === HIDDEN_TEXT ? "" : [item.kind === "doc" ? plainDoc(item.text) : plainText(item.text), item.text, ...(item.kind === "note" ? [item.tags, item.author] : []), ...(item.kind === "card" ? [item.person, STATUS_LOOK[item.status].label, item.tags, item.steps] : [])].join("\n");
@@ -37,6 +40,8 @@ function placesOf(text: string, words: string): number[] {
 function bodyOf(item: BoardItem): { field: string; text: string; most: number } | undefined {
   if (item.locked || item.kind === "ink" || item.kind === "stamp" || item.kind === "icon") return undefined;
   if (item.kind === "image") return { field: "alt", text: item.alt, most: MAX_TEXT_LENGTH };
+  if (item.kind === "web") return { field: "title", text: item.title, most: MAX_LINK_TITLE };
+  if (item.kind === "media") return { field: "name", text: item.name, most: MAX_MEDIA_NAME };
   if (item.kind === "table") return { field: "cells", text: item.cells, most: MAX_TABLE_TEXT };
   return { field: "text", text: item.text, most: item.kind === "doc" ? MAX_DOC_TEXT : item.kind === "code" ? MAX_CODE_LENGTH : MAX_TEXT_LENGTH };
 }

@@ -59,8 +59,8 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 
 - `default-src`, `script-src`, and `style-src` allow `'self'` only. No source allows eval or inline script.
 - `connect-src` allows `'self'`, the sync URL origin, and the authority origin. With no sync URL, it allows `ws://*:1234` and `wss://*:1234`. It adds the WebSocket origin of the voice service, and the WebSocket and HTTP origins of the media server (ADR-0103). Without those settings, it allows no voice host.
-- `frame-src` allows `'self'` and the authority origin, so silent renewal can finish (ADR-0050). `form-action` allows the authority origin. With no authority, `frame-src` is `'none'`.
-- `img-src` allows `'self'` and `blob:`, for pictures that the page fetched itself (ADR-0120). `worker-src` allows `'self'` only.
+- `frame-src` allows `'self'` and the authority origin, so silent renewal can finish (ADR-0050). `form-action` allows the authority origin. `frame-src` also allows the players of YouTube, Vimeo, Loom, and Spotify, unless `VITE_PLAYERS` is `off` (ADR-0153). With none of these, it is `'none'`.
+- `img-src` allows `'self'` and `blob:`, for pictures that the page fetched itself (ADR-0120). `media-src` allows the same, for videos and sounds. `worker-src` allows `'self'` only.
 - `object-src` is `'none'`, and `base-uri` is `'self'`.
 - nginx also sends `nosniff`, `Referrer-Policy: same-origin`, and a `Permissions-Policy` that leaves only the microphone. The browser asks for the page each time, and keeps the files under `/assets/` (ADR-0134).
 - A build stops when an address of another computer has no TLS.
@@ -77,6 +77,7 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 - PixiJS stays out of the groups, so its renderer chunks load on demand.
 - `App.tsx` imports `board-view.ts` on demand, which keeps the drawing code out of the page's own chunk.
 - LiveKit is one chunk of 613 084 bytes, which the page fetches only on a voice join. It has its own limit of 650 000 bytes (ADR-0103).
+- The PDF reader is one chunk of 499 778 bytes, which the page fetches with the first PDF file. Its worker, fonts, and licence stand under `/assets/pdf-{version}/` (ADR-0153).
 - `bundle-report.ts` exports `CHUNK_LIMIT_BYTES` (500 000), `LIVEKIT_LIMIT_BYTES`, `oversizeChunks(chunks)`, `firstLoad(html)`, `staticImports(script)`, and `rendererPreloads(html)`. The build tests use them.
 
 ## Outputs
@@ -249,7 +250,14 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `play`, `player`, `hotspot` | The player and its links | The board holds a frame |
 | `pin`, `thread`, `message` | A comment thread | Someone commented. The thread shows when open |
 | `comments-toggle`, `thread-list` | The list of threads | The board draws. The list shows when open |
-| `tool-picture`, `picture-file`, `picture-notice` | Pictures from files | The board draws. The notice shows during an upload or after a failure |
+| `tool-picture`, `files-panel`, `add-file`, `add-web`, `add-voice`, `picture-file`, `picture-notice` | The menu for files, web pages, and voice notes | The board draws. The notice shows during an upload or after a failure |
+| `stop-file` | Stops the upload of a video or a sound | One runs |
+| `web-dialog`, `web-address`, `web-add` | The window for a web address | The person chose **Web page** |
+| `voice-recorder`, `voice-finish`, `voice-drop` | The recorder of a voice note | The person chose **Voice note** |
+| `play-media`, `open-page`, `read-page`, `crop` | Actions of a card, a video, or a picture | One such object is selected |
+| `media-panel`, `media-play`, `media-frame`, `media-close` | The player beside the board | A person pressed play |
+| `pdf-dialog`, `pdf-range`, `pdf-page`, `pdf-status`, `pdf-add` | The pages of a PDF file | A writer opened one |
+| `crop-dialog`, `crop-part`, `crop-{handle}`, `crop-number-{side}`, `ratio-{name}`, `corners-{name}`, `crop-whole`, `crop-done` | The window that crops a picture | The person chose **Crop** |
 | `share`, `share-menu`, `board-file` | Files out and in | The board draws. The menu shows when open |
 | `home`, `new-board`, `start-{template}`, `board-card` | The home page, its starts, and one card per board | The address names no board |
 | `home-link`, `board-title` | The way home, and the board name | The board draws |

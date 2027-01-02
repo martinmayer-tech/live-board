@@ -36,9 +36,13 @@ export interface BoardState {
   /** The bar that is open at the top or the bottom. */
   panel: "find" | "talk" | "present" | "layers" | "share" | "commands" | null;
   /** The window over the board that is open. */
-  dialog: "gallery" | "diagram" | "list" | "play" | null;
+  dialog: "gallery" | "diagram" | "list" | "play" | "web" | "voice" | "crop" | null;
   /** The rows of a file that wait for a person to say what they become (ADR-0152). */
   rows: { name: string; rows: readonly (readonly string[])[] } | null;
+  /** A PDF file that waits for a person to choose its pages (ADR-0153). */
+  pdf: File | null;
+  /** The video, the sound, or the web page that plays beside the board. */
+  playing: string | null;
   /** True while the small map shows. */
   map: boolean;
   /** The document that the wide view shows (ADR-0149). */
@@ -65,6 +69,8 @@ export const START_STATE: BoardState = {
   panel: null,
   dialog: null,
   rows: null,
+  pdf: null,
+  playing: null,
   map: false,
   doc: null,
   plan: null,

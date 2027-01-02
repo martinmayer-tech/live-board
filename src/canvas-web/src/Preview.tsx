@@ -13,6 +13,8 @@ function PreviewItem({ item }: { item: BoardItem }) {
     case "card":
     case "table": return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={4} fill={paint(item.fill)} stroke="#1a1a1a" strokeOpacity={0.3} strokeWidth={3} />;
     case "image": return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={4} fill="#aeb4bd" />;
+    case "web":
+    case "media": return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={6} fill="#d5dcea" />;
     case "ink":
     case "stamp": return null;
     case "frame": return <rect x={item.x} y={item.y} width={item.w} height={item.h} fill={paint(item.fill)} />;

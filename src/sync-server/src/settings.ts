@@ -44,6 +44,8 @@ const schema = z.object({
   PAGE_URL: blank(webUrl.transform((value) => value.replace(/\/+$/, "")).optional()),
   API_URL: blank(webUrl.transform((value) => value.replace(/\/+$/, "")).optional()),
   MAIL_AFTER_MINUTES: blank(z.coerce.number().min(0).max(1440).default(10)),
+  // Off for a server that may not read other sites (ADR-0153).
+  LINK_PREVIEWS: blank(z.enum(["on", "off"]).default("on")),
   // Board history reset (ADR-0078). Unset keeps the defaults in history.ts.
   HISTORY_RATIO: blank(z.coerce.number().min(1).max(1000).optional()),
   HISTORY_FORCE_RATIO: blank(z.coerce.number().min(1).max(1000).optional()),

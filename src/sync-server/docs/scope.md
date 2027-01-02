@@ -29,6 +29,7 @@ summary: "Defines what sync-server includes, excludes, and defers."
 - Every object and comment of a board for agents, in batches (0000140).
 - Recorded walks through each board, with a voice (0000162).
 - The contents of a board for its members, for a backup (0000168).
+- The videos and sounds of each board, and previews of web pages (0000169).
 - News by mail, names on objects, followed boards, and who did what (0000164).
 - Spaces, stars, the bin, and the search over boards (0000163).
 - An open link per board, guests with no account, and comments for people who can't edit (0000159).

@@ -1,3 +1,4 @@
+import type { BoardMedia } from "./board-media.ts";
 import { addItem, cellsOf, noteItem, tagsOf, type BoardItem } from "board-model";
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,7 +114,7 @@ describe("0000168 REQ-001: a whole board on one page", () => {
 
 describe("0000168 REQ-001: the window for a file", () => {
   let h: Harness;
-  const pictures = { tell: vi.fn(), add: vi.fn() };
+  const pictures = { tell: vi.fn(), add: vi.fn(), media: {} as BoardMedia };
   beforeEach(() => {
     h = createHarness();
     pictures.tell.mockClear();

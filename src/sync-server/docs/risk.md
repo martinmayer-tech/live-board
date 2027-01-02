@@ -45,5 +45,7 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | P163-R-002 | security | The words of boards stand in a column of their own, so a backup holds them in clear text | low | medium | The stored board holds the same words. The erase after 30 days takes the row along | accepted |
 | P164-R-001 | security | A mail shows words of a board to someone who reads the mailbox of a member | low | medium | At most 200 characters of each object or comment. A person chooses no mail, and the server mails checked addresses only (ADR-0148) | accepted |
 | P164-R-002 | security | Someone uses names to flood a person with mail | low | medium | One mail holds all that waits, after 10 minutes. A link in each mail stops them | mitigated |
+| P169-R-001 | security | A link leads the server into its own network | medium | high | The server connects to public addresses on ports 80 and 443 only. It checks the address of the connection itself, after each redirect (ADR-0153) | mitigated |
+| P169-R-002 | operational | Videos fill the disk and each backup | medium | medium | At most 50 MiB a file and 500 MiB a board, and the erase of a deleted board takes them (ADR-0153) | open |
 
 The server admits a client only with a valid access token and a board membership, unless `AUTH_DISABLED=true`. The 0000003 rows carry the prefix P3-.

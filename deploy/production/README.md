@@ -75,6 +75,14 @@ The owner of a board opens it to people without an account. They press **Share**
 
 To show boards inside another site, add its address to `.env`, such as `EMBED_ORIGINS=https://wiki.example.com`. Put spaces between several. Start again with the command from step 4 of **Install**. The owner then gets **Copy the embed code** beside the link.
 
+## Links and media
+
+- The server reads the title and the picture of each page that a person links to. It reads public addresses only. To stop that, set `LINK_PREVIEWS=off` in `.env`.
+- People play YouTube, Vimeo, Loom, and Spotify beside the board. Each player loads after a press, and then its site sees the person. To stop that, set `WEB_PLAYERS=off`.
+- A board holds at most 500 MiB of videos and sounds. They stand in the database, so each backup holds them.
+
+Start again with the command from step 4 of **Install** after a change.
+
 ## Mail
 
 The first start copies the mail settings into Keycloak. Later, change them under **Realm settings**, **Email**. For a server that needs no password, add `SMTP_AUTH=false` before the first start. For a server that offers no STARTTLS, add `SMTP_STARTTLS=false`. For port 465, add `SMTP_SSL=true` and `SMTP_STARTTLS=false`.

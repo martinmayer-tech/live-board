@@ -26,6 +26,8 @@ const PATHS = {
   layers: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
   plan: "M3 4h18v16H3zM3 9h18M6 12h6M10 16h8",
   slides: "M3 4h18v12H3zM12 16v4M8 20h8M7 8h6M7 11.5h9",
+  crop: "M6 2v16h16M2 6h16v16",
+  file: "M6 3h8l4 4v14H6zM14 3v4h4",
   record: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 15a3 3 0 100-6 3 3 0 000 6z",
   laser: "M4 20L14 10M17 7v-4M17 7h4M17 7l3-3M17 7l-4-1M17 7l1 4",
   up: "M6 15l6-6 6 6",

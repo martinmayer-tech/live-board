@@ -1,5 +1,6 @@
-import { itemsFromJson, itemsToJson, picturesFromJson, type BoardItem } from "board-model";
-import type { BoardPictures } from "./board-pictures.ts";
+import { itemsFromJson, itemsToJson, mediaFromJson, picturesFromJson, picturesOf, type BoardItem } from "board-model";
+import type { BoardMedia } from "./board-media.ts";
+import { NO_PICTURE, type BoardPictures } from "./board-pictures.ts";
 import { unionOf, type Box } from "./geometry.ts";
 import { FRAME_TITLE, withContents } from "./item-shape.ts";
 import { itemSvg, type AddressOf, type SvgNode } from "./item-svg.ts";
@@ -65,8 +66,8 @@ function blobFrom(address: string): Blob {
 }
 
 /** The bytes of each picture among the items. It waits for those that this page has not shown yet. */
-export async function picturesOf(items: readonly BoardItem[], pictures: Pick<BoardPictures, "blobOf">): Promise<Record<string, string>> {
-  const ids = [...new Set(items.flatMap((item) => (item.kind === "image" ? [item.picture] : [])))];
+export async function pictureBytes(items: readonly BoardItem[], pictures: Pick<BoardPictures, "blobOf">): Promise<Record<string, string>> {
+  const ids = [...new Set(items.flatMap(picturesOf))];
   const addresses = await Promise.all(ids.map(async (id) => {
     const blob = await pictures.blobOf(id);
     return blob ? [[id, await dataAddress(blob)] as const] : [];
@@ -74,12 +75,35 @@ export async function picturesOf(items: readonly BoardItem[], pictures: Pick<Boa
   return Object.fromEntries(addresses.flat());
 }
 
-export async function boardFile({ items }: Drawing, pictures: Pick<BoardPictures, "blobOf">): Promise<string> {
-  return itemsToJson(items, await picturesOf(items, pictures));
+/** A browser holds no text much longer than this, so one board file takes no more video and sound. */
+export const MAX_FILE_MEDIA = 100 * 1024 * 1024;
+
+/** The bytes of each video and sound among the items, up to the limit, and how many stay out. */
+export async function mediaBytes(items: readonly BoardItem[], blobOf: (id: string) => Promise<Blob | undefined>): Promise<{ media: Record<string, string>; missing: number }> {
+  const media: Record<string, string> = {};
+  let [room, missing] = [MAX_FILE_MEDIA, 0];
+  for (const id of new Set(items.flatMap((item) => (item.kind === "media" && item.file !== NO_PICTURE ? [item.file] : [])))) {
+    const blob = await blobOf(id);
+    if (!blob || blob.size > room) {
+      missing++;
+      continue;
+    }
+    room -= blob.size;
+    media[id] = await dataAddress(blob);
+  }
+  return { media, missing };
+}
+
+type FileSource = Pick<BoardPictures, "blobOf"> & { tell?: BoardPictures["tell"]; media?: Pick<BoardMedia, "blobOf"> };
+
+export async function boardFile({ items }: Drawing, pictures: FileSource): Promise<string> {
+  const { media, missing } = await mediaBytes(items, (id) => pictures.media?.blobOf(id) ?? Promise.resolve(undefined));
+  if (missing) pictures.tell?.(`${missing === 1 ? "One video or sound is" : `${missing} videos or sounds are`} missing from the file. A board file holds 100 MB of them.`);
+  return itemsToJson(items, await pictureBytes(items, pictures), media);
 }
 
 /** Reads a board file, and gives its pictures to this board. Undefined means that the file is no board. */
-export async function readBoardFile(json: string, pictures: Pick<BoardPictures, "add">): Promise<BoardItem[] | undefined> {
+export async function readBoardFile(json: string, pictures: Pick<BoardPictures, "add"> & { media?: Pick<BoardMedia, "send"> }): Promise<BoardItem[] | undefined> {
   const items = itemsFromJson(json);
   if (!items) return undefined;
   const ids = new Map<string, string>();
@@ -87,7 +111,12 @@ export async function readBoardFile(json: string, pictures: Pick<BoardPictures, 
     const added = await pictures.add(blobFrom(address));
     if (added) ids.set(id, added.id);
   }
-  return items.map((item) => (item.kind === "image" ? { ...item, picture: ids.get(item.picture) ?? item.picture } : item));
+  // A file keeps its id, since the server takes the id that the page gives.
+  for (const [id, address] of mediaFromJson(json)) await pictures.media?.send(blobFrom(address), "the files of the board", id);
+  return items.map((item) => {
+    if (item.kind === "image") return { ...item, picture: ids.get(item.picture) ?? item.picture };
+    return item.kind === "web" || item.kind === "media" ? { ...item, cover: ids.get(item.cover) ?? item.cover } : item;
+  });
 }
 
 /** Hands a file to the browser, which saves it. */

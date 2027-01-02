@@ -1372,6 +1372,173 @@ paths:
         "405": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/previews:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the previews
+      operationId: preflightPreviews
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Read the title, the words, and the picture of a web page (ADR-0153)
+      description: >-
+        The server asks public addresses on ports 80 and 443 only. Empty fields mean that the page says nothing, or didn't answer.
+        A person reads at most 30 pages a minute.
+      operationId: readPreview
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [url], properties: { url: { type: string, maxLength: 2000 } } }
+      responses:
+        "200":
+          description: What the page says. `cover` is the id of a picture of this board, or empty.
+          content:
+            application/json:
+              schema: { type: object, required: [title, about, site, cover], properties: { title: { type: string }, about: { type: string }, site: { type: string }, cover: { type: string } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/media:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+    options:
+      summary: Answer the browser's preflight for the media routes
+      operationId: preflightMedia
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Begin a video or sound file (ADR-0153)
+      description: The page picks a random id. Parts follow, each of `partBytes` but the last.
+      operationId: beginMedia
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [id, size], properties: { id: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }, size: { type: integer, minimum: 1, maximum: 52428800 } } }
+      responses:
+        "201":
+          description: The server waits for the parts.
+          content:
+            application/json:
+              schema: { type: object, required: [parts, partBytes], properties: { parts: { type: integer }, partBytes: { type: integer } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/media/{media}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - name: media
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+    options:
+      summary: Answer the browser's preflight for a media file
+      operationId: preflightMediaFile
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read what a whole media file is
+      operationId: readMediaFacts
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "200":
+          description: The size, the type, and the number of parts.
+          content:
+            application/json:
+              schema: { type: object, required: [size, type, parts], properties: { size: { type: integer }, type: { type: string }, parts: { type: integer } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Drop a file that isn't whole
+      description: Only the person who began it does that.
+      operationId: cancelMedia
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "204": { description: The file is gone. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/boards/{id}/media/{media}/{part}:
+    parameters:
+      - $ref: "#/components/parameters/BoardId"
+      - name: media
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+      - { name: part, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 999 } }
+    options:
+      summary: Answer the browser's preflight for a part
+      operationId: preflightMediaPart
+      security: []
+      responses:
+        "204": { $ref: "#/components/responses/Preflight" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: Read one part of a media file
+      operationId: readMediaPart
+      security: [{ personToken: [] }, { guestToken: [] }]
+      responses:
+        "200":
+          description: The bytes of the part.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Add one part
+      description: The first part decides the type. Anything but MP4, WebM, OGG, WAV, FLAC, or MP3 answers 415.
+      operationId: addMediaPart
+      security: [{ personToken: [] }, { guestToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, maxLength: 2097152 }
+      responses:
+        "200":
+          description: The server has the part. `done` is true after the last one.
+          content:
+            application/json:
+              schema: { type: object, required: [done], properties: { done: { type: boolean } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/boards/{id}/walks:
     parameters:
       - $ref: "#/components/parameters/BoardId"
@@ -1972,9 +2139,9 @@ components:
     Error:
       description: >-
         An error code. 400 invalid-request, 401 unauthorised, 403 origin-not-allowed, 404 not-found,
-        405 method-not-allowed, 409 too-many-tokens, too-many-pictures, too-many-versions, or too-many-walks, 413 body-too-large or board-too-large,
+        405 method-not-allowed, 409 too-many-tokens, too-many-pictures, too-many-files, already-there, wrong-part, too-many-versions, or too-many-walks, 413 body-too-large or board-too-large,
         415 unsupported-media-type, 426 upgrade-required, 429 too-many-requests, too-many-streams, or rate-limited,
-        503 agent-tokens-off, versions-off, space-tickets-off, space-unavailable, or auth-unavailable.
+        503 agent-tokens-off, previews-off, versions-off, space-tickets-off, space-unavailable, or auth-unavailable.
         A note route also answers 403 out-of-scope or read-only.
         A note route and a token issue answer 403 not-a-member when the person is no member of a board (ADR-0093).
         A member route answers 403 not-a-member, not-owner, or invite-invalid, 409 owner-stays, board-full, too-many-boards, or
