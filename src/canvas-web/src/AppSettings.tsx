@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { GRID_LOOKS, gridChoice, type GridLook } from "./grid-choice.ts";
 import { AppInstall } from "./install-app.ts";
+import { pointerChoice } from "./kept-choice.ts";
 import { ThemeChoice, type Theme } from "./theme.ts";
 
 const LABELS: Readonly<Record<Theme, string>> = { system: "Like this computer", light: "Light", dark: "Dark" };
@@ -20,6 +21,8 @@ export function AppSettings() {
   const { offered } = useSyncExternalStore(app.state.subscribe, app.state.get);
   const grid = gridChoice();
   const { look, snap } = useSyncExternalStore(grid.state.subscribe, grid.state.get);
+  const pointers = pointerChoice();
+  const shown = useSyncExternalStore(pointers.state.subscribe, pointers.state.get).value === "shown";
   return (
     <div className="app-settings">
       <label>
@@ -37,6 +40,10 @@ export function AppSettings() {
       <label className="check">
         <input type="checkbox" data-testid="grid-snap" checked={snap} onChange={(e) => grid.choose({ snap: e.target.checked })} />
         Keep objects on the grid
+      </label>
+      <label className="check">
+        <input type="checkbox" data-testid="show-pointers" checked={shown} onChange={(e) => pointers.choose(e.target.checked ? "shown" : "hidden")} />
+        Show the pointers of others
       </label>
       {offered && <button type="button" className="text-button strong" data-testid="install" onClick={() => void app.install()}>Install as an app</button>}
     </div>

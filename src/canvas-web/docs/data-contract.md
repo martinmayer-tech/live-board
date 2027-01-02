@@ -39,6 +39,7 @@ version: "0.2.0"
 | `live-board:guest:{link code}` | The guest token of an open link, with its name and its end. On a shared computer, `sessionStorage` holds it (ADR-0143) | When a guest enters. A refusal deletes it |
 | `live-board:guest-name` | The last name that a guest gave | When a guest enters |
 | `live-board:grid` | The look of the grid, and whether objects snap to it (ADR-0144) | When a person chooses either |
+| `live-board:pointers`, `live-board:volume` | Whether the page shows the pointers of others, and how loud it is (ADR-0145) | When a person chooses either |
 | `live-board:view-only:{offline copy name}` | A mark that the account only views this board | When the server names the role |
 
 ## Invariants

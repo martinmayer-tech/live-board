@@ -1,5 +1,6 @@
 import { visibleWords, type Reaction, type Stamp } from "board-model";
 import { Store } from "./board-state.ts";
+import { RAISED_HAND } from "./high-five.ts";
 
 /** How long others see the words of a person, and how long a reaction stays in the presence (ADR-0132). */
 export const WORDS_MS = 8000;
@@ -7,7 +8,7 @@ export const REACTION_MS = 2500;
 
 /** The emoji of the bar, with their names for people who can't see them. */
 export const REACTIONS: readonly (readonly [stamp: Stamp, name: string])[] = [
-  ["👍", "Thumbs up"], ["❤️", "Heart"], ["🎉", "Party"], ["😂", "Laugh"], ["😮", "Wow"], ["👀", "Looking"], ["🙏", "Thanks"], ["❓", "Question"],
+  ["👍", "Thumbs up"], ["❤️", "Heart"], ["🎉", "Party"], ["😂", "Laugh"], ["😮", "Wow"], ["👀", "Looking"], ["🙏", "Thanks"], ["❓", "Question"], [RAISED_HAND, "Raise a hand"],
 ];
 
 export interface TalkView {

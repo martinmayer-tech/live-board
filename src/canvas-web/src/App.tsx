@@ -19,7 +19,10 @@ import { createMemberClient } from "./board-members.ts";
 import { boardNameFromHash, inviteFromHash, isHome, linkFromHash, openLink } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
+import { BoardMusic } from "./board-music.ts";
 import { BoardSession, guestId } from "./board-session.ts";
+import { HIGH_FIVE, HighFives } from "./high-five.ts";
+import { pointerChoice, volumeChoice } from "./kept-choice.ts";
 import { BoardComments, pinned } from "./board-comments.ts";
 import { GuestDoor } from "./GuestDoor.tsx";
 import { createPassKeep } from "./guest-pass.ts";
@@ -102,7 +105,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [itemCount, setItemCount] = useState(() => listItems(sync.doc).length);
-  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView; peers: Peers; talk: BoardTalk } | null>(null);
+  const [tools, setTools] = useState<{ editor: BoardEditor; session: BoardSession; comments: BoardComments; view: BoardView; peers: Peers; talk: BoardTalk; onTimeUp: () => void } | null>(null);
   const status = useConnectionStatus(sync.provider);
   const refusal = useRefusal(sync.refusal);
   const viewOnly = useSyncExternalStore(sync.subscribeViewOnly, sync.viewOnly);
@@ -146,28 +149,32 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       editor.onPick = session.vote;
       editor.board = boardIdOf(boardName);
       editor.onForeign = (from, ids) => pictures.bring(from, ids);
-      // Without a sign-in, everyone is the same guest.
-      editor.writer = signedIn ? me.name : "";
       session.onView = (seen) => created.follow(seen);
+      session.onRoom = (id) => {
+        const frame = session.item(id);
+        if (frame) editor.zoomFit([frame]);
+      };
       created.onOwnMove = () => session.state.get().following && session.follow(0);
-      let round = "";
+      let covers = "";
       stopSession = session.state.subscribe(() => {
         editor.author = session.author;
         const { vote, totals } = session.state.get();
         // An open vote stays secret.
         editor.votes = vote?.open ? new Map() : totals;
-        const next = session.state.get().round;
-        if (next !== round) {
-          round = next;
+        const next = coversOf(session);
+        if (next !== covers) {
+          covers = next;
           created.setMask(session.mask);
+          drawNames();
         }
         drawVotes();
       });
       editor.author = session.author;
-      round = session.state.get().round;
+      covers = coversOf(session);
       created.setMask(session.mask);
+      session.goToRoom();
       editor.showMap(mapWasOpen(() => localStorage));
-      setTools({ editor, session, comments, view: created, peers, talk });
+      setTools({ editor, session, comments, view: created, peers, talk, onTimeUp: () => music.chime() });
       editor.onComment = comments.begin;
       editor.mayComment = comments.state.get().through;
       viewThrottle.push({ x: 0, y: 0 });
@@ -222,7 +229,19 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
         if (reaction && reaction.at !== risen) riseFrom(overlay, reaction.stamp, worldToScreen(created.currentCamera, pointer ?? centreOf(created.visible)));
         risen = reaction?.at ?? risen;
         share();
+        meetHands();
       });
+      const fives = new HighFives((at) => riseFrom(overlay, HIGH_FIVE, worldToScreen(created.currentCamera, at), "rising five"));
+      const meetHands = () => fives.check([
+        { id: peers.own, at: pointer ?? centreOf(created.visible), reaction: talk.state.get().reaction },
+        ...[...peers.all.values()].map(({ clientId, cursor, reaction }) => ({ id: clientId, at: cursor, reaction })),
+      ]);
+      const drawNames = () => {
+        layer.look = { nameless: session.state.get().nameless, pointers: pointerChoice().state.get().value === "shown" };
+        editor.writer = signedIn && !layer.look.nameless ? me.name : "";
+        drawCursors();
+      };
+      const stopPointers = pointerChoice().state.subscribe(drawNames);
       created.onPointerWorld = (world) => {
         pointer = world;
         throttle.push(world);
@@ -236,11 +255,15 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
         share();
         voice.position.cameraMoved();
       };
-      const stopPeers = peers.subscribe(drawCursors);
-      drawCursors();
+      const stopPeers = peers.subscribe((changed) => {
+        drawCursors(changed);
+        meetHands();
+      });
+      // Without a sign-in, everyone is the same guest, so a note carries no name.
+      drawNames();
       const stopMarks = voice.subscribe(() => drawCursors());
       stopCursors = () => {
-        [stopPeers, stopMarks, stopHeld, stopTalk].forEach((stop) => stop());
+        [stopPeers, stopMarks, stopHeld, stopTalk, stopPointers].forEach((stop) => stop());
         voice.position.setViewCentre(null);
       };
       // A board switch destroys the document first, so the open editor commits in the sync's flush (ADR-0055).
@@ -262,7 +285,17 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
     const layer = new CursorLayer(overlay);
     const peers = new Peers(sync.provider.awareness);
     const talk = new BoardTalk();
+    const music = new BoardMusic();
+    const volume = volumeChoice();
+    const soundOn = () => music.setVolume(Number(volume.state.get().value));
+    soundOn();
+    const stopVolume = volume.state.subscribe(soundOn);
+    for (const press of ["pointerdown", "keydown"] as const) window.addEventListener(press, music.wake);
     const session = new BoardSession(sync.doc, sync.provider.awareness, me.id);
+    session.myName = me.name;
+    const playSession = () => music.play(session.state.get().music);
+    const stopMusic = session.state.subscribe(playSession);
+    playSession();
     const base = apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname));
     const links = token && {
       board: boardIdOf(boardName),
@@ -322,6 +355,10 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       stopCursors();
       peers.destroy();
       talk.destroy();
+      stopVolume();
+      stopMusic();
+      for (const press of ["pointerdown", "keydown"] as const) window.removeEventListener(press, music.wake);
+      music.destroy();
       stopFlush();
       stopFiles();
       setTools(null);
@@ -350,7 +387,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <SmallMap editor={tools.editor} peers={tools.peers} />
           <Comments comments={tools.comments} editor={tools.editor} />
-          <SessionBar session={tools.session} editor={tools.editor} comments={tools.comments}>
+          <SessionBar session={tools.session} editor={tools.editor} comments={tools.comments} onTimeUp={tools.onTimeUp}>
             <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle}>
               {!guestToken && (
                 <button type="button" className="icon-button" data-testid="history" aria-label="Version history" title="Version history" onClick={openVersions}>
@@ -474,6 +511,8 @@ function BoardPage({ boardName, auth, onOpened, onTitle }: BoardPageProps) {
 
 /** Sends the view of a page whose pointer is elsewhere, well inside the limit of the server (ADR-0009). */
 const VIEW_INTERVAL_MS = 150;
+/** What the page covers on items right now. */
+const coversOf = (session: BoardSession): string => `${session.state.get().round} ${session.state.get().nameless}`;
 
 /** The board, or the page for a person whom the server keeps off it (ADR-0093). */
 function OpenBoard(props: BoardProps) {

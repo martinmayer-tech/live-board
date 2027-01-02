@@ -43,6 +43,11 @@ export {
 } from "./session.ts";
 export type { Session, Timer, Vote } from "./session.ts";
 export {
+  ANSWERS_ROOT, MAX_CHOICE_LENGTH, MAX_CHOICES, MAX_OWN_WORDS, MAX_QUESTION_LENGTH, MAX_ROOMS, MAX_TURNS, MUSIC, POLL_KINDS, answerPoll, clearPoll, clearRooms, clearTurns, closePoll, nextTurn, rangeOf,
+  readPollResult, roomOf, setMusic, setNameless, shuffled, startPoll, startRooms, startTurns,
+} from "./activities.ts";
+export type { Activities, Music, Poll, PollKind, PollResult, Rooms, Turns } from "./activities.ts";
+export {
   COMMENTS_ROOT, MAX_COMMENT_LENGTH, MAX_MENTIONS, MAX_THREAD_LENGTH, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread,
 } from "./comments.ts";
 export type { Author, Message, Pin, Thread } from "./comments.ts";

@@ -208,6 +208,11 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `note-tools`, `notes-from-list` | The colour of the next note, and the way to a list | The note tool is in use |
 | `note-list`, `note-list-text`, `note-list-add` | The dialog that turns lines into notes | A person opened it |
 | `code-language`, `code-dark` | The language and the ground of a code block | The code panel is open |
+| `part-{name}` | One part of the session panel: `timer`, `writing`, `vote`, `view`, `poll`, `turns`, `groups`, or `music` | The session panel is open |
+| `poll`, `poll-count`, `poll-result`, `poll-range` | The question, how many people answered, and the result | A poll runs or ended |
+| `turns`, `room`, `music`, `nameless-note` | The pills of turns, of the group, of music, and of hidden names | The activity runs |
+| `show-pointers` | The choice to show the pointers of others | The list of keys is open |
+| `more-emoji`, `emoji-search` | The way to any emoji as a reaction | The bar of words is open |
 | `grid`, `grid-snap` | The look of the grid, and the choice to snap | The list of keys is open |
 | `guest-door`, `guest-name`, `guest-password`, `guest-enter` | The questions to a visitor of an open link | The link is in the address, and no guest token is |
 | `link-panel`, `open-link`, `save-link`, `close-link`, `copy-link`, `copy-embed` | The form for the open link | The owner opens **Share**. The embed code needs `VITE_EMBED_ORIGINS` |

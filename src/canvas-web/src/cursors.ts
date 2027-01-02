@@ -78,6 +78,11 @@ export class Peers {
     this.mark(source?.getStates().keys() ?? []);
   }
 
+  /** The client of this page, or 0 without a connection. */
+  get own(): number {
+    return this.source?.clientID ?? 0;
+  }
+
   subscribe(run: (changed: ReadonlySet<number>) => void): () => void {
     this.listeners.add(run);
     return () => this.listeners.delete(run);
@@ -119,9 +124,9 @@ const RISE_MS = 2000;
 const AREA_GAP = 4;
 
 /** Lets an emoji rise from a place, and takes it away. */
-export function riseFrom(parent: HTMLElement, stamp: string, at: Point = { x: 0, y: 0 }): void {
+export function riseFrom(parent: HTMLElement, stamp: string, at: Point = { x: 0, y: 0 }, look = "rising"): void {
   const element = document.createElement("div");
-  element.className = "rising";
+  element.className = look;
   element.dataset["testid"] = "reaction";
   element.textContent = stamp;
   element.style.left = `${at.x}px`;
@@ -130,18 +135,24 @@ export function riseFrom(parent: HTMLElement, stamp: string, at: Point = { x: 0,
   setTimeout(() => element.remove(), RISE_MS);
 }
 
+/** Who the page shows in place of a name, while a group works without names (ADR-0145). */
+export const NOBODY = { name: "Somebody", colour: "#5c6068" };
+
 /** Draws the pointers of others, their words, and the frames around what they have selected. Text renders as text only. */
 export class CursorLayer {
   private readonly pointers = new Map<number, HTMLElement>();
   private readonly areas = new Map<number, HTMLElement>();
   private readonly reactions = new Map<number, number>();
+  /** Shows no names, or no pointers. Words and reactions still come through. */
+  look = { nameless: false, pointers: true };
 
   constructor(private readonly overlay: HTMLElement) {}
 
   /** Draws the people that `ids` names, or everyone after the board moved. */
   render(peers: ReadonlyMap<number, Peer>, camera: Camera, voiceOf: (userId: string) => VoiceMark = () => "off", ids: Iterable<number> = peers.keys()): void {
     for (const id of ids) {
-      const peer = peers.get(id);
+      const known = peers.get(id);
+      const peer = known && this.look.nameless ? { ...known, ...NOBODY } : known;
       this.drawArea(id, peer, camera);
       this.drawPointer(id, peer, camera, voiceOf);
       if (!peer) this.reactions.delete(id);
@@ -155,7 +166,7 @@ export class CursorLayer {
   }
 
   private drawPointer(id: number, peer: Peer | undefined, camera: Camera, voiceOf: (userId: string) => VoiceMark): void {
-    if (!peer?.cursor) {
+    if (!peer?.cursor || (!this.look.pointers && !peer.words && !peer.reaction)) {
       this.pointers.get(id)?.remove();
       this.pointers.delete(id);
       return;
@@ -173,7 +184,7 @@ export class CursorLayer {
   }
 
   private drawArea(id: number, peer: Peer | undefined, camera: Camera): void {
-    if (!peer?.area) {
+    if (!peer?.area || !this.look.pointers) {
       this.areas.get(id)?.remove();
       this.areas.delete(id);
       return;
