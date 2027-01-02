@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import { ELEMENTS_ROOT, elementsRoot, isElementKind, readElement, rulesOf, writeFields, createElement } from "./elements.ts";
 import type { BoardElement } from "./elements.ts";
 import { copyComments } from "./comments.ts";
+import { copyLayers } from "./layers.ts";
 import { META_ROOT, readTitle, setTitle } from "./title.ts";
 import { copySession } from "./session.ts";
 import { EXTRA_FIELDS, NOTES_ROOT, assertNote, createNote, cutText, isNoteText, readNote, setNoteText, wellFormed } from "./notes.ts";
@@ -70,6 +71,7 @@ export function rebuildBoard(doc: Y.Doc): Y.Doc {
 
     copySession(doc, next);
     copyComments(doc, next);
+    copyLayers(doc, next);
     setTitle(next, readTitle(doc));
     const clocks = retiredClocks(doc);
     for (const [client, clock] of Y.decodeStateVector(Y.encodeStateVector(doc))) {

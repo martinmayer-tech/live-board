@@ -14,7 +14,7 @@ describe("elements hold a declared set of fields (ADR-0112)", () => {
     const id = createElement(doc, { kind: "shape", ...box, stroke: "none", text: "a" });
     expect(id).toMatch(/^[\w-]{21}$/);
     expect(listElements(doc)).toEqual([{
-      id, kind: "shape", ...box, z: 0, group: "", locked: false, by: "", named: "", link: "", text: "a", textColour: "#1f2328", fontSize: 16, align: "center",
+      id, kind: "shape", ...box, z: 0, group: "", locked: false, by: "", layer: "", named: "", link: "", text: "a", textColour: "#1f2328", fontSize: 16, align: "center",
       bold: false, shape: "rect", fill: "#ffffff", stroke: "none", strokeWidth: 2, dashed: false,
     }]);
     expect([...raw(doc, id).keys()].sort()).toEqual(["h", "kind", "stroke", "text", "w", "x", "y"]);

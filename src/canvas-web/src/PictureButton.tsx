@@ -2,6 +2,7 @@ import { useRef, useSyncExternalStore } from "react";
 import { addFiles } from "./add-pictures.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
+import { DIAGRAM_TYPES } from "./diagram-files.ts";
 import { Icon } from "./Icon.tsx";
 
 /** Picks picture files, and says how the pictures get on, also for a paste or a drop. */
@@ -10,11 +11,11 @@ export function PictureButton({ editor, pictures }: { editor: BoardEditor; pictu
   const { busy, notice } = useSyncExternalStore(pictures.state.subscribe, pictures.state.get);
   return (
     <>
-      <button type="button" className="icon-button" data-testid="tool-picture" aria-label="Picture or document file" title="Picture or Markdown file. You can also drop one" onClick={() => file.current?.click()}>
+      <button type="button" className="icon-button" data-testid="tool-picture" aria-label="Picture, document, or diagram file" title="Picture, Markdown, draw.io, or Visio file. You can also drop one" onClick={() => file.current?.click()}>
         <Icon name="picture" />
       </button>
       <input
-        ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt" data-testid="picture-file" onChange={(e) => {
+        ref={file} type="file" hidden multiple accept={`image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.txt,${DIAGRAM_TYPES}`} data-testid="picture-file" onChange={(e) => {
           void addFiles([...(e.target.files ?? [])], pictures, editor);
           e.target.value = "";
         }}

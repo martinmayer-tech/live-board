@@ -16,6 +16,7 @@ export function ShapeIcon({ shape }: { shape: ShapeName }) {
   return (
     <svg width="28" height="28" viewBox={`${(w - 28) / 2} ${(h - 28) / 2} 28 28`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
       <polygon points={points(outline)} />
+      {shape === "classBox" && <path d={`M0 ${h * 0.35}h${w}M0 ${h * 0.68}h${w}`} strokeWidth="1.3" />}
       {shapeDetails(shape, w, h).map((line, i) => <polyline key={i} points={points(line)} strokeWidth={shape === "eventEnd" ? 2 : 1.3} />)}
     </svg>
   );

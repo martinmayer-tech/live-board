@@ -59,8 +59,9 @@ export function routeOf(from: Placed, to: Placed, usual: readonly [Side, Side], 
     let { cost } = way;
     if (cost >= least) break;
     for (const box of boxes) {
-      // The slanted ends of a parallelogram let a line start inside its own box.
-      const margin = box.shape === "parallelogram" && (box === from || box === to) ? box.w / 10 + 2 : 2;
+      // The slanted ends of a parallelogram and the neck of a person let a line start inside its own box.
+      const inside = box !== from && box !== to ? 0 : box.shape === "parallelogram" ? 0.1 : box.shape === "person" ? 0.45 : 0;
+      const margin = box.w * inside + 2;
       for (const step of way.steps) if (hits(step, box, margin)) cost += HIT_COST;
     }
     for (const other of before) {

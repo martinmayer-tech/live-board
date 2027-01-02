@@ -13,7 +13,7 @@ test.describe("req-002-diagram-page: people draw a flowchart from text", () => {
     await page.getByTestId("tool-templates").click();
     await page.getByTestId("diagram-open").click();
     await page.getByTestId("diagram-text").fill("flowchart LR\n  a[Ask] --> b{Agree?}\n  b -->|Yes| c[Build]");
-    await expect(page.getByRole("img", { name: "A flowchart with 3 boxes" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "A diagram with 3 boxes" })).toBeVisible();
     await page.getByTestId("diagram-add").click();
     await expect.poll(words).toEqual(["Agree?", "Ask", "Build"]);
 

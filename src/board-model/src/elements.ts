@@ -1,6 +1,8 @@
 import { ID_PATTERN, POSITION_LIMIT } from "./address.ts";
 import * as Y from "yjs";
+import { isBends } from "./bends.ts";
 import { isIconPath } from "./icon-path.ts";
+import { isLanes } from "./lanes.ts";
 import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
 import { MAX_EFFORT, MAX_STEPS_TEXT } from "./tasks.ts";
 import { visibleName } from "./visible-text.ts";
@@ -19,6 +21,8 @@ export const SHAPES = [
   "process", "manualInput", "manualStep", "delay", "display", "storedData", "internalStorage", "offPage", "documents", "cutCorner", "paperTape", "junction", "joinOr",
   "eventMiddle", "eventEnd", "eventMessage", "eventTimer", "gatewayOnly", "gatewayAll", "gatewayAny", "noteCorner",
   "package", "component", "cube", "person",
+  // Since ADR-0151. A line of two hyphens parts its text.
+  "classBox",
   "server", "laptop", "phone", "monitor", "firewall", "router",
 ] as const;
 export type ShapeName = (typeof SHAPES)[number];
@@ -26,7 +30,7 @@ export const ALIGNS = ["left", "center", "right"] as const;
 /** Where a connector meets an object. With `auto`, it picks the side that looks at the other end. */
 export const LINK_SIDES = ["auto", "top", "right", "bottom", "left"] as const;
 export const ROUTES = ["elbow", "straight", "curved"] as const;
-export const LINE_HEADS = ["none", "arrow", "triangle", "circle", "diamond", "bar", "many"] as const;
+export const LINE_HEADS = ["none", "arrow", "triangle", "circle", "diamond", "bar", "many", "hollowTriangle", "hollowDiamond"] as const;
 export type RouteName = (typeof ROUTES)[number];
 export type LineHead = (typeof LINE_HEADS)[number];
 /** The stamps at hand. A stamp may be any other emoji too (ADR-0144). */
@@ -87,7 +91,7 @@ const liveText: Rule<string> = { ok: (value) => typeof value === "string" && val
  * The fields that a note shares with every element. A note stores them only once they differ from the fallback.
  * `named` holds the people whom the text names (ADR-0148).
  */
-export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag, by: reference, named: { ok: isAccounts, fallback: "" } };
+export const ARRANGE = { z: number(-Z_LIMIT, Z_LIMIT, 0), group: reference, locked: flag, by: reference, layer: reference, named: { ok: isAccounts, fallback: "" } };
 
 /** A day as 2026-12-31, or nothing. */
 const day: Rule<string> = {
@@ -161,6 +165,10 @@ export const KINDS = {
     // A frame is a slide as well: what the speaker says, whether it stays out, and its place from 1 (ADR-0146).
     notes: { ok: (value) => typeof value === "string" && value.length <= MAX_SPEAKER_NOTES, fallback: "" } as Rule<string>,
     skip: flag,
+    // Its lanes (ADR-0151).
+    lanes: { ok: isLanes, fallback: "" } as Rule<string>,
+    laneWay: oneOf(["rows", "columns"], "rows"),
+    laneSizes: { ok: isShares, fallback: "" } as Rule<string>,
     step: { ok: (value) => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_STEP, fallback: 0 } as Rule<number>,
   },
   ink: {
@@ -215,6 +223,9 @@ export const KINDS = {
     toX: PLACE,
     toY: PLACE,
     route: oneOf(ROUTES, "elbow"),
+    // The places that it goes through, and whether it jumps over the lines that it crosses (ADR-0151).
+    bends: { ok: isBends, fallback: "" } as Rule<string>,
+    jumps: flag,
     startHead: oneOf(LINE_HEADS, "none"),
     endHead: oneOf(LINE_HEADS, "arrow"),
     stroke: colour("#1f2328"),

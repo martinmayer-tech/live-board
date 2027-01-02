@@ -53,6 +53,7 @@ import { BoardWalks } from "./board-walks.ts";
 import { createWalkClient } from "./walk-client.ts";
 import { WalkPointer } from "./walk-pointer.ts";
 import { WalkBar } from "./WalkBar.tsx";
+import { LayersPanel } from "./LayersPanel.tsx";
 import { PresentPanel } from "./PresentPanel.tsx";
 import { TalkScreen } from "./TalkScreen.tsx";
 import type { Stage } from "./Player.tsx";
@@ -443,6 +444,7 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           <FindBar editor={tools.editor} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <PresentPanel editor={tools.editor} walks={tools.walks} />
+          <LayersPanel editor={tools.editor} />
           <WalkBar walks={tools.walks} editor={tools.editor} />
           <TalkScreen editor={tools.editor} pictures={pictures} session={tools.session} peers={tools.peers} />
           <SmallMap editor={tools.editor} peers={tools.peers} />

@@ -19,7 +19,7 @@ function tableOf(text: string): BoardItem | undefined {
   if (lines.length > MAX_TABLE_ROWS || cells.length > MAX_TABLE_TEXT) return undefined;
   const widths = (rows[0] as string[]).map((_, i) => Math.min(280, Math.max(80, 24 + LETTER_WIDTH * Math.max(...rows.map((row) => (row[i] as string).length)))));
   return {
-    id: "table", kind: "table", x: 0, y: 0, w: widths.reduce((sum, width) => sum + width, 0), h: rows.length * 33, z: 0, group: "", locked: false, by: "", named: "",
+    id: "table", kind: "table", x: 0, y: 0, w: widths.reduce((sum, width) => sum + width, 0), h: rows.length * 33, z: 0, group: "", locked: false, by: "", layer: "", named: "",
     cells, columns: joinShares(widths), header: rows.length > 1, textColour: "#1f2328", fontSize: 14, fill: "#ffffff", stroke: "#c9c9c2",
   };
 }
@@ -37,7 +37,7 @@ function codeOf(text: string): BoardItem | undefined {
   const name = given.toLowerCase();
   const language = SHORT_NAMES[name] ?? LANGUAGES.find((known) => known === name) ?? "text";
   const longest = Math.max(...body.split("\n").map((line) => line.length));
-  const item: CodeItem = { id: "code", kind: "code", x: 0, y: 0, w: Math.round(Math.min(900, Math.max(240, longest * 8.6 + 2 * CODE_PADDING))), h: 40, z: 0, group: "", locked: false, by: "", named: "", text: body, language, dark: false, fontSize: 14 };
+  const item: CodeItem = { id: "code", kind: "code", x: 0, y: 0, w: Math.round(Math.min(900, Math.max(240, longest * 8.6 + 2 * CODE_PADDING))), h: 40, z: 0, group: "", locked: false, by: "", layer: "", named: "", text: body, language, dark: false, fontSize: 14 };
   return { ...item, h: codeLayout(item).height };
 }
 
@@ -47,7 +47,7 @@ const LEAST_PAGE = 200;
 
 /** A document of Markdown, no taller than a page. */
 export function docItem(text: string): DocItem {
-  const item: DocItem = { id: "doc", kind: "doc", x: 0, y: 0, ...DOC_SIZE, z: 0, group: "", locked: false, by: "", named: "", text: cutText(text.replace(/\r\n?/g, "\n"), MAX_DOC_TEXT), textColour: "#1f2328", fontSize: 14, fill: "#ffffff" };
+  const item: DocItem = { id: "doc", kind: "doc", x: 0, y: 0, ...DOC_SIZE, z: 0, group: "", locked: false, by: "", layer: "", named: "", text: cutText(text.replace(/\r\n?/g, "\n"), MAX_DOC_TEXT), textColour: "#1f2328", fontSize: 14, fill: "#ffffff" };
   return { ...item, h: Math.max(LEAST_PAGE, Math.min(DOC_SIZE.h, Math.ceil(layoutDoc(item, measureText, DOC_SIZE.h).height))) };
 }
 
@@ -77,7 +77,7 @@ export function itemsFromText(text: string): BoardItem[] {
     const body = cutText(text.trim());
     const rows = body.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 40)), 0);
     return [{
-      id: "text", kind: "text", x: 0, y: 0, w: 400, h: rows * 26, z: 0, group: "", locked: false, by: "", named: "",
+      id: "text", kind: "text", x: 0, y: 0, w: 400, h: rows * 26, z: 0, group: "", locked: false, by: "", layer: "", named: "",
       text: body, textColour: "#1f2328", fontSize: 20, align: "left", bold: false, link: "",
     }];
   }

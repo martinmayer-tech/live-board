@@ -1,3 +1,4 @@
+import { bendsOf } from "./bends.ts";
 import type { ElementOf, ShapeName } from "./elements.ts";
 
 /** Where connectors start, end, and run. Every page and the export read these, so they agree (ADR-0114). */
@@ -12,8 +13,8 @@ export interface Rect extends Point {
 export type Side = "top" | "right" | "bottom" | "left";
 export type LineEnd = Point & { side: Side };
 export type RawConnector = ElementOf<"connector">;
-/** A connector with its ends in place, and the box around its line. */
-export type ConnectorItem = RawConnector & Rect & { startX: number; startY: number; startSide: Side; endX: number; endY: number; endSide: Side };
+/** A connector with its ends in place, and the box around its line. `hops` holds the places where it jumps over others. */
+export type ConnectorItem = RawConnector & Rect & { startX: number; startY: number; startSide: Side; endX: number; endY: number; endSide: Side; hops: string };
 /** Anything that a connector can join. */
 export type Target = Rect & { id: string; shape?: ShapeName };
 
@@ -87,6 +88,7 @@ export function resolveConnector(raw: RawConnector, targets: ReadonlyMap<string,
     endX: end.x,
     endY: end.y,
     endSide,
+    hops: "",
   };
   return { ...line, ...boundsOf(connectorPoints(line)) };
 }
@@ -97,22 +99,38 @@ function boundsOf(points: readonly Point[]): Rect {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
-type Line = Pick<ConnectorItem, "route" | "startX" | "startY" | "startSide" | "endX" | "endY" | "endSide">;
+type Line = Pick<ConnectorItem, "route" | "startX" | "startY" | "startSide" | "endX" | "endY" | "endSide"> & { bends?: string };
 
 /** The line of a connector as points in world units, from start to end. */
 export function connectorPoints(line: Line): Point[] {
   const start: LineEnd = { x: line.startX, y: line.startY, side: line.startSide };
   const end: LineEnd = { x: line.endX, y: line.endY, side: line.endSide };
-  if (line.route === "straight") return [plain(start), plain(end)];
-  return line.route === "curved" ? curve(start, end) : elbow(start, end);
+  const bends = bendsOf(line.bends ?? "");
+  if (line.route === "straight") return [plain(start), ...bends, plain(end)];
+  if (line.route === "curved") return curve(start, end, bends);
+  return bends.length ? elbowThrough(start, end, bends) : elbow(start, end);
 }
 
 const plain = ({ x, y }: Point): Point => ({ x, y });
 const out = (end: LineEnd, by: number): Point => ({ x: end.x + NORMALS[end.side][0] * by, y: end.y + NORMALS[end.side][1] * by });
 
-function curve(start: LineEnd, end: LineEnd): Point[] {
-  const reach = Math.max(24, Math.hypot(end.x - start.x, end.y - start.y) * 0.4);
-  const [a, b] = [out(start, reach), out(end, reach)];
+/** A smooth line that leaves and enters by its sides, and runs on through each bend. */
+function curve(start: LineEnd, end: LineEnd, bends: readonly Point[]): Point[] {
+  const stops = [plain(start), ...bends, plain(end)];
+  /** The handle beside a stop, towards the next one or back to the last one. */
+  const handle = (at: number, step: 1 | -1): Point => {
+    const [here, other] = [stops[at] as Point, stops[at + step] as Point];
+    const far = Math.hypot(other.x - here.x, other.y - here.y);
+    if (at === 0) return out(start, Math.max(24, far * 0.4));
+    if (at === stops.length - 1) return out(end, Math.max(24, far * 0.4));
+    const [before, after] = [stops[at - 1] as Point, stops[at + 1] as Point];
+    const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+    return { x: here.x + ((after.x - before.x) / length) * far * 0.35 * step, y: here.y + ((after.y - before.y) / length) * far * 0.35 * step };
+  };
+  return stops.slice(1).flatMap((stop, i) => arc(stops[i] as Point, handle(i, 1), handle(i + 1, -1), stop).slice(i === 0 ? 0 : 1));
+}
+
+function arc(start: Point, a: Point, b: Point, end: Point): Point[] {
   return Array.from({ length: CURVE_STEPS + 1 }, (_, i) => {
     const t = i / CURVE_STEPS;
     const u = 1 - t;
@@ -141,6 +159,21 @@ function elbow(start: LineEnd, end: LineEnd): Point[] {
   return lines.reduce((best, line) => (costOf(line) < costOf(best) ? line : best));
 }
 
+/** A line of right angles through each bend, with few corners and no way back. */
+function elbowThrough(start: LineEnd, end: LineEnd, bends: readonly Point[]): Point[] {
+  const best = (lines: readonly Point[][]): Point[] => lines.reduce((least, line) => (costOf(line) < costOf(least) ? line : least));
+  let lines: Point[][] = [[plain(start), out(start, STUB)]];
+  for (const stop of [...bends, out(end, STUB)]) {
+    // The best line that arrives up or down, and the best one that arrives from a side. The next stop decides between them.
+    const ways = lines.map((line) => {
+      const last = line.at(-1) as Point;
+      return [tidyLine([...line, { x: stop.x, y: last.y }, stop]), tidyLine([...line, { x: last.x, y: stop.y }, stop])] as const;
+    });
+    lines = [best(ways.map(([upright]) => upright)), best(ways.map(([, flat]) => flat))];
+  }
+  return best(lines.map((line) => tidyLine([...line, plain(end)])));
+}
+
 /** Above zero when three points on right angles run straight on, below zero when they turn back, and zero at a corner. */
 const onward = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
 
@@ -166,16 +199,43 @@ function costOf(line: readonly Point[]): number {
   return cost;
 }
 
+const lengthOf = (line: readonly Point[]): number => line.slice(1).reduce((sum, point, i) => sum + Math.hypot(point.x - (line[i] as Point).x, point.y - (line[i] as Point).y), 0);
+
 /** The point halfway along a line, where the label of a connector sits. */
-export function middleOf(points: readonly Point[]): Point {
-  const lengths = points.slice(1).map((point, i) => Math.hypot(point.x - (points[i] as Point).x, point.y - (points[i] as Point).y));
-  let left = lengths.reduce((sum, length) => sum + length, 0) / 2;
-  for (const [i, length] of lengths.entries()) {
-    if (left <= length && length > 0) {
-      const [a, b] = [points[i] as Point, points[i + 1] as Point];
-      return { x: a.x + ((b.x - a.x) * left) / length, y: a.y + ((b.y - a.y) * left) / length };
-    }
+export const middleOf = (points: readonly Point[]): Point => pointAlong(points, lengthOf(points) / 2);
+
+/** How far along a line the place nearest to a point is, from `least` on. */
+function placeAlong(line: readonly Point[], at: Point, least: number): number {
+  let [walked, best, gap] = [0, least, Number.POSITIVE_INFINITY];
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1] as Point, line[i] as Point];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const part = length === 0 ? 0 : Math.max(0, Math.min(1, ((at.x - a.x) * (b.x - a.x) + (at.y - a.y) * (b.y - a.y)) / (length * length)));
+    const far = Math.hypot(a.x + (b.x - a.x) * part - at.x, a.y + (b.y - a.y) * part - at.y);
+    const place = walked + length * part;
+    if (place >= least && far < gap - 1e-6) [best, gap] = [place, far];
+    walked += length;
+  }
+  return best;
+}
+
+/** The point `along` a line from its start. */
+function pointAlong(line: readonly Point[], along: number): Point {
+  let left = along;
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1] as Point, line[i] as Point];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= length && length > 0) return { x: a.x + ((b.x - a.x) * left) / length, y: a.y + ((b.y - a.y) * left) / length };
     left -= length;
   }
-  return plain(points[0] as Point);
+  return plain(line.at(-1) as Point);
+}
+
+/** The middle of each stretch between the ends and the bends, where a person pulls out a new bend (ADR-0151). */
+export function stretchMiddles(line: Line): Point[] {
+  const points = connectorPoints(line);
+  const length = lengthOf(points);
+  const stops = [0];
+  for (const bend of bendsOf(line.bends ?? "")) stops.push(placeAlong(points, bend, stops.at(-1) as number));
+  return [...stops.slice(1), length].map((stop, i) => pointAlong(points, (stop + (stops[i] as number)) / 2));
 }

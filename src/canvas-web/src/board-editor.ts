@@ -1,7 +1,7 @@
 import {
   BOARD_ID_PATTERN,
-  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, readItem, reorderItems, restoreItems, sideToward, ungroupItems,
-  taskLinks, tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp, type Status,
+  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, addLayer, bendsOf, changeLayer, connectorPoints, deleteLayer, encodeInk, joinBends, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, readItem, reorderItems, restoreItems, sideToward, ungroupItems,
+  taskLinks, tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, LAYERS_ROOT, MAX_BENDS, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type Layer, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp, type Status,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -10,9 +10,9 @@ import { allParts } from "./wireframes.ts";
 import { keyCommand, type KeyCommand } from "./board-keys.ts";
 import { fitCamera, panBy, zoomAt, zoomTo, type Camera, type Point } from "./camera.ts";
 import {
-  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, holds, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, type Box, type Edge, type GuideLine, type Handle, type Moves,
+  alignBoxes, boxOf, centreOf, resizeBox, scaleBox, holds, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, segmentDistance, type Box, type Edge, type GuideLine, type Handle, type Moves,
 } from "./geometry.ts";
-import { hitItem, isBox, itemAt, itemsIn, withContents, withStamps } from "./item-shape.ts";
+import { hitItem, isBox, itemAt, itemsIn, withBentLines, withContents, withStamps } from "./item-shape.ts";
 import { simplifyLine, smoothLine } from "./ink-line.ts";
 import { columnPlace, columnStatus, newPlace, type CardItem } from "./card-layout.ts";
 import type { PlanView } from "./plan-view.ts";
@@ -66,6 +66,10 @@ const STAMP_SIZE = 48;
 const ICON_SIZE = 64;
 /** A strip of paper with no line around it. */
 const TAPE = { w: 180, h: 40, look: { fill: "#ffe58a", stroke: NO_PAINT } } as const;
+const NEW_CLASS = "Name\n--\nfield\n--\noperation()";
+/** Screen pixels from a line within which a bend goes back into it. */
+const BEND_REACH = 6;
+const TWICE = 400;
 /** Screen pixels that a stroke may stray from the hand, which drops most of its points. */
 const INK_REACH = 0.6;
 const ERASER_REACH = 8;
@@ -109,7 +113,7 @@ const point = (end: "from" | "to", { x, y }: Point): ItemPatch => ({ [`${end}X`]
 
 /** The look of the first link of a mind map. */
 const BRANCH_LINE: ItemPatch = { route: "curved", endHead: "none" };
-const lineLook = ({ route, startHead, endHead, stroke, strokeWidth, dashed }: ConnectorItem): ItemPatch => ({ route, startHead, endHead, stroke, strokeWidth, dashed });
+const lineLook = ({ route, startHead, endHead, stroke, strokeWidth, dashed, jumps }: ConnectorItem): ItemPatch => ({ route, startHead, endHead, stroke, strokeWidth, dashed, jumps });
 
 /** How one press places boxes that connectors join. */
 export type LayoutWay = "down" | "right" | "map";
@@ -137,6 +141,8 @@ export class BoardEditor {
   linkTo: ((id: string) => string) | null = null;
   private closed = false;
   private picked = false;
+  /** The bend that the last press was on, and when. */
+  private pressed: { bend: string; at: number } | null = null;
   /** The items as this page shows them. */
   readonly shown = new Store<{ items: readonly BoardItem[]; camera: Camera }>({ items: [], camera: { x: 0, y: 0, zoom: 1 } });
   /** True for a person who may comment on a board that they can't change (ADR-0143). */
@@ -161,7 +167,7 @@ export class BoardEditor {
     private readonly surface: Surface,
   ) {
     // Each gesture and command ends the last step itself, so no timer cuts a slow drag in two.
-    this.undoer = new Y.UndoManager([doc.getMap(NOTES_ROOT), doc.getMap(ELEMENTS_ROOT)], { captureTimeout: Number.MAX_SAFE_INTEGER });
+    this.undoer = new Y.UndoManager([doc.getMap(NOTES_ROOT), doc.getMap(ELEMENTS_ROOT), doc.getMap(LAYERS_ROOT)], { captureTimeout: Number.MAX_SAFE_INTEGER });
     const onStack = () => this.state.set({ canUndo: this.undoer.canUndo(), canRedo: this.undoer.canRedo() });
     for (const event of ["stack-item-added", "stack-item-popped", "stack-cleared"] as const) this.undoer.on(event, onStack);
   }
@@ -535,7 +541,7 @@ export class BoardEditor {
 
   /** What a move takes along: the selected items, and what lies in a selected frame. */
   private movers(): BoardItem[] {
-    return withContents(this.surface.items, this.movable()).filter((item) => !item.locked);
+    return withBentLines(this.surface.items, withContents(this.surface.items, this.movable())).filter((item) => !item.locked);
   }
 
   /** Places items anew. Connectors follow by themselves, and the contents of a frame go with it. */
@@ -611,7 +617,7 @@ export class BoardEditor {
       links.forEach((link, i) => ends.set(link.id, { fromSide: routes[i]?.startSide ?? "auto", toSide: routes[i]?.endSide ?? "auto" }));
     }
     const patches = this.placed(boxes, moves);
-    for (const { id, locked } of links) if (!locked) patches.set(id, ends.get(id) as ItemPatch);
+    for (const { id, locked } of links) if (!locked) patches.set(id, { ...ends.get(id), bends: "" });
     this.step(() => updateItems(this.doc, patches));
   }
 
@@ -715,11 +721,12 @@ export class BoardEditor {
   }
 
   /** Adds a ready board beside what is there, and shows it whole. */
-  insertTemplate(items: readonly BoardItem[]): void {
+  insertTemplate(items: readonly BoardItem[], at?: Point): void {
     const box = unionOf(items);
     if (!box) return;
     const board = unionOf(this.surface.items);
-    if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y, "");
+    if (at) this.paste(items, Math.round(at.x - box.x - box.w / 2), Math.round(at.y - box.y - box.h / 2), "");
+    else if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y, "");
     else this.insert(items, "");
     this.setTool({ name: "select" });
     this.zoomFit(this.selectedItems());
@@ -865,6 +872,68 @@ export class BoardEditor {
     this.undoer.stopCapturing();
     const move = (_: PointerEvent, world: Point) => this.placeEnd(item.id, end, world);
     this.hold(e, { move });
+  }
+
+  /** Moves a bend of the selected line, or pulls a new one out of it. Two presses take a bend out, and so does a drag back into the line (ADR-0151). */
+  moveBend(e: PointerEvent, at: number, isNew: boolean): void {
+    const [item] = this.movable();
+    if (item?.kind !== "connector" || this.gesture) return;
+    const rest = bendsOf(item.bends);
+    if (!isNew) rest.splice(at, 1);
+    const write = (bends: readonly Point[]) => this.write(() => updateItems(this.doc, new Map([[item.id, { bends: joinBends(bends) }]])));
+    this.undoer.stopCapturing();
+    const twice = !isNew && this.pressed?.bend === `${item.id} ${at}` && e.timeStamp - this.pressed.at < TWICE;
+    this.pressed = { bend: `${item.id} ${at}`, at: e.timeStamp };
+    if (twice) {
+      write(rest);
+      // The browser still sends a double click, which would open the words of the line.
+      this.picked = true;
+      return;
+    }
+    if (isNew && rest.length >= MAX_BENDS) return;
+    const reach = BEND_REACH / this.surface.camera.zoom;
+    const near = [rest[at - 1] ?? { x: item.startX, y: item.startY }, rest[at] ?? { x: item.endX, y: item.endY }];
+    const start = { x: e.clientX, y: e.clientY };
+    let bend: Point | undefined;
+    const move = (event: PointerEvent, world: Point) => {
+      if (!bend && Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_START) return;
+      this.pressed = null;
+      const free = event.ctrlKey || event.metaKey;
+      // A bend lines up with the stops beside it, so a stretch runs straight.
+      const along = (axis: "x" | "y") => (free ? undefined : near.find((stop) => Math.abs(stop[axis] - world[axis]) <= reach)?.[axis]) ?? (free ? world[axis] : gridChoice().place(world[axis]));
+      bend = { x: along("x"), y: along("y") };
+      write([...rest.slice(0, at), bend, ...rest.slice(at)]);
+    };
+    const end = () => {
+      if (!bend) return;
+      const line = connectorPoints({ ...item, bends: joinBends(rest) });
+      if (line.slice(1).some((to, i) => segmentDistance(bend as Point, line[i] as Point, to) <= reach)) write(rest);
+    };
+    this.hold(e, { move, end });
+  }
+
+  // Layers
+
+  /** Takes the layers that the board has now. */
+  setLayers(layers: readonly Layer[]): void {
+    if (JSON.stringify(layers) !== JSON.stringify(this.state.get().layers)) this.state.set({ layers });
+  }
+
+  addLayer(name: string): void {
+    this.step(() => addLayer(this.doc, name));
+  }
+
+  changeLayer(id: string, patch: Partial<Pick<Layer, "name" | "hidden" | "locked">>): void {
+    this.step(() => changeLayer(this.doc, id, patch));
+  }
+
+  deleteLayer(id: string): void {
+    this.step(() => deleteLayer(this.doc, id));
+  }
+
+  /** Puts the selected objects in a layer, or in none. What lies in a frame goes along. */
+  toLayer(layer: string): void {
+    this.step(() => updateItems(this.doc, new Map(this.movers().map((item) => [item.id, { layer }]))));
   }
 
   private hold(e: PointerEvent, run: Gesture, steps = this.undoer.undoStack.length): void {
@@ -1428,7 +1497,7 @@ export class BoardEditor {
           ? { x: onGrid(box.x), y: onGrid(box.y), w: clamp(onGrid(box.w), sides), h: tool.name === "text" ? usual.h : clamp(onGrid(box.h), sides) }
           : { w: usual.w, h: usual.h, x: onGrid(start.x - (tool.name === "text" ? 0 : usual.w / 2)), y: onGrid(start.y - usual.h / 2) };
         const count = (size: number, cell: number, most: number) => Math.max(1, Math.min(most, Math.round(size / cell)));
-        if (tool.name === "shape") this.create({ kind: "shape", shape: tool.shape, ...place, ...(isTape ? TAPE.look : {}) });
+        if (tool.name === "shape") this.create({ kind: "shape", shape: tool.shape, ...place, ...(isTape ? TAPE.look : {}), ...(tool.shape === "classBox" ? { text: NEW_CLASS } : {}) });
         else if (tool.name === "table") {
           const row = "\t".repeat(count(place.w, CELL_SIZE.w, 20) - 1);
           this.create({ kind: "table", ...place, cells: Array.from({ length: count(place.h, CELL_SIZE.h, 100) }, () => row).join("\n") });

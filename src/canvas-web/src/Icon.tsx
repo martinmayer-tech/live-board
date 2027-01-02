@@ -22,6 +22,8 @@ const PATHS = {
   stamp: "M12 21a9 9 0 100-18 9 9 0 000 18zM8 14a5 5 0 008 0M9 9v.5M15 9v.5",
   session: "M12 21a8 8 0 100-16 8 8 0 000 16zM12 13V9M9 2h6M12 13l3 2",
   play: "M7 4l12 8-12 8z",
+  lanes: "M3 4h18v16H3zM3 12h18M8 4v16",
+  layers: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
   plan: "M3 4h18v16H3zM3 9h18M6 12h6M10 16h8",
   slides: "M3 4h18v12H3zM12 16v4M8 20h8M7 8h6M7 11.5h9",
   record: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 15a3 3 0 100-6 3 3 0 000 6z",

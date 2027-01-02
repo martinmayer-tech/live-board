@@ -1,4 +1,4 @@
-import { hasText, type Side } from "board-model";
+import { bendsOf, hasText, stretchMiddles, type ConnectorItem, type Side } from "board-model";
 import { isCompact } from "./board-input.ts";
 import type { BoardState } from "./board-state.ts";
 import { HANDLES, type Handle } from "./geometry.ts";
@@ -10,6 +10,8 @@ export interface OutlineActions {
   resize(e: PointerEvent, handle: Handle): void;
   link(e: PointerEvent, side: Side): void;
   moveEnd(e: PointerEvent, end: "from" | "to"): void;
+  /** Moves a bend of the line, or pulls out a new one before the bend at `at` (ADR-0151). */
+  moveBend(e: PointerEvent, at: number, isNew: boolean): void;
 }
 
 /** The outline around the selected items, with its handles (ADR-0113, ADR-0114). The style bar holds the actions. */
@@ -18,8 +20,11 @@ export class SelectionOutline {
   private readonly ends: Record<"from" | "to", HTMLElement>;
 
   private readonly cell = document.createElement("span");
+  private bends: HTMLElement[] = [];
+  private readonly actions: OutlineActions;
 
   constructor(actions: OutlineActions) {
+    this.actions = actions;
     this.element.className = "note-selection";
     this.element.dataset["testid"] = "note-selection";
     this.element.hidden = true;
@@ -62,10 +67,31 @@ export class SelectionOutline {
     classList.toggle("line", selected.every((item) => item.kind === "connector"));
     classList.toggle("one-line", !readOnly && line !== undefined);
     classList.toggle("linkable", !readOnly && only !== undefined && !line && (hasText(only) || only.kind === "table"));
+    this.showBends(!readOnly && line && !line.locked ? line : undefined, zoom);
     if (!line) return;
     for (const [end, x, y] of [["from", line.startX, line.startY], ["to", line.endX, line.endY]] as const) {
       this.ends[end].style.left = `${(x - line.x) * zoom}px`;
       this.ends[end].style.top = `${(y - line.y) * zoom}px`;
+    }
+  }
+
+  /** A dot on each bend, and a smaller one on each stretch between them. */
+  private showBends(line: ConnectorItem | undefined, zoom: number): void {
+    const dots = line ? [...stretchMiddles(line).map((at, i) => ({ at, i, isNew: true })), ...bendsOf(line.bends).map((at, i) => ({ at, i, isNew: false }))] : [];
+    while (this.bends.length > dots.length) this.bends.pop()?.remove();
+    while (this.bends.length < dots.length) {
+      const element = document.createElement("span");
+      element.addEventListener("pointerdown", (e) => this.actions.moveBend(e, Number(element.dataset["at"]), element.dataset["new"] === "true"));
+      this.element.append(element);
+      this.bends.push(element);
+    }
+    for (const [index, { at, i, isNew }] of dots.entries()) {
+      const element = this.bends[index] as HTMLElement;
+      element.className = isNew ? "bend bend-new" : "bend";
+      element.title = isNew ? "Drag to bend the line" : "Drag to move the bend. Press twice to take it out";
+      Object.assign(element.dataset, { testid: isNew ? "bend-new" : "bend", at: String(i), new: String(isNew) });
+      element.style.left = `${(at.x - (line as ConnectorItem).x) * zoom}px`;
+      element.style.top = `${(at.y - (line as ConnectorItem).y) * zoom}px`;
     }
   }
 }

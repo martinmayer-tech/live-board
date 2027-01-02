@@ -1,4 +1,4 @@
-import type { BoardItem, ShapeName, Stamp } from "board-model";
+import type { BoardItem, Layer, ShapeName, Stamp } from "board-model";
 import type { EditorBox } from "./board-input.ts";
 import type { PlanView } from "./plan-view.ts";
 import type { Cell } from "./table-layout.ts";
@@ -34,13 +34,15 @@ export interface BoardState {
   /** True while the list of keys shows. */
   help: boolean;
   /** The bar that is open at the top or the bottom. */
-  panel: "find" | "talk" | "present" | null;
+  panel: "find" | "talk" | "present" | "layers" | null;
   /** True while the small map shows. */
   map: boolean;
   /** The document that the wide view shows (ADR-0149). */
   doc: string | null;
   /** The view of the plan that is open (ADR-0150). */
   plan: PlanView | null;
+  /** The layers of the board (ADR-0151). */
+  layers: readonly Layer[];
 }
 
 export const START_STATE: BoardState = {
@@ -60,6 +62,7 @@ export const START_STATE: BoardState = {
   map: false,
   doc: null,
   plan: null,
+  layers: [],
 };
 
 /** Holds one value, and tells listeners when a field of it changes. */

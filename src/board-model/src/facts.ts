@@ -3,6 +3,7 @@ import { KINDS, isElementKind, rulesOf } from "./elements.ts";
 import type { Rule } from "./elements.ts";
 import { NOTE_FIELDS, addItem, listItems, topZ, updateItems, type BoardItem, type ItemPatch, type NewItem } from "./items.ts";
 import { ID_PATTERN } from "./address.ts";
+import { listLayers } from "./layers.ts";
 import { cellsOf } from "./table-text.ts";
 import { BoardModelError, generateId, listNotes, type Note } from "./notes.ts";
 import { isPrivate, readSession } from "./session.ts";
@@ -155,12 +156,14 @@ export type FactsChange = { id: string } & ItemPatch;
 /** Changes objects, all of them or none. A locked object changes only together with its lock. Returns nothing, and throws for a bad change. */
 export function changeFacts(doc: Y.Doc, changes: readonly FactsChange[]): void {
   const present = new Map(listItems(doc).map((item) => [item.id, item]));
+  const shut = new Set(listLayers(doc).filter((layer) => layer.locked).map((layer) => layer.id));
   const patches = new Map<string, ItemPatch>();
   changes.forEach(({ id, ...patch }, index) => {
     const item = present.get(id);
     if (!item) return refuse(index, "id names no item");
     if (patches.has(id)) refuse(index, "another change has the same id");
     if (item.locked && patch.locked === undefined) refuse(index, "the item is locked");
+    if (shut.has(item.layer) && patch.layer === undefined) refuse(index, "the layer of the item is locked");
     check(index, item.kind, patch);
     for (const field of ["from", "to", "link"]) if (patch[field] && !present.has(patch[field] as string)) refuse(index, `${field} names no item`);
     patches.set(id, patch);

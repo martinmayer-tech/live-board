@@ -31,7 +31,7 @@ A bad setting stops the process with exit code 1 and one stderr line that names 
 | `add_comment` | `boardId`, `text`, and `thread`, `on`, or `x` with `y` | `POST .../comments` | `{ "thread": {...} }` |
 | `resolve_comment` | `boardId`, `thread`, and optional `resolved` | `PATCH .../comments/{thread}` | `{ "thread", "resolved" }` |
 
-`draw_diagram` reads a Mermaid flowchart (ADR-0122). Without a place, it goes to the right of everything on the board.
+`draw_diagram` reads Mermaid and PlantUML text (ADR-0122, ADR-0151). Without a place, it goes to the right of everything on the board.
 
 Each result is one text block that holds JSON. The input shapes follow the limits in `src/sync-server/docs/openapi.yaml`. `text` counts UTF-16 code units, as the server does (ADR-0044).
 

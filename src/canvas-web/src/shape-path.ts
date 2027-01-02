@@ -41,6 +41,7 @@ const TAPE_TEETH = 5;
 
 const OUTLINES: Record<ShapeName, (w: number, h: number) => Point[]> = {
   rect: (w, h) => [p(0, 0), p(w, 0), p(w, h), p(0, h)],
+  classBox: (w, h) => [p(0, 0), p(w, 0), p(w, h), p(0, h)],
   round: (w, h) => roundedRect(w, h, 16),
   ellipse: (w, h) => arc(w / 2, h / 2, w / 2, h / 2, 0, TURN, 48).slice(1),
   diamond: (w, h) => [p(w / 2, 0), p(w, h / 2), p(w / 2, h), p(0, h / 2)],

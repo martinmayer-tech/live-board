@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Rectangle, Texture } from "pixi.js";
-import { ItemReader, type BoardItem } from "board-model";
+import { ItemReader, listLayers, onLayers, type BoardItem } from "board-model";
 import type * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
 import { diffItems, gridLayout, sameLook, textResolution } from "./board-input.ts";
@@ -99,6 +99,7 @@ export class BoardView {
       resize: (e, handle) => this.onGrip(e, () => this.editor.resize(e, handle, this.worldPoint(e))),
       link: (e, side) => this.onGrip(e, () => this.editor.linkFrom(e, side)),
       moveEnd: (e, end) => this.onGrip(e, () => this.editor.moveEnd(e, end)),
+      moveBend: (e, at, isNew) => this.onGrip(e, () => this.editor.moveBend(e, at, isNew)),
     });
     this.stopGrid = gridChoice().state.subscribe(() => {
       this.gridStale = true;
@@ -439,7 +440,8 @@ export class BoardView {
   }
 
   private refreshItems(): void {
-    const next = this.reader.read().map(this.mask);
+    const layers = listLayers(this.doc);
+    const next = onLayers(this.reader.read(), layers).map(this.mask);
     const { added, changed, removed } = diffItems(this.items, next);
     const before = new Map(this.items.map((item) => [item.id, item]));
     const after = new Map(next.map((item) => [item.id, item]));
@@ -453,6 +455,7 @@ export class BoardView {
     })];
     // An unchanged item keeps its object, so the bars know that nothing happened to it.
     const touched = new Set([...added, ...changed]);
+    this.editor.setLayers(layers);
     this.items = next.map((item) => (touched.has(item.id) ? item : (before.get(item.id) ?? item)));
     for (const id of [...removed, ...redrawn]) {
       this.views.get(id)?.destroy({ children: true });

@@ -43,6 +43,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - The accounts that an object names (0000164).
 - Documents of Markdown, and the reader of their blocks (0000165).
 - Tasks with steps, effort, and an order from connectors (0000166).
+- Bends, jumps, lanes, layers, and readers for Mermaid and PlantUML (0000167).
 
 ## Deferred
 

@@ -7,13 +7,15 @@ import { drawnInk, type InkItem } from "./ink-line.ts";
 import { drawRich, TextStack } from "./rich-draw.ts";
 import { layoutHeight, layoutText } from "./rich-layout.ts";
 import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
+import { classLayout } from "./class-box.ts";
+import { LANE_EDGE, LANE_FONT, LANE_TINT, laneLabels } from "./lane-layout.ts";
 import { docGround, docLayout, type DocItem } from "./doc-layout.ts";
 import type { CodePart } from "./code-words.ts";
 import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem, CHIP_ALPHA } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot, type NoteFoot } from "./note-foot.ts";
 import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText, wrapText } from "./item-text.ts";
-import { FRAME_TITLE, type FrameItem } from "./item-shape.ts";
+import { FRAME_TITLE, labelRoom, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
 const NOTE_RADIUS = 8;
@@ -30,7 +32,7 @@ export type PictureOf = (picture: string) => Texture | undefined;
 export function drawItem(item: BoardItem, resolution: number, pictureOf: PictureOf = () => undefined): Container {
   const container = new Container({ x: item.x, y: item.y });
   if (item.kind === "note") container.addChild(...drawNote(item, resolution));
-  else if (item.kind === "shape") container.addChild(drawShape(item), drawLabel(item, resolution, true));
+  else if (item.kind === "shape") container.addChild(drawShape(item), item.shape === "classBox" ? drawClass(item, resolution) : drawLabel(item, resolution, true));
   else if (item.kind === "connector") container.addChild(...drawConnector(item, resolution));
   else if (item.kind === "frame") container.addChild(...drawFrame(item, resolution));
   else if (item.kind === "ink") container.addChild(drawInk(item));
@@ -129,8 +131,14 @@ function drawFrame(item: FrameItem, resolution: number): Container[] {
   const body = new Graphics().rect(0, 0, item.w, item.h);
   if (item.fill !== NO_PAINT) body.fill(item.fill);
   body.stroke({ width: 1, color: 0x1a1a1a, alpha: 0.25 });
+  const lanes = laneLabels(item, measureText);
+  for (const { x, y, w, h, head } of lanes) {
+    body.rect(head.x - item.x, head.y - item.y, head.w, head.h).fill({ color: 0x1a1a1a, alpha: LANE_TINT });
+    body.rect(x - item.x, y - item.y, w, h).stroke({ width: 1, color: 0x1a1a1a, alpha: LANE_EDGE });
+  }
+  const names = lanes.map(({ label, cx, cy, upright }) => new Text({ text: label, style: { fontSize: LANE_FONT, fontFamily: FONT, fontWeight: "700", fill: FRAME_TITLE_COLOUR }, anchor: 0.5, x: cx - item.x, y: cy - item.y, rotation: upright ? -Math.PI / 2 : 0, resolution }));
   const title = new Text({ text: item.text || "Frame", style: { fontSize: FRAME_TITLE.fontSize, fontFamily: FONT, fill: FRAME_TITLE_COLOUR }, y: -FRAME_TITLE.height + 4, resolution });
-  return [body, title];
+  return [body, names.length ? new TextStack([title, ...names]) : title];
 }
 
 /** Draws the tags and the writer of a note. */
@@ -264,10 +272,11 @@ export function labelHeight(item: Labelled): number {
 }
 
 function drawLabel(item: Labelled, resolution: number, middle: boolean): Text | TextStack {
+  const room = labelRoom(item, 0);
   const layout = richLabel(item);
   if (layout) {
     const text = drawRich(layout, { ...item, colour: item.textColour, lineHeight: item.fontSize * LINE_HEIGHT }, resolution);
-    text.position.set(LABEL_PADDING, middle ? (item.h - layoutHeight(layout, item.fontSize)) / 2 : 0);
+    text.position.set(LABEL_PADDING, middle ? room.y + (room.h - layoutHeight(layout, item.fontSize)) / 2 : 0);
     return text;
   }
   const side = { left: 0, center: 0.5, right: 1 }[item.align];
@@ -276,7 +285,7 @@ function drawLabel(item: Labelled, resolution: number, middle: boolean): Text | 
     style: labelStyle(item),
     anchor: { x: side, y: middle ? 0.5 : 0 },
     x: LABEL_PADDING + (item.w - 2 * LABEL_PADDING) * side,
-    y: middle ? item.h / 2 : 0,
+    y: middle ? room.y + room.h / 2 : 0,
     resolution,
   });
 }
@@ -294,6 +303,18 @@ function drawShape(item: ElementOf<"shape">): Graphics {
   return body.stroke({ width: item.strokeWidth, color: item.stroke, join: "round", cap: "round" });
 }
 
+/** The words of a class box, with a rule above each part but the first. */
+function drawClass(item: ElementOf<"shape">, resolution: number): TextStack {
+  const { parts, rules, step } = classLayout(item, measureText);
+  const lines = new Graphics();
+  if (item.stroke !== NO_PAINT && item.strokeWidth > 0) for (const y of rules) lines.moveTo(0, y).lineTo(item.w, y).stroke({ width: item.strokeWidth, color: item.stroke });
+  const words = parts.map(({ lines: own, y, bold, middle }) => new Text({
+    text: own.join("\n"), anchor: { x: middle ? 0.5 : 0, y: 0 }, x: middle ? item.w / 2 : LABEL_PADDING, y, resolution,
+    style: { fontSize: item.fontSize, fontFamily: FONT, fontWeight: bold ? "700" : "400", fill: item.textColour, lineHeight: step, align: middle ? "center" : "left" },
+  }));
+  return new TextStack(words, lines);
+}
+
 /** The board colour behind a label, so the line doesn't cross the letters. */
 const BOARD_COLOUR = 0xf7f7f4;
 
@@ -305,9 +326,9 @@ function drawConnector(item: ConnectorItem, resolution: number): Container[] {
   if (item.dashed) for (const [a, b] of dashes(here(line), false, 8, 6 + item.strokeWidth)) body.moveTo(a.x, a.y).lineTo(b.x, b.y);
   else body.poly(here(line), false);
   body.stroke(stroke);
-  for (const { points, closed } of heads) {
+  for (const { points, closed, hollow } of heads) {
     body.poly(here(points), closed);
-    if (closed) body.fill(item.stroke);
+    if (closed) body.fill(hollow ? BOARD_COLOUR : item.stroke);
     body.stroke(stroke);
   }
   const middle = here([middleOf(connectorPoints(item))])[0] as { x: number; y: number };

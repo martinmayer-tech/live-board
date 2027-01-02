@@ -7,6 +7,7 @@ import { Icon, type IconName } from "./Icon.tsx";
 import { isBox } from "./item-shape.ts";
 import { frameName, framesInOrder } from "./prototype.ts";
 import { FONT_SIZES, NOTE_COLOURS, PAINTS, allHave, fillPatch, sharedValue } from "./style-fields.ts";
+import { LanesPanel } from "./LanesPanel.tsx";
 import { NotePanel, WebLinks, linksOf } from "./NotePanel.tsx";
 import { TablePanel } from "./TablePanel.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
@@ -30,7 +31,7 @@ function Action({ icon, label, onClick, pressed, testId }: ActionProps) {
   );
 }
 
-const HEAD_LABELS: Record<LineHead, string> = { none: "None", arrow: "Arrow", triangle: "Triangle", circle: "Circle", diamond: "Diamond", bar: "One", many: "Many" };
+const HEAD_LABELS: Record<LineHead, string> = { none: "None", arrow: "Arrow", triangle: "Triangle", circle: "Circle", diamond: "Diamond", bar: "One", many: "Many", hollowTriangle: "Hollow triangle", hollowDiamond: "Hollow diamond" };
 const ROUTE_LABELS = { elbow: "Right angles", straight: "Straight", curved: "Curved" } as const;
 
 /** A short line with one head, drawn as the board draws it. */
@@ -39,15 +40,15 @@ function HeadIcon({ head, flip }: { head: LineHead; flip: boolean }) {
   return (
     <svg width="24" height="20" viewBox="0 0 24 20" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" style={flip ? { transform: "scaleX(-1)" } : undefined} aria-hidden="true">
       <path d="M2 10h20" />
-      {parts.map(({ points, closed }, i) => {
+      {parts.map(({ points, closed, hollow }, i) => {
         const path = points.map(({ x, y }) => `${x},${y}`).join(" ");
-        return closed ? <polygon key={i} points={path} fill="currentColor" /> : <polyline key={i} points={path} fill="none" />;
+        return closed ? <polygon key={i} points={path} fill={hollow ? "var(--surface)" : "currentColor"} /> : <polyline key={i} points={path} fill="none" />;
       })}
     </svg>
   );
 }
 
-type Panel = "code" | "task" | "table" | "alt" | "note" | "web" | "link" | "ends" | "colour" | "line" | "letters" | "shape" | "arrange";
+type Panel = "code" | "task" | "table" | "alt" | "note" | "web" | "link" | "ends" | "lanes" | "colour" | "line" | "letters" | "shape" | "arrange";
 
 function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly BoardItem[]; editor: BoardEditor }): ReactNode {
   const set = (patch: ItemPatch) => editor.style(patch);
@@ -134,9 +135,14 @@ function PanelBody({ panel, items, editor }: { panel: Panel; items: readonly Boa
             ))}
           </div>
         ))}
+        <div className="panel-row" role="group" aria-label="The way of the line">
+          <button type="button" className="text-button" data-testid="jumps" aria-pressed={sharedValue(items, "jumps") === true} onClick={() => set({ jumps: sharedValue(items, "jumps") !== true })}>Jump over lines</button>
+          {items.some((item) => item.kind === "connector" && item.bends) && <button type="button" className="text-button" data-testid="no-bends" onClick={() => editor.change(new Map(items.map((item) => [item.id, { bends: "" }])))}>Take out the bends</button>}
+        </div>
       </>
     );
   }
+  if (panel === "lanes" && items[0]?.kind === "frame") return <LanesPanel frame={items[0]} onChange={(patch) => editor.change(new Map([[(items[0] as BoardItem).id, patch]]))} />;
   if (panel === "letters") {
     return (
       <>
@@ -239,6 +245,7 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
     ["table", "Rows and columns", <Icon key="i" name="table" size={18} />, selected.length === 1 && selected[0]?.kind === "table"],
     ["shape", "Shape", <Icon key="i" name="shapes" size={18} />, allHave(selected, "shape")],
     ["ends", "Route and ends", <Icon key="i" name="connector" size={18} />, allHave(selected, "route")],
+    ["lanes", "Lanes", <Icon key="i" name="lanes" size={18} />, selected.length === 1 && selected[0]?.kind === "frame"],
     ["colour", "Colour", <Dot key="i" colour={sharedValue(selected, "colour") ?? sharedValue(selected, "fill")} />, allHave(selected, "colour") || allHave(selected, "fill")],
     ["line", "Line", <Dot key="i" ring colour={sharedValue(selected, "stroke")} />, allHave(selected, "stroke")],
     ["letters", allHave(selected, "textColour") ? "Text size and colour" : "Text size", <Icon key="i" name="text" size={18} />, allHave(selected, "fontSize")],

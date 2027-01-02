@@ -87,7 +87,7 @@ function settle(layer: readonly Slot[]): void {
   for (const slot of layer) slot.at += shift;
 }
 
-function layersOf(sizes: ReadonlyMap<string, { w: number; h: number }>, links: readonly Joint[], flat: boolean): Slot[][] {
+function layersOf(sizes: ReadonlyMap<string, { w: number; h: number }>, links: readonly Joint[], flat: boolean, ordered: boolean): Slot[][] {
   const edges = forward(sizes.keys(), links);
   const ranks = ranksOf(sizes.keys(), edges);
   const layers: Slot[][] = Array.from({ length: Math.max(...ranks.values()) + 1 }, () => []);
@@ -110,8 +110,8 @@ function layersOf(sizes: ReadonlyMap<string, { w: number; h: number }>, links: r
     }
   }
   for (const layer of layers) layer.forEach((slot, i) => (slot.at = i));
-  // Neighbours pull each layer into an order with few crossings, first by place in the row and then by distance.
-  for (let sweep = 0; sweep < SWEEPS; sweep++) {
+  // Neighbours pull each layer into an order with few crossings, first by place in the row and then by distance. A tree keeps its own order.
+  for (let sweep = 0; sweep < (ordered ? 0 : SWEEPS); sweep++) {
     for (const layer of sweep % 2 ? [...layers].reverse() : layers) {
       const pull = new Map(layer.map((slot) => [slot, slot.near.length ? mean(slot.near.map(({ at }) => at)) : slot.at]));
       layer.sort((a, b) => (pull.get(a) as number) - (pull.get(b) as number));
@@ -126,9 +126,9 @@ function layersOf(sizes: ReadonlyMap<string, { w: number; h: number }>, links: r
 const USUAL: Readonly<Record<Direction, readonly [Side, Side]>> = { down: ["bottom", "top"], up: ["top", "bottom"], right: ["right", "left"], left: ["left", "right"] };
 
 /** Places boxes in layers along the direction of their links, with the top left corner of them all at 0, 0 (ADR-0122). Very large graphs get no routes. */
-export function layOutBoxes(boxes: ReadonlyMap<string, Omit<Placed, "x" | "y">>, links: readonly Joint[], direction: Direction): { places: Map<string, Placed>; routes: Route[]; w: number; h: number } {
+export function layOutBoxes(boxes: ReadonlyMap<string, Omit<Placed, "x" | "y">>, links: readonly Joint[], direction: Direction, ordered = false): { places: Map<string, Placed>; routes: Route[]; w: number; h: number } {
   const flat = direction === "right" || direction === "left";
-  const layers = layersOf(boxes, links, flat);
+  const layers = layersOf(boxes, links, flat, ordered);
   const left = Math.min(...layers.flat().map((slot) => slot.at - slot.across / 2));
   const across = Math.max(...layers.flat().map((slot) => slot.at + slot.across / 2)) - left;
   const depths = layers.map((layer) => Math.max(...layer.map((slot) => slot.along)));

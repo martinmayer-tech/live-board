@@ -2,6 +2,7 @@ import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import type { Point } from "./camera.ts";
 import { MAX_DOC_TEXT } from "board-model";
+import { diagramFiles, readDiagramFile } from "./diagram-files.ts";
 
 const STEP = 24;
 
@@ -22,8 +23,14 @@ export async function addPictures(files: readonly File[], pictures: Pick<BoardPi
 /** The files of Markdown or plain text among some files. */
 export const docFiles = (files: Iterable<File>): File[] => [...files].filter(({ name, type }) => /\.(md|markdown|txt)$/i.test(name) || type === "text/markdown");
 
-/** Puts pictures and documents on the board. A document past the limit loses its end, and a notice says so. */
-export async function addFiles(files: readonly File[], pictures: Pick<BoardPictures, "add" | "tell">, editor: Pick<BoardEditor, "insertPicture" | "insertDoc">, at?: Point): Promise<void> {
+/** Every file among some files that the board can take. */
+export const knownFiles = (files: Iterable<File>): File[] => {
+  const all = [...files];
+  return [...new Set([...pictureFiles(all), ...docFiles(all), ...diagramFiles(all)])];
+};
+
+/** Puts pictures, documents, and diagrams on the board. A notice says what the page can't read, and that a document past the limit loses its end. */
+export async function addFiles(files: readonly File[], pictures: Pick<BoardPictures, "add" | "tell">, editor: Pick<BoardEditor, "insertPicture" | "insertDoc" | "insertTemplate">, at?: Point): Promise<void> {
   let shift = 0;
   for (const file of docFiles(files)) {
     const text = (await file.text()).replace(/^\ufeff/, "");
@@ -31,10 +38,16 @@ export async function addFiles(files: readonly File[], pictures: Pick<BoardPictu
     if (text.length > MAX_DOC_TEXT) pictures.tell(`${file.name} is too long for one document, so its end is missing.`);
     shift += STEP;
   }
-  await addPictures(pictureFiles(files), pictures, editor, at);
+  const diagrams = diagramFiles(files);
+  for (const file of diagrams) {
+    const read = await readDiagramFile(file);
+    if ("problem" in read) pictures.tell(`${file.name} didn't open: ${read.problem}.`);
+    else editor.insertTemplate(read.items, at);
+  }
+  await addPictures(pictureFiles(files).filter((file) => !diagrams.includes(file)), pictures, editor, at);
 }
 
-/** Takes the pictures and documents that a person drops on the board. Returns a remover. */
+/** Takes the pictures, documents, and diagrams that a person drops on the board. Returns a remover. */
 export function watchDrops(host: HTMLElement, onDrop: (files: File[], e: MouseEvent) => void): () => void {
   const stop = new AbortController();
   // Without this, the browser leaves the board and opens the file.
@@ -43,8 +56,7 @@ export function watchDrops(host: HTMLElement, onDrop: (files: File[], e: MouseEv
     "drop",
     (e) => {
       e.preventDefault();
-      const all = [...(e.dataTransfer?.files ?? [])];
-      const files = [...pictureFiles(all), ...docFiles(all)];
+      const files = knownFiles(e.dataTransfer?.files ?? []);
       if (files.length) onDrop(files, e);
     },
     { signal: stop.signal },

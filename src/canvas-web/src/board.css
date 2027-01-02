@@ -2995,3 +2995,70 @@ body:has(.share-menu) .comments-toggle {
     border-left: 0;
   }
 }
+
+/* The dots that bend a line (ADR-0151). */
+.overlay .bend {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: #fff;
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.overlay .bend-new {
+  border-radius: 50%;
+  background: var(--accent-fill);
+  opacity: 0.5;
+}
+
+.overlay .bend-new:hover {
+  opacity: 1;
+}
+
+.overlay .bend::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.lanes-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+}
+
+.lanes-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lanes-panel .panel-row {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.lanes-panel input {
+  min-width: 0;
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.layers-panel p {
+  margin: 4px 0 8px;
+}
+
+.layers-panel li + li {
+  margin-top: 10px;
+}
