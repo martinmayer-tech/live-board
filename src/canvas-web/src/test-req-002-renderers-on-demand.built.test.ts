@@ -1,0 +1,21 @@
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { rendererPreloads } from "./bundle-report.ts";
+import { builtChunks, productionBuild } from "./production-build.ts";
+
+let outDir = "";
+
+afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+
+describe("req-002-renderers-on-demand: the page preloads no PixiJS renderer", () => {
+  it("AC-2: the built page preloads no renderer, and the renderer chunks exist", { timeout: 120_000 }, async () => {
+    outDir = await productionBuild();
+    const html = readFileSync(join(outDir, "index.html"), "utf8");
+    expect(html).toContain('rel="modulepreload"');
+    expect(rendererPreloads(html)).toEqual([]);
+    const names = builtChunks(outDir).map((chunk) => chunk.name);
+    expect(names.some((name) => name.startsWith("WebGLRenderer-"))).toBe(true);
+    expect(names.some((name) => name.startsWith("CanvasRenderer-"))).toBe(true);
+  });
+});

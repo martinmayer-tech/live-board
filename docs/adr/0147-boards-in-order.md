@@ -25,6 +25,7 @@ A group shared each board one by one. A person found a board by its title alone,
 - With each store, the server writes a sketch and the words of the board. Private writing stays out of both.
 - The search compares words in the database, over the boards that the person can open. The words travel in the body of the request.
 - A deletion keeps the people and the space for 30 days, so the bin gives the roles back. Invites and the open link stay void.
+- Tests that build the page and measure it stay out of mutation runs. Stryker enlarges the code, so the size says nothing there. The unit tests still hold them.
 
 ## Alternatives Considered
 

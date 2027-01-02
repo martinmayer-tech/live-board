@@ -3,7 +3,7 @@
   "packageManager": "pnpm",
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vite.config.ts"
+    "configFile": "vitest.mutation.config.ts"
   },
   "coverageAnalysis": "perTest",
   "mutate": [

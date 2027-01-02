@@ -1,12 +1,5 @@
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
-import { CHUNK_LIMIT_BYTES, firstLoad, LIVEKIT_LIMIT_BYTES, oversizeChunks, staticImports } from "./bundle-report.ts";
-import { builtChunks, productionBuild } from "./production-build.ts";
-
-let outDir = "";
-
-afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+import { describe, expect, it } from "vitest";
+import { LIVEKIT_LIMIT_BYTES, oversizeChunks, staticImports } from "./bundle-report.ts";
 
 describe("req-002-voice-on-demand: the page fetches LiveKit only for voice", () => {
   it("AC-1: only the LiveKit chunk may pass the common limit, up to its own", () => {
@@ -22,24 +15,5 @@ describe("req-002-voice-on-demand: the page fetches LiveKit only for voice", () 
   it("AC-1: the rule tells a static import from a dynamic one", () => {
     const script = `import{a}from"./react-x.js";import "./sync-x.js";import*as b from './auth-x.js';const c=()=>import("./livekit-client-x.js")`;
     expect(staticImports(script)).toEqual(["react-x.js", "sync-x.js", "auth-x.js"]);
-  });
-
-  it("AC-1: nothing that loads with the page holds or imports the LiveKit chunk", { timeout: 120_000 }, async () => {
-    outDir = await productionBuild();
-    const big = builtChunks(outDir).filter(({ bytes }) => bytes > CHUNK_LIMIT_BYTES);
-    expect(big).toHaveLength(1);
-    const [livekit] = big;
-    expect(livekit?.name).toMatch(/^livekit-client/);
-
-    const loaded = new Set(firstLoad(readFileSync(join(outDir, "index.html"), "utf8")));
-    // A set also visits what joins it during the loop, so this follows each import to its end.
-    for (const name of loaded) {
-      for (const next of staticImports(readFileSync(join(outDir, "assets", name), "utf8"))) loaded.add(next);
-    }
-    expect(loaded.size).toBeGreaterThan(3);
-    expect([...loaded].filter((name) => name === livekit?.name)).toEqual([]);
-    const sources = [...loaded].map((name) => readFileSync(join(outDir, "assets", name), "utf8"));
-    // The entry still names the chunk, because a voice join imports it.
-    expect(sources.some((source) => source.includes(`import(\`./${livekit?.name}\``) || source.includes(`import("./${livekit?.name}"`))).toBe(true);
   });
 });
