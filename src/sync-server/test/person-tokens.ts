@@ -10,7 +10,7 @@ const AUDIENCE = "sync-server";
 export interface PersonIssuer {
   settings: OidcSettings;
   /** `null` signs a token with no `exp` claim. */
-  token(subject: string, expires?: string | number | null): Promise<string>;
+  token(subject: string, expires?: string | number | null, claims?: Record<string, unknown>): Promise<string>;
   /** While down, the key set endpoint answers 500, as Keycloak does during a restart. */
   setDown(down: boolean): void;
   close(): Promise<void>;
@@ -36,8 +36,8 @@ export async function startPersonIssuer(): Promise<PersonIssuer> {
   return {
     settings: { issuer: ISSUER, audience: AUDIENCE, jwksUrl: `http://127.0.0.1:${address.port}/certs` },
     setDown: (value) => (down = value),
-    token: (subject, expires = "5m") => {
-      const jwt = new SignJWT({ name: subject })
+    token: (subject, expires = "5m", claims = {}) => {
+      const jwt = new SignJWT({ name: subject, ...claims })
         .setProtectedHeader({ alg: "RS256", kid: "test-key" })
         .setSubject(subject)
         .setIssuer(ISSUER)

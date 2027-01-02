@@ -17,6 +17,8 @@ export interface Harness {
   stroke: () => number;
   helpers: () => { lines: number; box: unknown };
   textarea: () => FakeField | null;
+  /** The names under the open textarea. */
+  names: () => FakeField;
   /** The buttons over the open textarea. */
   tools: () => FakeField[];
   covered: () => string | null;
@@ -35,22 +37,35 @@ export class FakeField {
   scrollHeight = 20;
   selectionStart = 0;
   selectionEnd = 0;
-  readonly children: FakeField[] = [];
+  textContent = "";
+  hidden = false;
+  isConnected = true;
+  children: (FakeField | string)[] = [];
+  readonly attributes = new Map<string, string>();
   removed = false;
-  private readonly listeners = new Map<string, (e: unknown) => void>();
+  private readonly listeners = new Map<string, ((e: unknown) => void)[]>();
   addEventListener(name: string, run: (e: unknown) => void): void {
-    this.listeners.set(name, run);
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), run]);
   }
   fire(name: string, event: object = {}): void {
-    this.listeners.get(name)?.({ preventDefault: () => {}, ...event });
+    for (const run of this.listeners.get(name) ?? []) run({ preventDefault: () => {}, ...event });
   }
   /** No canvas here, so the page estimates widths. */
   getContext(): null {
     return null;
   }
   focus(): void {}
-  append(child: FakeField): void {
-    this.children.push(child);
+  append(...children: (FakeField | string)[]): void {
+    this.children.push(...children);
+  }
+  replaceChildren(...children: FakeField[]): void {
+    this.children = children;
+  }
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+  removeAttribute(name: string): void {
+    this.attributes.delete(name);
   }
   setSelectionRange(start: number, end: number): void {
     [this.selectionStart, this.selectionEnd] = [start, end];
@@ -72,6 +87,7 @@ export function createHarness(): Harness {
   const doc = new Y.Doc();
   let field: FakeField | null = null;
   let tools: FakeField | undefined;
+  let names = new FakeField();
   (globalThis as { document?: unknown }).document = {
     activeElement: null,
     documentElement: { clientWidth: 800 },
@@ -79,6 +95,7 @@ export function createHarness(): Harness {
       const made = new FakeField();
       if (tag === "textarea") field = made;
       if (tag === "div") tools = made;
+      if (tag === "ul") names = made;
       return made;
     },
   };
@@ -131,7 +148,8 @@ export function createHarness(): Harness {
     stroke: () => stroke,
     helpers: () => shown,
     textarea: () => (field?.removed ? null : field),
-    tools: () => (tools && !tools.removed ? tools.children : []),
+    names: () => names,
+    tools: () => (tools && !tools.removed ? (tools.children as FakeField[]) : []),
     covered: () => covered,
     drag([first, ...rest], keys = {}) {
       const [x, y] = first as [number, number];

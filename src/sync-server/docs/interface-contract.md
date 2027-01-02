@@ -56,6 +56,20 @@ summary: "Lists the WebSocket protocol, agent tokens, presence, the HTTP routes,
 - An agent token gets 401. A person past 120 requests a minute gets 429. With auth off, the routes answer 503 `membership-off`.
 - A message gives notices only when its `author.id` is the account or the agent of the connection that sends it.
 
+- An object that names a person gives a notice of kind `object`, and a card with their name one of kind `card` (ADR-0148). Names during private writing wait for its end.
+- `/api/v1/boards/{id}/follow` switches notices of kind `follow` on with `POST` and off with `DELETE`. `GET` gives `{ following }`.
+
+## News by mail
+
+- The server mails a person what they didn't read for `MAIL_AFTER_MINUTES`. One mail holds all of it, with a link to each place (ADR-0148).
+- `/api/v1/mail` gives `{ on, choice, address }` on `GET`, and takes `{ choice }` on `POST`. The choices are `soon`, `daily`, and `never`.
+- `/api/v1/mail/stop?code=` is the link in each mail. `GET` shows a button, and `POST` stops the mails without a sign-in.
+- The address comes from the `email` claim of a token with `email_verified`. No other address gets mail.
+
+## Who did what
+
+`GET /api/v1/boards/{id}/activity` lists who added, changed, and deleted how many objects, and when (ADR-0148). Each person who can open the board with an account reads it. It goes back 90 days.
+
 ## Templates
 
 `/api/v1/templates` holds the board files that a signed-in person keeps as templates (ADR-0139). Nobody else sees them.
@@ -229,6 +243,8 @@ The routes under `/api/v1/boards/{id}/walks` hold recorded walks through a board
 - With `DATABASE_URL` unset, boards live in a map inside the process until it ends (ADR-0027).
 - `AGENT_TOKEN_SECRET` signs agent tokens. It needs 32 to 512 characters, or startup stops. Empty or unset turns agent tokens off.
 - Without `DATABASE_URL`, agent token records live in memory, so a restart voids every agent token.
+- `SMTP_HOST` names the mail server, and turns news by mail on. It needs `SMTP_FROM`, `PAGE_URL`, and `API_URL`. Without one of them, the server doesn't start (ADR-0148).
+- `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_SSL`, and `SMTP_STARTTLS` mean the same as for Keycloak. `MAIL_AFTER_MINUTES` is 10 by default.
 - `PROXIMITY_URL` is the internal `http` or `https` URL of the proximity service, and `PROXIMITY_CLIENT_SECRET` the secret of its backend client. One without the other stops startup. Both unset leave boards without voice (ADR-0103).
 - `PROXIMITY_CLIENT_ID` is that client, `live-board-backend` by default.
 - `AUTH_DISABLED=true` ignores these three settings.

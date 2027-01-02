@@ -40,6 +40,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Storing or transmitting documents.
 - Rendering.
 - The sketch and the words of a board, for lists and a search (0000163).
+- The accounts that an object names (0000164).
 
 ## Deferred
 

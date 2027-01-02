@@ -5,12 +5,15 @@ import { AuthUnavailable } from "./auth.ts";
 import type { BoardListOptions } from "./board-list-route.ts";
 import { tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
+import type { MailStore } from "./mail-people.ts";
 import type { NoticeStore } from "./notices.ts";
 
 const PATH = "/api/v1/notices";
 
 export interface NoticeRouteOptions extends BoardListOptions {
   notices: NoticeStore;
+  /** Learns the address of each person who reads their news. Undefined when the server sends no mail. */
+  mail?: MailStore | undefined;
 }
 
 /** The board and the thread of a request to clear notices. A thread needs its board. */
@@ -35,7 +38,7 @@ export async function handleNoticeRoute(request: IncomingMessage, response: Serv
     if (!members) throw new RouteError(503, "membership-off");
     const token = bearer(request);
     if (isAgentToken(token)) throw new RouteError(401, "unauthorised");
-    const { userId } = await options.checkPerson(token).catch(refuseCheck);
+    const { userId, email } = await options.checkPerson(token).catch(refuseCheck);
     if (!options.allowRequest(userId)) throw tooManyRequests();
     const unavailable = () => refuseCheck(new AuthUnavailable());
     if (request.method === "DELETE") {
@@ -44,6 +47,7 @@ export async function handleNoticeRoute(request: IncomingMessage, response: Serv
       send(response, 204);
       return true;
     }
+    await options.mail?.seen(userId, email).catch(unavailable);
     const all = await notices.list(userId).catch(unavailable);
     const names = [...new Set(all.map(({ board }) => board))];
     // A person who left a board, or whose board is gone, hears no more of it.

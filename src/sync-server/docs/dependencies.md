@@ -10,6 +10,7 @@ summary: "Lists the runtime packages, the workspace package, the test-only packa
 - `@hocuspocus/extension-database` 4.10.0 loads and stores each board.
 - `pg` 8.23.1 connects to PostgreSQL 16, and listens for revokes (ADR-0099).
 - `jose` 6.3.1 checks access tokens against the realm keys.
+- `nodemailer` 11.4.1 hands mail to the SMTP server of the operator (ADR-0148).
 - `yjs` 13.6.33 holds the board document.
 - `pino` 10.4.0 writes the JSON logs.
 - `ws` 8.23.4 serves the agent event stream (ADR-0023).
@@ -28,6 +29,7 @@ summary: "Lists the runtime packages, the workspace package, the test-only packa
 - `ws` 8.23.4 also provides the WebSocket client in the tests.
 - The pinned proximity service runs as a process in `test/test-req-001-real-space.test.ts`, with the shipped list of apps.
 - `vitest` 5.1.2 runs the tests.
+- `@types/nodemailer` 8.0.2 types the mail client.
 - `@types/pg` 8.23.1 types the `pg` client.
 
 ## Consumers

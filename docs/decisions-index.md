@@ -151,6 +151,7 @@
 | [ADR-0145](adr/0145-session-activities.md) | Session activities | |
 | [ADR-0146](adr/0146-present-and-record.md) | Talks and walks | |
 | [ADR-0147](adr/0147-boards-in-order.md) | Spaces and digests | |
+| [ADR-0148](adr/0148-mail-and-activity.md) | Mail and activity | |
 
 ## Status key
 

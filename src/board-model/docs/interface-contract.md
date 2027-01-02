@@ -190,6 +190,8 @@ Presence holds the short-lived state of one person on a board. It travels as Yjs
 - `colourForUser(id)` picks a stable colour from `USER_COLOURS` with a 32-bit FNV-1a hash.
 - `stampPresence(state, user)` returns the given user with its colour, plus the cursor. A missing cursor becomes `null`. It takes any value, and returns `undefined` for a value that isn't a plain object, or for a malformed cursor.
 - `readPresence(state)` returns a relayed `Presence`, or `undefined` when the user or cursor fails the checks. The colour must come from `USER_COLOURS` (ADR-0051).
+- Each item has `named`, the accounts that its text names, with spaces between them (ADR-0148). It holds 10 at most. A copy and a file name nobody, and agents neither see nor set it.
+- `readItem(doc, id)` returns one item, or undefined.
 - `digestOf(doc)` returns a small drawing and the words of a board, without private writing (ADR-0147). `placesOf` finds the objects that hold a word.
 
 The presence functions never throw.

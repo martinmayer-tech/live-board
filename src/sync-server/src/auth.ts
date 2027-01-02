@@ -4,6 +4,8 @@ import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 export interface ConnectionUser {
   userId: string;
   name: string;
+  /** The mail address of a person, once the sign-in service checked it (ADR-0148). */
+  email?: string;
   /** Set for an agent connection, so a revoke can find it (ADR-0022). */
   agentTokenId?: string;
   /** The person who owns an agent token. Person caps count an agent against its owner (ADR-0090). */
@@ -66,6 +68,9 @@ function issuerForms(issuer: string): string[] {
   return [bare, `${bare}/`];
 }
 
+/** One plain address. A comma or a line break would reach more than one person. */
+const isAddress = (text: string): boolean => text.length <= 254 && /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+$/.test(text);
+
 /** Builds the token check. The remote key set caches keys and refetches on an unknown key id. */
 export function createTokenCheck(settings: AuthSettings): TokenCheck {
   if ("disabled" in settings) return () => Promise.resolve(ANONYMOUS);
@@ -87,7 +92,8 @@ export function createTokenCheck(settings: AuthSettings): TokenCheck {
         (typeof payload.preferred_username === "string" && payload.preferred_username) ||
         payload.sub;
       // requiredClaims makes exp present, so a person socket can close when the token expires.
-      return { userId: payload.sub, name, expiresAt: (payload.exp ?? 0) * 1000 };
+      const email = payload.email_verified === true && typeof payload.email === "string" && isAddress(payload.email) ? payload.email : undefined;
+      return { userId: payload.sub, name, expiresAt: (payload.exp ?? 0) * 1000, ...(email !== undefined && { email }) };
     } catch (err) {
       throw checkFailure(err);
     }

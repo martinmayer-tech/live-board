@@ -1,4 +1,4 @@
-import { boardNameFromHash, newBoardHash } from "./board-name.ts";
+import { boardNameFromHash, newBoardHash, placeHash } from "./board-name.ts";
 import { allTemplates, type Template } from "./templates.ts";
 
 /** What a new board takes over from another one. */
@@ -11,37 +11,11 @@ export interface BoardCopy {
 let waiting: { board: string; template: string } | null = null;
 let copy: ({ board: string } & BoardCopy) | null = null;
 
-let thread: { board: string; id: string } | null = null;
-
-/** Goes to a board. It opens the thread once its comments are there. */
-export function openThread(board: string, id: string): void {
-  thread = { board: `board:${board}`, id };
-  location.hash = `#${board}`;
-}
-
-/** The thread that a board opens first. Each call after the first finds none. */
-export function takeThread(board: string): string | undefined {
-  if (thread?.board !== board) return undefined;
-  const { id } = thread;
-  thread = null;
-  return id;
-}
-
-let item: { board: string; id: string } | null = null;
 let space: { board: string; id: string } | null = null;
 
-/** Goes to an object on a board, once the board holds it. */
-export function openItem(board: string, id: string): void {
-  item = { board: `board:${board}`, id };
-  location.hash = `#${board}`;
-}
-
-/** The object that a board shows first. Each call after the first finds none. */
-export function takeItem(board: string): string | undefined {
-  if (item?.board !== board) return undefined;
-  const { id } = item;
-  item = null;
-  return id;
+/** Goes to an object or a comment on a board. */
+export function openPlace(board: string, id: string): void {
+  location.hash = placeHash(board, id);
 }
 
 /** The space that the new board on the screen goes into, once the server knows its owner (ADR-0147). */

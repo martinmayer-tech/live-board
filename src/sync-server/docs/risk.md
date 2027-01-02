@@ -43,5 +43,7 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | P162-R-001 | operational | Recorded voices fill the disk, or stay longer than the speaker wants | medium | medium | At most 20 walks of 8 MiB per board, a delete by the author or the owner, and an erase 30 days after a board is deleted (ADR-0146) | open |
 | P163-R-001 | security | A space opens a board to more people than its owner had in mind | medium | medium | Only the owner of the board puts it there. The list of people names everyone who comes through the space, and each change closes open pages at once (ADR-0147) | open |
 | P163-R-002 | security | The words of boards stand in a column of their own, so a backup holds them in clear text | low | medium | The stored board holds the same words. The erase after 30 days takes the row along | accepted |
+| P164-R-001 | security | A mail shows words of a board to someone who reads the mailbox of a member | low | medium | At most 200 characters of each object or comment. A person chooses no mail, and the server mails checked addresses only (ADR-0148) | accepted |
+| P164-R-002 | security | Someone uses names to flood a person with mail | low | medium | One mail holds all that waits, after 10 minutes. A link in each mail stops them | mitigated |
 
 The server admits a client only with a valid access token and a board membership, unless `AUTH_DISABLED=true`. The 0000003 rows carry the prefix P3-.

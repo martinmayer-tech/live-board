@@ -5,7 +5,7 @@ import pino from "pino";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { createMemoryMembership } from "../src/membership.ts";
-import { createMemoryNotices, createNoticeWatch, MAX_NOTICES, reached, type Notice, type NoticeStore } from "../src/notices.ts";
+import { createMemoryFollowers, createMemoryNotices, createNoticeWatch, MAX_NOTICES, reached, type Notice, type NoticeStore } from "../src/notices.ts";
 import { createSyncServer } from "../src/server.ts";
 import { openBoardStore, type BoardStore } from "../src/storage.ts";
 import { startAgentHarness, type AgentHarness } from "./agent-harness.ts";
@@ -39,7 +39,7 @@ describe("0000153 REQ-002: the watch of a board", () => {
       await members.createInvite("b", hash, new Date(Date.now() + 1000));
       await members.acceptInvite("b", hash, { userId: id, name: id });
     }
-    const watch = createNoticeWatch({ store, members, logger: pino({}, stream) });
+    const watch = createNoticeWatch({ store, members, followers: createMemoryFollowers(), logger: pino({}, stream) });
     const doc = new Y.Doc();
     const old = startThread(doc, PIN, person("ada"), "old", 1);
     watch.follow(doc);

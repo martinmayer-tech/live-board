@@ -1,7 +1,7 @@
-import { COMMENTS_ROOT, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread, type Author, type BoardItem, type Pin, type Thread } from "board-model";
-import type * as Y from "yjs";
+import { COMMENTS_ROOT, ELEMENTS_ROOT, NOTES_ROOT, deleteMessage, deleteThread, listThreads, placeOf, reply, resolveThread, startThread, type Author, type BoardItem, type Pin, type Thread } from "board-model";
+import * as Y from "yjs";
 import { Store } from "./board-state.ts";
-import type { NoticeClient } from "./board-notices.ts";
+import { isCall, type Notice, type NoticeClient } from "./board-notices.ts";
 import { namedIn } from "./mentions.ts";
 import type { ThreadClient } from "./thread-client.ts";
 import type { Point } from "./camera.ts";
@@ -22,6 +22,10 @@ export interface CommentsView {
   failed: boolean;
   /** The threads with words that name or answer this person, and that they haven't opened since. */
   fresh: ReadonlySet<string>;
+  /** The objects that call this person, and that they haven't seen since (ADR-0148). */
+  calls: readonly Notice[];
+  /** Whether the person hears of each comment here. Null until the server says so. */
+  follows: boolean | null;
 }
 
 /** What comments need from the server. Without a sign-in, nobody has a name to call. */
@@ -57,6 +61,21 @@ export class BoardComments {
     this.showWanted();
   };
 
+  /** The objects that the person saw, until the server hears of it. */
+  private readonly seen = new Set<string>();
+
+  /** A name that someone else put on an object is news, and the server says for whom. */
+  private readonly onItems = (events: Y.YEvent<Y.AbstractType<unknown>>[], { local }: Y.Transaction) => {
+    if (!this.known || local || !this.links) return;
+    const calls = events.some((event) => {
+      if (!(event instanceof Y.YMapEvent)) return false;
+      const maps: unknown[] = event.path.length ? [event.target] : [...(event.keysChanged as Set<string>)].map((id): unknown => event.target.get(id));
+      if (event.path.length && !event.keysChanged.has("named") && !event.keysChanged.has("person")) return false;
+      return maps.some((map) => map instanceof Y.Map && (String(map.get("named") ?? "").split(" ").includes(this.me.id) || map.get("person") === this.me.name));
+    });
+    if (calls) this.later(() => this.links?.notices.list().then((found) => this.takeCalls(found)));
+  };
+
   private server: ThreadClient | null = null;
   private known: ReadonlySet<string> | undefined;
   private wanted: { thread: string; onFound: (thread: Thread) => void } | undefined;
@@ -68,12 +87,14 @@ export class BoardComments {
     readonly me: Author,
     private readonly links?: CommentLinks,
   ) {
-    this.state = new Store<CommentsView>({ threads: listThreads(doc), open: "", draft: null, listOpen: false, all: false, through: false, failed: false, fresh: NOBODY });
+    this.state = new Store<CommentsView>({ threads: listThreads(doc), open: "", draft: null, listOpen: false, all: false, through: false, failed: false, fresh: NOBODY, calls: [], follows: null });
     doc.getMap(COMMENTS_ROOT).observeDeep(this.read);
+    for (const root of [NOTES_ROOT, ELEMENTS_ROOT]) doc.getMap(root).observeDeep(this.onItems);
   }
 
   destroy(): void {
     this.doc.getMap(COMMENTS_ROOT).unobserveDeep(this.read);
+    for (const root of [NOTES_ROOT, ELEMENTS_ROOT]) this.doc.getMap(root).unobserveDeep(this.onItems);
     this.timers.forEach(clearTimeout);
     this.wanted = undefined;
   }
@@ -91,7 +112,34 @@ export class BoardComments {
     const { board, notices } = this.links;
     // A mark on a pin isn't worth an error on the page.
     const found = await notices.list().catch(() => []);
-    this.mark([...this.state.get().fresh, ...found.filter((notice) => notice.board === board).map(({ thread }) => thread)]);
+    this.mark([...this.state.get().fresh, ...found.filter((notice) => notice.board === board && !isCall(notice)).map(({ thread }) => thread)]);
+    this.takeCalls(found);
+  }
+
+  private takeCalls(found: readonly Notice[]): void {
+    this.state.set({ calls: found.filter((notice) => notice.board === this.links?.board && isCall(notice) && !this.seen.has(notice.thread)) });
+  }
+
+  /** The person saw the object that calls them. */
+  readCall(id: string): void {
+    const { calls } = this.state.get();
+    this.state.set({ calls: calls.filter(({ thread }) => thread !== id) });
+    // The notice can arrive after the object, so the server hears of it a little later.
+    this.seen.add(id);
+    this.clearLater(id);
+  }
+
+  /** Asks whether the person follows the board. */
+  async loadFollows(): Promise<void> {
+    if (!this.links || this.state.get().follows !== null) return;
+    const follows = await this.links.notices.follows(this.links.board).catch(() => null);
+    this.state.set({ follows });
+  }
+
+  async follow(on: boolean): Promise<void> {
+    if (!this.links) return;
+    this.state.set({ follows: on });
+    await this.links.notices.follow(this.links.board, on).catch(() => this.state.set({ follows: !on }));
   }
 
   /** Marks threads as new. The open one counts as read. */
@@ -104,9 +152,17 @@ export class BoardComments {
   private clearLater(thread: string): void {
     const { links } = this;
     if (!links) return;
+    this.later(async () => {
+      await links.notices.clear(links.board, thread);
+      this.seen.delete(thread);
+    });
+  }
+
+  /** Runs a call once the server had time to write its notices. */
+  private later(run: () => Promise<void> | undefined): void {
     const timer = setTimeout(() => {
       this.timers.delete(timer);
-      void links.notices.clear(links.board, thread).catch(() => undefined);
+      void run()?.catch(() => undefined);
     }, CLEAR_AFTER_MS);
     this.timers.add(timer);
   }
@@ -127,13 +183,13 @@ export class BoardComments {
   }
 
   /** The members whom a message can name: everyone but the person. A failed call tries again next time. */
-  members(): Promise<Author[]> {
+  readonly members = (): Promise<Author[]> => {
     this.people ??= (this.links?.people() ?? Promise.resolve([])).then((all) => all.filter(({ id }) => id !== this.me.id)).catch(() => {
       this.people = undefined;
       return [];
     });
     return this.people;
-  }
+  };
 
   get canName(): boolean {
     return this.links !== undefined;
@@ -157,6 +213,7 @@ export class BoardComments {
 
   showList(listOpen: boolean): void {
     this.state.set({ listOpen });
+    if (listOpen) void this.loadFollows();
   }
 
   showAll(all: boolean): void {

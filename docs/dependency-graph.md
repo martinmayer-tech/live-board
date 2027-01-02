@@ -8,6 +8,7 @@ flowchart TD
     S -.->|pg at run time| P[(PostgreSQL 16)]
     W -.->|OIDC at run time| K[Keycloak 26.4]
     S -.->|JWKS at run time| K
+    S -.->|news by mail| E[SMTP server of the operator]
     W --> PC[proximity-client, in vendor/]
     S -.->|tickets and removals| PS[proximity-server, external]
     PC -.->|WebSocket at run time| PS

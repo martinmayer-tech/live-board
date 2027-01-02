@@ -79,6 +79,8 @@ To show boards inside another site, add its address to `.env`, such as `EMBED_OR
 
 The first start copies the mail settings into Keycloak. Later, change them under **Realm settings**, **Email**. For a server that needs no password, add `SMTP_AUTH=false` before the first start. For a server that offers no STARTTLS, add `SMTP_STARTTLS=false`. For port 465, add `SMTP_SSL=true` and `SMTP_STARTTLS=false`.
 
+The board server reads the same lines at each start. It mails people the news that they didn't read for 10 minutes. To change that time, add `MAIL_AFTER_MINUTES` to `.env`. Each person chooses on their home page how often the mail comes.
+
 ## Backups
 
 This command saves every board and account to `deploy/production/backups/`, and keeps the newest 14:

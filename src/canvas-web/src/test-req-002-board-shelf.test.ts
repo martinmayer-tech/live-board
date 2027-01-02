@@ -4,7 +4,7 @@ import { TokenApiError } from "./agent-tokens.ts";
 import { createBoardList, inOrder, type BoardEntry } from "./board-list.ts";
 import { createHomeClient, spaceInviteFromHash, spaceInviteLink, whyNot, type HomeClient, type SpaceEntry } from "./home-client.ts";
 import { mount } from "./hook-runtime.ts";
-import { putInSpace, takeItem, takeSpace } from "./new-board.ts";
+import { putInSpace, takeSpace } from "./new-board.ts";
 import type { TemplateClient } from "./own-templates.ts";
 vi.mock("react", async (original) => ({ ...(await original<object>()), ...(await import("./hook-runtime.ts")).fakeReact }));
 
@@ -249,7 +249,7 @@ describe("0000163 REQ-003 and REQ-004: the bin and the search", () => {
     expect(await type("jam", 300)).toContain("Buy jam");
     expect([home.search.mock.calls, view.all(({ "data-testid": name }) => name === "found-place").length]).toEqual([[["jam"]], 1]);
     view.click("found-place");
-    expect([address.hash, takeItem("board:b"), takeItem("board:a"), takeItem("board:a")]).toEqual(["#a", undefined, "n1", undefined]);
+    expect(address.hash).toBe("#a?at=n1");
     home.search.mockResolvedValue([]);
     expect(await type("none", 300)).toContain("Nothing inside your boards matches.");
     home.search.mockRejectedValue(new Error("offline"));

@@ -7,7 +7,8 @@ import { BoardSession, type Awareness } from "./board-session.ts";
 import { createHarness, type Harness } from "./editor-harness.ts";
 import { mount } from "./hook-runtime.ts";
 import type { Notice } from "./board-notices.ts";
-import { takeTemplate, takeThread } from "./new-board.ts";
+import { fakeNotices } from "./notices-fake.ts";
+import { takeTemplate } from "./new-board.ts";
 vi.mock("./AppSettings.tsx", () => ({ AppSettings: () => null }));
 vi.mock("react", async (original) => ({ ...(await original<object>()), ...(await import("./hook-runtime.ts")).fakeReact }));
 
@@ -94,7 +95,7 @@ describe("req-001-home-and-session-controls: comments", () => {
     const press = (view: ReturnType<typeof mount>, name: string, more: object = {}) => call(view.named("comment-text"), "onKeyDown", key(name, { stopPropagation: () => {}, ...more }));
     const start = async () => {
       const list = vi.fn(() => Promise.resolve([]));
-      const comments = new BoardComments(h.doc, ada, { board: "a", notices: { list, clear: () => Promise.resolve() }, people: () => Promise.resolve(people) });
+      const comments = new BoardComments(h.doc, ada, { board: "a", notices: fakeNotices({ list }), people: () => Promise.resolve(people) });
       const view = mount(createElement(Comments, { comments, editor: h.editor }));
       comments.begin({ x: 0, y: 0 }, undefined);
       view.text();
@@ -310,7 +311,7 @@ describe("req-001-home-and-session-controls: the home page", () => {
     const list = vi.fn(() => Promise.resolve([notice, { ...notice, message: "n", kind: "answer" as const, title: "Plan" }])).mockRejectedValueOnce(new Error("offline"));
     const listeners = new Map<string, () => void>();
     Object.assign(document, { visibilityState: "visible", addEventListener: (type: string, run: () => void) => listeners.set(type, run), removeEventListener: (type: string) => listeners.delete(type) });
-    const home = mount(createElement(HomePage, { load: () => Promise.resolve(boards), remove: () => Promise.resolve(), notices: { list, clear } }));
+    const home = mount(createElement(HomePage, { load: () => Promise.resolve(boards), remove: () => Promise.resolve(), notices: fakeNotices({ list, clear }) }));
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     home.text();
     await settle();
@@ -323,7 +324,7 @@ describe("req-001-home-and-session-controls: the home page", () => {
     expect(list).toHaveBeenCalledTimes(2);
     expect(["Bo named you on Untitled board now", "Bo answered you on Plan"].filter((words) => !home.text().includes(words))).toEqual([]);
     home.click("notice");
-    expect([address.hash, takeThread("board:a-1")]).toEqual(["#a-1", "t"]);
+    expect(address.hash).toBe("#a-1?at=t");
     home.click("news-clear");
     await settle();
     expect(home.has("news")).toBe(true);

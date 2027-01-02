@@ -87,6 +87,8 @@ describe.skipIf(!hasCompose)("req-001-production-stack: the Compose project", ()
       ALLOWED_ORIGINS: "https://board.example.com",
       AUTH_DISABLED: "false",
     });
+    // 0000164 REQ-001: the board server mails through the same server as Keycloak, with links that work from outside.
+    expect(all["sync-server"]?.environment).toMatchObject({ SMTP_HOST: "mail.example.com", SMTP_FROM: "board@example.com", SMTP_STARTTLS: "true", PAGE_URL: "https://board.example.com", API_URL: "https://sync.board.example.com" });
   });
 
   it("0000158 REQ-001 AC-1: the proxy takes every address, or only the one in the settings", () => {

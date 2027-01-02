@@ -52,6 +52,13 @@ body,
   text-align: center;
 }
 
+.connection-banner button {
+  min-height: 24px;
+  color: inherit;
+  pointer-events: auto;
+  text-decoration: underline;
+}
+
 .note-editor {
   position: absolute;
   box-sizing: border-box;

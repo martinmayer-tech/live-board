@@ -31,12 +31,32 @@ const schema = z.object({
   PROXIMITY_URL: blank(webUrl.transform((value) => value.replace(/\/+$/, "")).optional()),
   PROXIMITY_CLIENT_ID: blank(z.string().max(256).default("live-board-backend")),
   PROXIMITY_CLIENT_SECRET: blank(z.string().max(512).optional()),
+  // Mail about news (ADR-0148). Without SMTP_HOST, the server sends none. Keycloak reads the same SMTP names.
+  SMTP_HOST: blank(z.string().max(253).optional()),
+  SMTP_PORT: blank(z.coerce.number().int().min(1).max(65535).default(587)),
+  SMTP_FROM: blank(z.email().optional()),
+  SMTP_USER: blank(z.string().max(256).optional()),
+  SMTP_PASSWORD: blank(z.string().max(1024).optional()),
+  SMTP_AUTH: blank(z.enum(["true", "false"]).default("true")),
+  SMTP_SSL: blank(z.enum(["true", "false"]).default("false")),
+  SMTP_STARTTLS: blank(z.enum(["true", "false"]).default("true")),
+  // The address of the page, and that of this server, for the links in a mail.
+  PAGE_URL: blank(webUrl.transform((value) => value.replace(/\/+$/, "")).optional()),
+  API_URL: blank(webUrl.transform((value) => value.replace(/\/+$/, "")).optional()),
+  MAIL_AFTER_MINUTES: blank(z.coerce.number().min(0).max(1440).default(10)),
   // Board history reset (ADR-0078). Unset keeps the defaults in history.ts.
   HISTORY_RATIO: blank(z.coerce.number().min(1).max(1000).optional()),
   HISTORY_FORCE_RATIO: blank(z.coerce.number().min(1).max(1000).optional()),
   HISTORY_MIN_BYTES: blank(z.coerce.number().int().min(0).max(64 * 1024 * 1024).optional()),
   HISTORY_QUIET_MS: blank(z.coerce.number().int().min(0).max(600_000).optional()),
 })
+  // A mail without a sender or a working link helps nobody.
+  .superRefine((value, context) => {
+    if (value.AUTH_DISABLED === "true" || value.SMTP_HOST === undefined) return;
+    for (const name of ["SMTP_FROM", "PAGE_URL", "API_URL"] as const) {
+      if (value[name] === undefined) context.addIssue({ code: "custom", message: `SMTP_HOST needs ${name}`, path: [name] });
+    }
+  })
   // Half a pair is a mistake. With auth off nobody gets a ticket, so the pair doesn't matter.
   .superRefine((value, context) => {
     if (value.AUTH_DISABLED === "true" || (value.PROXIMITY_URL === undefined) === (value.PROXIMITY_CLIENT_SECRET === undefined)) return;

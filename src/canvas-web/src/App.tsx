@@ -15,17 +15,19 @@ import { BoardTitle } from "./BoardTitle.tsx";
 import { createHomeClient, spaceInviteFromHash } from "./home-client.ts";
 import { JoinSpace } from "./JoinSpace.tsx";
 import { HomePage } from "./HomePage.tsx";
-import { startCopy, startNewBoard, takeCopy, takeItem, takeSpace, takeTemplate, takeThread } from "./new-board.ts";
+import { startCopy, startNewBoard, takeCopy, takeSpace, takeTemplate } from "./new-board.ts";
 import { templateItems } from "./templates.ts";
 import { createMemberClient } from "./board-members.ts";
-import { boardNameFromHash, inviteFromHash, isHome, linkFromHash, openLink } from "./board-name.ts";
+import { boardNameFromHash, inviteFromHash, isHome, linkFromHash, openLink, placeFromHash, placeLink } from "./board-name.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardView } from "./board-view.ts";
 import { BoardMusic } from "./board-music.ts";
 import { BoardSession, guestId } from "./board-session.ts";
 import { HIGH_FIVE, HighFives } from "./high-five.ts";
 import { pointerChoice, volumeChoice } from "./kept-choice.ts";
-import { BoardComments, pinned } from "./board-comments.ts";
+import { seekPlace } from "./board-place.ts";
+import { WorkPanel } from "./WorkPanel.tsx";
+import { BoardComments } from "./board-comments.ts";
 import { GuestDoor } from "./GuestDoor.tsx";
 import { createPassKeep } from "./guest-pass.ts";
 import { createThreadClient } from "./thread-client.ts";
@@ -121,6 +123,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
   const notice = connectionNotice(status, refusal, location.origin);
   const reapplied = useSyncExternalStore(sync.subscribeReapplied, sync.reapplied);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const [workOpen, setWorkOpen] = useState(false);
+  const notices = useMemo(() => token && createNoticeClient(apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname)), token), [token]);
   const [versions, setVersions] = useState<BoardVersions | null>(null);
   // The token function stays the same for one person, so it never restarts the board.
   const signedIn = token !== undefined || guestToken !== undefined;
@@ -200,6 +205,8 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       editor.showMap(mapWasOpen(() => localStorage));
       setTools({ editor, session, comments, view: created, peers, talk, walks: played, stage, onTimeUp: () => music.chime() });
       editor.onComment = comments.begin;
+      editor.members = token ? comments.members : null;
+      editor.linkTo = guestToken ? null : (id) => placeLink(location.href, boardName, id);
       editor.mayComment = comments.state.get().through;
       viewThrottle.push({ x: 0, y: 0 });
       created.setPictures(pictures.bitmapOf);
@@ -209,24 +216,6 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       };
       const stopPaste = watchClipboard(document, editor, (files) => add(files));
       const stopDrops = watchDrops(host, (files, e) => add(files, created.worldAt(e)));
-      const thread = takeThread(boardName);
-      if (thread) {
-        comments.want(thread, (found) => {
-          const at = pinned([found], listItems(sync.doc), true, "")[0]?.at;
-          if (at) editor.lookAt(at);
-        });
-      }
-      const item = takeItem(boardName);
-      if (item) {
-        // The object shows once its board is here.
-        const look = () => {
-          if (!editor.shown.get().items.some(({ id }) => id === item)) return;
-          stopLook();
-          editor.show(item);
-        };
-        const stopLook = editor.shown.subscribe(look);
-        look();
-      }
       const template = takeTemplate(boardName);
       if (template) {
         setTitle(sync.doc, template.name);
@@ -335,9 +324,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
     const stopMusic = session.state.subscribe(playSession);
     playSession();
     const base = apiBaseFrom(syncUrlFrom(import.meta.env.VITE_SYNC_URL, location.hostname));
-    const links = token && {
+    const links = token && notices && {
       board: boardIdOf(boardName),
-      notices: createNoticeClient(base, token),
+      notices,
       people: async () => (await createMemberClient(base, boardName, token).list()).members.map(({ userId, name }) => ({ id: userId, name })),
     };
     const comments = new BoardComments(sync.doc, me, links);
@@ -405,7 +394,30 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       view?.destroy();
       if (import.meta.env.DEV) delete window.__board;
     };
-  }, [sync, voice, me, pictures, boardName, signedIn, token, guestToken]);
+  }, [sync, voice, me, pictures, boardName, signedIn, token, guestToken, notices]);
+
+  useEffect(() => {
+    if (!tools) return;
+    let stop = () => {};
+    const go = () => {
+      const place = placeFromHash(location.hash, boardName);
+      if (!place) return;
+      // The address goes back to that of the board, so the same link works again.
+      history.replaceState(null, "", `#${boardIdOf(boardName)}`);
+      stop();
+      setLost(false);
+      stop = seekPlace(place, { doc: sync.doc, editor: tools.editor, comments: tools.comments, provider: sync.provider, onLost: () => setLost(true) });
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => {
+      stop();
+      window.removeEventListener("hashchange", go);
+    };
+  }, [tools, sync, boardName]);
+
+  // Both lists stand in one corner.
+  useEffect(() => tools?.comments.state.subscribe(() => tools.comments.state.get().listOpen && setWorkOpen(false)), [tools]);
 
   useEffect(() => {
     if (!tools) return;
@@ -429,11 +441,20 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           <TalkScreen editor={tools.editor} pictures={pictures} session={tools.session} peers={tools.peers} />
           <SmallMap editor={tools.editor} peers={tools.peers} />
           <Comments comments={tools.comments} editor={tools.editor} />
+          {workOpen && notices && <WorkPanel client={notices} board={boardIdOf(boardName)} editor={tools.editor} onClose={() => setWorkOpen(false)} />}
           <SessionBar session={tools.session} editor={tools.editor} comments={tools.comments} onTimeUp={tools.onTimeUp}>
             <BoardTitle doc={sync.doc} readOnly={viewOnly} onTitle={onTitle}>
               {!guestToken && (
                 <button type="button" className="icon-button" data-testid="history" aria-label="Version history" title="Version history" onClick={openVersions}>
                   <Icon name="history" />
+                </button>
+              )}
+              {notices && (
+                <button type="button" className="icon-button" data-testid="work-toggle" aria-label="Who did what" title="Who did what" aria-expanded={workOpen} onClick={() => {
+                  tools.comments.showList(false);
+                  setWorkOpen(!workOpen);
+                }}>
+                  <Icon name="people" />
                 </button>
               )}
             </BoardTitle>
@@ -458,6 +479,11 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       {notice && (
         <div className="connection-banner" data-testid="connection-banner" data-kind={notice.kind} role="alert">
           {notice.text}
+        </div>
+      )}
+      {lost && (
+        <div className="connection-banner" data-testid="lost-banner" data-kind="reset" role="status">
+          The object of this link is no longer on the board. <button type="button" className="text-button" onClick={() => setLost(false)}>Close</button>
         </div>
       )}
       {reset && reapplied !== null && (

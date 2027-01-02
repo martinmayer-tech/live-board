@@ -139,8 +139,8 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 125 | 0000160-more-to-place | More to place | Shapes for flowcharts, BPMN, UML, and networks. Code blocks, tape, icons, and any emoji. Many notes from a list, and a grid. | shipped | [#41](https://github.com/martinmayer-tech/live-board/pull/41) |
 | 126 | 0000161-workshop-activities | Workshop activities | Polls, estimates, a person picker, breakout areas, music, hidden names, hidden cursors, and high fives. | shipped | [#42](https://github.com/martinmayer-tech/live-board/pull/42) |
 | 127 | 0000162-present-and-record | Present and record | Frames play as slides with speaker notes, and a person records a walk through the board with their voice. | shipped | [#43](https://github.com/martinmayer-tech/live-board/pull/43) |
-| 128 | 0000163-boards-in-order | Boards in order | Spaces for a group with shared boards and templates, stars, sorting, pictures of boards, a bin, and a search over all boards. | active | pending |
-| 129 | 0000164-mail-and-activity | Mail and activity | A mention reaches a person by mail, a board text can name a person, and a board shows who did what. | planned | pending |
+| 128 | 0000163-boards-in-order | Boards in order | Spaces for a group with shared boards and templates, stars, sorting, pictures of boards, a bin, and a search over all boards. | shipped | [#44](https://github.com/martinmayer-tech/live-board/pull/44) |
+| 129 | 0000164-mail-and-activity | Mail and activity | A mention reaches a person by mail, a board text can name a person, and a board shows who did what. | active | pending |
 | 130 | 0000165-documents | Documents | A document on the board with headings, lists, tasks, and tables, which opens in a wide view and reads Markdown. | planned | pending |
 | 131 | 0000166-planning | Planning | Cards with tags, estimates, subtasks, and links between them, shown as a board with lanes, a table, or a timeline. | planned | pending |
 | 132 | 0000167-diagrams-pro | Diagrams pro | Swimlanes, layers, bends in connectors, and jumps over lines. Files from Mermaid, PlantUML, draw.io, and Visio. | planned | pending |
@@ -428,3 +428,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-02T09:23:04Z: 0000162-present-and-record set to active (first planned row).
 - 2027-01-02T09:58:34Z: 0000162-present-and-record set to shipped (PR 43).
 - 2027-01-02T09:58:48Z: 0000163-boards-in-order set to active (first planned row).
+- 2027-01-02T10:45:39Z: 0000163-boards-in-order set to shipped (PR 44).
+- 2027-01-02T10:45:55Z: 0000164-mail-and-activity set to active (first planned row).

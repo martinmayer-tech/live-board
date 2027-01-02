@@ -72,3 +72,5 @@ For 0000154, `test/test-req-002-layouts.test.ts` covers the places and the ways 
 For 0000160, `test/test-req-001-outlines-and-bounds.test.ts` also holds where a line meets each outline, and the limits of a comment.
 
 For 0000163, `test/test-req-004-digest.test.ts` covers the sketch and the words of a board.
+
+For 0000164, `test/test-req-002-named.test.ts` covers the field `named` and `readItem`.

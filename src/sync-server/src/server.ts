@@ -24,7 +24,12 @@ import { handleMemberRoute } from "./member-routes.ts";
 import { handleSpaceTemplateRoute, handleTemplateRoute } from "./template-routes.ts";
 import { createMemoryTemplates } from "./templates.ts";
 import { handleNoticeRoute } from "./notice-routes.ts";
-import { createMemoryNotices, createNoticeWatch, NOTICE_MS } from "./notices.ts";
+import { ACTIVITY_MS, createActivityWatch, createMemoryActivity } from "./activity.ts";
+import { handleActivityRoute } from "./activity-route.ts";
+import { ADDRESS_MS, createMemoryMail } from "./mail-people.ts";
+import { handleMailRoute } from "./mail-route.ts";
+import { createNewsMail, createSender, type MailSettings } from "./news-mail.ts";
+import { createMemoryFollowers, createMemoryNotices, createNoticeWatch, NOTICE_MS } from "./notices.ts";
 import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
 import { handleWalkRoute } from "./walk-routes.ts";
@@ -69,6 +74,8 @@ export interface SyncServerOptions {
   agentTokenSecret?: string | undefined;
   /** Gets tickets for the space of a board, and ends the voice of a removed person (ADR-0103). Unset turns both off. */
   proximity?: ProximityClient | undefined;
+  /** The mail server for news. Undefined sends none (ADR-0148). */
+  mail?: MailSettings;
   /** Gap between retries of failed board stores. Defaults to STORE_RETRY_MS. Tests set a short gap. */
   storeRetryMs?: number;
   /** How long a board rests before a store. Defaults to DEBOUNCE_MS. Tests set a short wait. */
@@ -259,7 +266,16 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const boards: BoardStates = store ?? createMemoryBoardStates(memoryVersions);
   const templates = store ? store.templates : createMemoryTemplates();
   const notices = store ? store.notices : createMemoryNotices();
-  const watch = members && notices && createNoticeWatch({ store: notices, members, logger });
+  const followers = store ? store.followers : createMemoryFollowers();
+  const watch = members && notices && followers && createNoticeWatch({ store: notices, members, followers, logger });
+  const mail = options.mail && notices && (store ? store.mail : createMemoryMail(notices));
+  // With auth off, every client is the same anonymous user, so a list of who did what says nothing.
+  const activity = members && (store ? store.activity : createMemoryActivity());
+  const deeds = activity && createActivityWatch();
+  /** Writes the work on a board that the list doesn't hold yet. */
+  const keepActivity = async (documentName: string, document: Y.Doc | undefined): Promise<void> => {
+    if (document && deeds) await activity.keep(deeds.take(documentName, document));
+  };
   const versions = store ? store.versions : memoryVersions;
   const links = members && (store ? store.links : createMemoryLinks());
   // Boards whose last store failed. They stay loaded until a store works (ADR-0038).
@@ -279,6 +295,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const document = hocuspocus.hocuspocus.documents.get(documentName);
       await boards.store(documentName, state, document && readTitle(document), document && digestIn(document, documentName));
       unstored.delete(documentName);
+      // The board counts more than the list, so a failure here leaves the store as it is.
+      await keepActivity(documentName, document).catch(() => logger.warn({ documentName }, "activity not stored"));
     } catch (err) {
       unstored.add(documentName);
       logger.error({ documentName, reason: err instanceof Error ? err.message : "unknown" }, "store failed");
@@ -778,6 +796,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       // Runs before any client or agent reaches the board, so the record is still the stored one (ADR-0092).
       history.retiredOf(document);
       watch?.follow(document);
+      deeds?.follow(document);
       return Promise.resolve();
     },
     beforeUnloadDocument({ documentName }) {
@@ -793,7 +812,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     },
     onChange({ documentName, document, context }) {
       history.noteChange(documentName);
-      watch?.changed(documentName, document, (context as { user?: ConnectionUser } | undefined)?.user);
+      const { user } = (context as { user?: ConnectionUser } | undefined) ?? {};
+      watch?.changed(documentName, document, user);
+      deeds?.changed(document, user);
       return Promise.resolve();
     },
     stopOnSignals: false,
@@ -824,11 +845,16 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember, onRoleChange: closeForRole, onDelete: closeLink };
       const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries, stars, spaces };
       if (await handleBoardListRoute(request, response, listRoute)) return responseSent();
-      if (notices && (await handleNoticeRoute(request, response, { ...listRoute, allowRequest: allowNoticeRequest, notices }))) return responseSent();
+      if (notices && (await handleNoticeRoute(request, response, { ...listRoute, allowRequest: allowNoticeRequest, notices, mail }))) return responseSent();
       if (templates && (await handleTemplateRoute(request, response, { ...listRoute, allowRequest: allowTemplateRequest, templates }))) return responseSent();
       const personRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: (userId: string, changes: boolean) => (changes ? allowSpaceChange : allowBoardList)(userId), logger };
       if (spaces && (await handleSpaceRoute(request, response, { ...personRoute, spaces, onChange: checkSpaces }))) return responseSent();
       if (spaces && templates && (await handleSpaceTemplateRoute(request, response, { ...listRoute, allowRequest: allowTemplateRequest, templates, spaces }))) return responseSent();
+      if (await handleMailRoute(request, response, { ...personRoute, mail })) return responseSent();
+      if (activity && followers) {
+        const listed = { ...activity, list: (name: string) => keepActivity(name, hocuspocus.hocuspocus.documents.get(name)).then(() => activity.list(name)) };
+        if (await handleActivityRoute(request, response, { ...personRoute, activity: listed, followers })) return responseSent();
+      }
       const search = async (names: readonly string[], words: readonly string[], limit: number) => (await boards.search?.(names, words, limit)) ?? [];
       if (stars && (await handleShelfRoute(request, response, { ...personRoute, stars, summaries: boardSummaries, search, keptMs: DELETED_BOARD_MS }))) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
@@ -1003,6 +1029,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const count = await store?.purge?.(new Date(Date.now() - DELETED_BOARD_MS));
       if (count) logger.info({ count }, "deleted boards erased");
       await notices?.expire(new Date(Date.now() - NOTICE_MS));
+      await activity?.expire(new Date(Date.now() - ACTIVITY_MS));
+      await mail?.forget(new Date(Date.now() - ADDRESS_MS));
       const tokens = await agentTokens.forgetExpired(new Date(Date.now() - KEPT_TOKEN_MS));
       if (tokens) logger.info({ count: tokens }, "old token records erased");
     } catch (err) {
@@ -1031,6 +1059,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   }
   const purges = setInterval(() => void purge(), PURGE_EVERY_MS);
   purges.unref();
+  const letters = options.mail && mail && members && createNewsMail({ settings: options.mail, mail, members, summaries: boardSummaries, send: createSender(options.mail, logger), logger });
   let stopListening: (() => Promise<void>) | undefined;
 
   return {
@@ -1043,6 +1072,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       await hocuspocus.listen();
       await purge();
       void digestOld();
+      letters?.start();
     },
     historyResets: () => history.count(),
     openBoards: () => hocuspocus.hocuspocus.getDocumentsCount(),
@@ -1050,6 +1080,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       stopping = true;
       clearInterval(retry);
       clearInterval(purges);
+      await letters?.stop();
       await stopListening?.();
       events.closeAll();
       // A running reset may fail, and its live document then still needs a store (ADR-0092).
