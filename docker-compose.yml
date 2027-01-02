@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       # Trust auth on the private Compose network keeps passwords out of the repo (ADR-0005).
       # The service publishes no host port.
@@ -17,7 +17,7 @@ services:
 
   # Catches the mail of the local stack. Read it at http://localhost:8025 (ADR-0094).
   mailpit:
-    image: ghcr.io/axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    image: ghcr.io/axllent/mailpit:v1.35.2@sha256:6193f8a6c9c055a0534a217790bfd6249f03d8ae08c3a12b92f6816c66459b88
     user: "65534:65534"
     read_only: true
     cap_drop: [ALL]
@@ -32,7 +32,7 @@ services:
 
   keycloak:
     # Keycloak keeps its tag until Dependabot pins it. This host can't read quay.io (ADR-0086).
-    image: quay.io/keycloak/keycloak:26.4
+    image: quay.io/keycloak/keycloak:26.8
     command: ["start-dev", "--import-realm", "--http-port", "8080"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
