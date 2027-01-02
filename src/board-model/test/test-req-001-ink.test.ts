@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { MAX_ELEMENT_SIZE, STAMPS, addItem, encodeInk, inkLine, listItems, updateItems, type ElementOf, type NewItem, type Point } from "../src/index.ts";
+import { MAX_ELEMENT_SIZE, STAMPS, isEmoji, addItem, encodeInk, inkLine, listItems, updateItems, type ElementOf, type Point } from "../src/index.ts";
 
 const roundTrip = (line: Point[]) => {
   const doc = new Y.Doc();
@@ -48,11 +48,13 @@ describe("strokes by hand (ADR-0116)", () => {
 });
 
 describe("stamps", () => {
-  it("takes a stamp from the list only", () => {
+  it("takes one emoji, and nothing else", () => {
     const doc = new Y.Doc();
     addItem(doc, { kind: "stamp", id: "s", x: 0, y: 0, w: 48, h: 48, stamp: "🚀" });
     expect(listItems(doc)[0]).toMatchObject({ kind: "stamp", stamp: "🚀" });
-    expect(() => addItem(doc, { kind: "stamp", x: 0, y: 0, w: 48, h: 48, stamp: "🐙" } as unknown as NewItem)).toThrow();
+    for (const stamp of ["🐙", "👩🏽‍💻", "🇬🇧", "1️⃣"]) expect([stamp, isEmoji(stamp)]).toEqual([stamp, true]);
+    for (const stamp of ["", "a", "1", "🐙🐙", "🐙 ", "\u{1f469}\u200d", 5, undefined]) expect([stamp, isEmoji(stamp)]).toEqual([stamp, false]);
+    expect(() => addItem(doc, { kind: "stamp", x: 0, y: 0, w: 48, h: 48, stamp: "<b>" })).toThrow("stamp is not valid");
     expect(new Set(STAMPS).size).toBe(16);
   });
 });

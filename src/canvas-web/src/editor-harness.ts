@@ -55,6 +55,10 @@ export class FakeField {
   setSelectionRange(start: number, end: number): void {
     [this.selectionStart, this.selectionEnd] = [start, end];
   }
+  setRangeText(letters: string, start: number, end: number): void {
+    this.value = this.value.slice(0, start) + letters + this.value.slice(end);
+    this.selectionStart = this.selectionEnd = start + letters.length;
+  }
   dispatchEvent(event: Event): void {
     this.fire(event.type);
   }

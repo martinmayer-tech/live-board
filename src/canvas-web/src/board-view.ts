@@ -10,6 +10,8 @@ import type { Camera, Point } from "./camera.ts";
 import type { View } from "board-model";
 import type { Box, GuideLine } from "./geometry.ts";
 import { measureText } from "./item-text.ts";
+import { codeLayout } from "./code-layout.ts";
+import { gridChoice } from "./grid-choice.ts";
 import { tableLayout } from "./table-layout.ts";
 import { drawItem, labelHeight, strokeInk } from "./item-draw.ts";
 import { isText } from "./rich-draw.ts";
@@ -24,7 +26,7 @@ const ZOOM_REST_MS = 120;
 const HELPER_COLOUR = 0x2f5bd3;
 
 /** True over a list, a dialog, or a text field, where the wheel scrolls and doesn't zoom the board. */
-const scrolls = (target: Element): boolean => target.closest("textarea, dialog, .thread, .thread-list, .parts-panel, .link-list") !== null;
+const scrolls = (target: Element): boolean => target.closest("textarea, dialog, .thread, .thread-list, .parts-panel, .link-list, .scroll-panel") !== null;
 
 /** PixiJS board view. Draws the items of the Y.Doc, and hands presses and keys to the editor. */
 export class BoardView {
@@ -58,6 +60,7 @@ export class BoardView {
   onCameraChange: (() => void) | undefined;
   /** Runs with true when the browser takes the WebGL context back, and false when it returns it. */
   onSurfaceLost: ((lost: boolean) => void) | undefined;
+  private readonly stopGrid: () => void;
   private readonly onDocUpdate = () => this.refreshItems();
   /** True when the camera has changed since the grid was last drawn (ADR-0092). */
   private gridStale = false;
@@ -97,6 +100,10 @@ export class BoardView {
       link: (e, side) => this.onGrip(e, () => this.editor.linkFrom(e, side)),
       moveEnd: (e, end) => this.onGrip(e, () => this.editor.moveEnd(e, end)),
     });
+    this.stopGrid = gridChoice().state.subscribe(() => {
+      this.gridStale = true;
+      this.stale = true;
+    });
     this.editor.state.subscribe(() => this.outline.show(this.editor.state.get()));
   }
 
@@ -108,7 +115,7 @@ export class BoardView {
       drawHelpers: (lines: readonly GuideLine[], box: Box | null) => this.drawHelpers(lines, box),
       drawStroke: (line: readonly Point[], look: Parameters<typeof strokeInk>[2]) => this.drawStroke(line, look),
       coverText: (id: string | null) => this.coverText(id),
-      textHeight: (item: BoardItem) => (item.kind === "text" ? labelHeight(item) : item.kind === "table" ? tableLayout(item, measureText).least : item.h),
+      textHeight: (item: BoardItem) => (item.kind === "text" ? labelHeight(item) : item.kind === "table" ? tableLayout(item, measureText).least : item.kind === "code" ? codeLayout(item).height : item.h),
     };
     return Object.defineProperties(methods, {
       canvas: read(() => this.app.canvas),
@@ -212,6 +219,7 @@ export class BoardView {
   destroy(): void {
     this.hostListeners.abort();
     this.stopRatio();
+    this.stopGrid();
     this.editor.destroy();
     this.outline.element.remove();
     this.doc.off("update", this.onDocUpdate);
@@ -342,16 +350,24 @@ export class BoardView {
   /** What the drawn dots depend on, apart from their place. */
   private gridKey = "";
 
-  /** Draws dots in screen space for the visible part only, so the grid has no edge. A pan only shifts them. */
+  /** Draws the grid in screen space for the visible part only, so it has no edge. A pan only shifts it. */
   private drawGrid(): void {
     this.gridStale = false;
     const { width, height } = this.app.screen;
     const { first, step, radius } = gridLayout(this.camera);
     this.grid.position.set(first.x, first.y);
-    const key = [step, radius, width, height].join();
+    const { look } = gridChoice().state.get();
+    const key = [step, radius, width, height, look].join();
     if (key === this.gridKey) return;
     this.gridKey = key;
     this.grid.clear();
+    if (look === "none") return;
+    if (look === "lines") {
+      for (let x = 0; x < width + step; x += step) this.grid.moveTo(x, -step).lineTo(x, height + step);
+      for (let y = 0; y < height + step; y += step) this.grid.moveTo(-step, y).lineTo(width + step, y);
+      this.grid.stroke({ width: 1, color: 0xe2e2db });
+      return;
+    }
     for (let x = 0; x < width + step; x += step) {
       for (let y = 0; y < height + step; y += step) {
         this.grid.circle(x, y, radius);

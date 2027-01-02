@@ -1,7 +1,8 @@
-import { MAX_TEXT_LENGTH, NO_PAINT, type TextItem, type TextEdit } from "board-model";
+import { MAX_CODE_LENGTH, MAX_TEXT_LENGTH, NO_PAINT, type TextItem, type TextEdit } from "board-model";
 import { editorBox } from "./board-input.ts";
 import type { Camera } from "./camera.ts";
 import { labelBox } from "./connector-line.ts";
+import { CODE_FONT, CODE_LINE, CODE_PADDING, codeLook } from "./code-layout.ts";
 import { CARD_EDGE } from "./card-layout.ts";
 import { FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText } from "./item-text.ts";
 import { CELL_PADDING, cellBox, inHead, type Cell, type TableItem } from "./table-layout.ts";
@@ -33,15 +34,23 @@ export interface TextEditor {
   close(commit: boolean): boolean;
 }
 
+/** Puts letters in place of the selection, as the keyboard would. */
+function type(element: HTMLTextAreaElement, letters: string): void {
+  if (element.value.length - (element.selectionEnd - element.selectionStart) + letters.length > element.maxLength) return;
+  element.setRangeText(letters, element.selectionStart, element.selectionEnd, "end");
+  element.dispatchEvent(new Event("input"));
+}
+
 export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLElement, onDone: (step?: CellStep | BranchStep) => void, cell = FIRST_CELL): TextEditor {
   const element = document.createElement("textarea");
   element.className = item.kind === "note" || item.kind === "card" ? "note-editor" : "note-editor label-editor";
   element.dataset["testid"] = "note-editor";
   element.ariaLabel = item.kind === "table" ? `Row ${cell.row + 1}, column ${cell.column + 1}` : "Text";
-  element.maxLength = MAX_TEXT_LENGTH;
+  element.maxLength = item.kind === "code" ? MAX_CODE_LENGTH : MAX_TEXT_LENGTH;
+  if (item.kind === "code") element.spellcheck = false;
   element.value = edit.text;
-  // The name of a frame holds no marks.
-  const tools = item.kind === "frame" ? undefined : createTextTools(element);
+  // The name of a frame holds no marks, and neither does code.
+  const tools = item.kind === "frame" || item.kind === "code" ? undefined : createTextTools(element);
   let camera: Camera;
   let current = item;
 
@@ -77,6 +86,20 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
       style.height = `${Math.max(box.height, element.scrollHeight)}px`;
       return;
     }
+    if (current.kind === "code") {
+      const look = codeLook(current);
+      style.background = look.ground;
+      style.color = look.plain;
+      style.fontFamily = CODE_FONT;
+      style.fontSize = `${current.fontSize * camera.zoom}px`;
+      style.lineHeight = `${CODE_LINE}`;
+      style.wordBreak = "break-all";
+      style.tabSize = "2";
+      style.padding = `${CODE_PADDING * camera.zoom}px`;
+      style.height = "0";
+      style.height = `${Math.max(box.height, element.scrollHeight)}px`;
+      return;
+    }
     const label = current.kind === "frame" ? { ...current, ...FRAME_LABEL } : current;
     style.fontSize = `${label.fontSize * camera.zoom}px`;
     style.lineHeight = `${LINE_HEIGHT}`;
@@ -108,6 +131,18 @@ export function openTextEditor(item: Written, edit: TextEdit, overlay: HTMLEleme
     if (tools?.key(e)) {
       e.preventDefault();
       place();
+    } else if (item.kind === "code" && e.key === "Enter") {
+      // A new line starts as far in as the one before it.
+      e.preventDefault();
+      const before = element.value.slice(element.value.lastIndexOf("\n", element.selectionStart - 1) + 1, element.selectionStart);
+      type(element, `\n${/^\s*/.exec(before)?.[0] ?? ""}`);
+    } else if (item.kind === "code" && e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      if (!e.shiftKey) type(element, "  ");
+      else if (element.value.slice(0, element.selectionStart).endsWith("  ")) {
+        element.setSelectionRange(element.selectionStart - 2, element.selectionEnd);
+        type(element, "");
+      }
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       onDone(item.kind === "table" ? "below" : e.altKey && canBranch(item) ? "beside" : undefined);

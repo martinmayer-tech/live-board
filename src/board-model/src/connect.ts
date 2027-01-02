@@ -27,6 +27,23 @@ const INSETS: Partial<Record<ShapeName, Partial<Record<Side, number>>>> = {
   star: { right: 0.2284, bottom: 0.3, left: 0.2284 },
   arrow: { top: 0.25, bottom: 0.25 },
   cloud: { top: 0.07, right: 0.07, bottom: 0.07, left: 0.07 },
+  rightTriangle: { top: 0.5, right: 0.5 },
+  trapezoid: { right: 0.1, left: 0.1 },
+  pentagon: { right: 0.0363, left: 0.0363 },
+  heart: { top: 0.24, right: 0.087, left: 0.087 },
+  arrowBoth: { top: 0.25, bottom: 0.25 },
+  chevron: { left: 0.2 },
+  speech: { bottom: 0.2 },
+  tape: { right: 0.03, left: 0.03 },
+  documents: { bottom: 0.0526 },
+  storedData: { right: 0.15 },
+  manualInput: { top: 0.125 },
+  manualStep: { right: 0.1, left: 0.1 },
+  paperTape: { top: 0.08, bottom: 0.08 },
+  package: { top: 0.2 },
+  component: { left: 0.1 },
+  person: { right: 0.37, left: 0.37 },
+  laptop: { right: 0.12, left: 0.12 },
 };
 /** How far an elbow runs straight out of an object before it turns. */
 const STUB = 20;

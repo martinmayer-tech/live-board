@@ -1,5 +1,7 @@
-import { SHAPES, type ShapeName } from "board-model";
-import { InkPanel, StampPanel } from "./InkPanel.tsx";
+import { InkPanel } from "./InkPanel.tsx";
+import { NoteListDialog, NoteTools } from "./NoteTools.tsx";
+import { ShapeChoices } from "./ShapeChoices.tsx";
+import { StampPanel } from "./StampPanel.tsx";
 import { useState, useSyncExternalStore } from "react";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
@@ -8,13 +10,11 @@ import type { TemplateClient } from "./own-templates.ts";
 import { PictureButton } from "./PictureButton.tsx";
 import type { Tool } from "./board-state.ts";
 import { Icon, type IconName } from "./Icon.tsx";
-import { shapeDetails, shapeOutline } from "./shape-path.ts";
 import { allParts } from "./wireframes.ts";
 import { unionOf } from "./geometry.ts";
 import { FONT } from "./item-text.ts";
 import { SvgItems } from "./SvgItems.tsx";
 import { partItems, templateItems } from "./templates.ts";
-import { SHAPE_LABELS } from "./shape-labels.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 import { DiagramDialog } from "./DiagramDialog.tsx";
 
@@ -27,23 +27,9 @@ const TOOLS: { tool: Tool; label: string; keys: string; icon: IconName }[] = [
   { tool: { name: "frame" }, label: "Frame", keys: "F", icon: "frame" },
   { tool: { name: "card" }, label: "Task", keys: "K", icon: "card" },
   { tool: { name: "table" }, label: "Table", keys: "B", icon: "table" },
+  { tool: { name: "code" }, label: "Code", keys: "X", icon: "code" },
   { tool: { name: "comment" }, label: "Comment", keys: "C", icon: "comment" },
 ];
-
-export function ShapeIcon({ shape }: { shape: ShapeName }) {
-  const [w, h] = [24, shape === "ellipse" || shape === "star" ? 24 : 18];
-  const points = (line: { x: number; y: number }[]) => line.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  // A small radius reads better at this size.
-  const outline = shape === "round" ? shapeOutline(shape, w * 2.5, h * 2.5).map(({ x, y }) => ({ x: x / 2.5, y: y / 2.5 })) : shapeOutline(shape, w, h);
-  return (
-    <svg width="28" height="28" viewBox={`-2 ${(h - 28) / 2} 28 28`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      <polygon points={points(outline)} />
-      {shapeDetails(shape, w, h).map((line, i) => (
-        <polyline key={i} points={points(line)} />
-      ))}
-    </svg>
-  );
-}
 
 function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
   return (
@@ -69,9 +55,9 @@ function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
 
 /** The tools at the left edge. A press on the board then uses the chosen one. */
 export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor; pictures: BoardPictures; templates?: TemplateClient | undefined }) {
-  const { tool } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
+  const { tool, noteColour } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
   const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
-  const [dialog, setDialog] = useState<"gallery" | "diagram" | null>(null);
+  const [dialog, setDialog] = useState<"gallery" | "diagram" | "list" | null>(null);
   const close = () => setDialog(null);
   const choose = (next: Tool) => {
     setOpen(null);
@@ -101,7 +87,7 @@ export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor;
         <Icon name="pen" />
       </button>
       <PictureButton editor={editor} pictures={pictures} />
-      <button type="button" className="icon-button" data-testid="tool-stamps" aria-label="Stamps" aria-expanded={open === "stamps"} aria-pressed={tool.name === "stamp"} title="Stamps (S)" onClick={() => toggle("stamps")}>
+      <button type="button" className="icon-button" data-testid="tool-stamps" aria-label="Stamps, emoji, and icons" aria-expanded={open === "stamps"} aria-pressed={tool.name === "stamp" || tool.name === "icon"} title="Stamps, emoji, and icons (S)" onClick={() => toggle("stamps")}>
         <Icon name="stamp" />
       </button>
       <button type="button" className="icon-button" data-testid="tool-parts" aria-label="Screens and parts" aria-expanded={open === "parts"} aria-pressed={tool.name === "part"} title="Screens and parts" onClick={() => toggle("parts")}>
@@ -113,16 +99,14 @@ export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor;
       </button>
       {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => setDialog("diagram")} own={templates && { client: templates, onPick: addOwn }} />}
       {dialog === "diagram" && <DiagramDialog onAdd={(items) => editor.insertTemplate(items)} onClose={close} />}
+      {dialog === "list" && <NoteListDialog editor={editor} onClose={close} />}
+      {tool.name === "note" && !open && <NoteTools editor={editor} colour={noteColour} onList={() => setDialog("list")} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}
       {open === "stamps" && !drawing && <StampPanel chosen={tool} onPick={choose} />}
       {open === "parts" && !drawing && <PartsPanel onPick={(part) => choose({ name: "part", part })} />}
       {open === "shapes" && !drawing && (
-        <div className="rail-panel bar" role="group" aria-label="Shapes">
-          {SHAPES.map((shape) => (
-            <button key={shape} type="button" className="icon-button" data-testid={`shape-${shape}`} aria-label={SHAPE_LABELS[shape]} title={SHAPE_LABELS[shape]} onClick={() => choose({ name: "shape", shape })}>
-              <ShapeIcon shape={shape} />
-            </button>
-          ))}
+        <div className="rail-panel shape-panel scroll-panel bar" role="group" aria-label="Shapes">
+          <ShapeChoices onPick={(shape) => choose({ name: "shape", shape })} />
         </div>
       )}
     </div>

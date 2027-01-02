@@ -46,7 +46,8 @@ No integration or end-to-end tests exist for this component.
 - `test/test-req-001-listed-colour.test.ts`: a stamped colour reads, and free-form colours drop.
 - `test/test-req-001-presence-schema.test.ts` also covers REQ-003 of 0000121: a voice field from an older page drops, whatever it holds. `src/test-req-002-printable-names.test.ts` covers `visibleName`.
 - `test/test-req-001-connectors.test.ts`: ends, sides, copies, and deletes of connectors, and each route in eight orientations (0000132).
-- `test/test-req-001-ink.test.ts`: the coding of strokes, refused points, and the list of stamps (0000134).
+- `test/test-req-001-ink.test.ts`: the coding of strokes, refused points, and the emoji of a stamp (0000134).
+- `test/test-req-001-more-to-place.test.ts`: the rule for icon paths, code blocks, and the new shapes (0000160).
 - `test/test-req-001-session.test.ts`: the timer, private marks, votes, broken values, and the view (0000135).
 - `test/test-req-001-links.test.ts`: links, and what a deletion or a copy does to them (0000136).
 - `test/test-req-001-comments.test.ts`: threads, their places, and broken values (0000137).

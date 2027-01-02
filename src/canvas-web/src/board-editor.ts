@@ -1,7 +1,7 @@
 import {
   BOARD_ID_PATTERN,
-  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, sideToward, ungroupItems,
-  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, NOTES_ROOT, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
+  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, encodeInk, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, reorderItems, restoreItems, sideToward, ungroupItems,
+  tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, MAX_DIAGRAM_NODES, NOTES_ROOT, NO_PAINT, type BoardItem, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -19,7 +19,8 @@ import { measureText } from "./item-text.ts";
 import { cellBox, cellUnder, edgeNear, tableLayout, type Cell, type TableItem } from "./table-layout.ts";
 import { BRANCH_GAP, OPPOSITE, TWIG_GAP, besideOf, isAcross, isLaidOut, joinedTo, mapLayout, nextSide, rootOf } from "./mind-map.ts";
 import { sortNotes, type NoteOrder } from "./sort-notes.ts";
-import { itemsFromText } from "./paste-text.ts";
+import { itemsFromText, notesFromText } from "./paste-text.ts";
+import { gridChoice } from "./grid-choice.ts";
 import { canBranch, openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
 
 /** What the editor needs from the drawing surface. */
@@ -57,13 +58,16 @@ const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 const VIEW_EDGE = 80;
 const TEMPLATE_GAP = 160;
 const STAMP_SIZE = 48;
+const ICON_SIZE = 64;
+/** A strip of paper with no line around it. */
+const TAPE = { w: 180, h: 40, look: { fill: "#ffe58a", stroke: NO_PAINT } } as const;
 /** Screen pixels that a stroke may stray from the hand, which drops most of its points. */
 const INK_REACH = 0.6;
 const ERASER_REACH = 8;
 const INK_SIDES: [number, number] = [1, 20_000];
 const NOTE_SIDES: [number, number] = [40, 2000];
 const ELEMENT_SIDES: [number, number] = [8, 20_000];
-const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 }, card: { w: 240, h: 120 }, table: { w: 480, h: 99 } } as const;
+const NEW_SIZE = { note: { w: 200, h: 120 }, shape: { w: 160, h: 100 }, text: { w: 280, h: 32 }, frame: { w: 800, h: 450 }, card: { w: 240, h: 120 }, table: { w: 480, h: 99 }, code: { w: 420, h: 108 } } as const;
 /** The size of a cell in a table that a person draws. */
 const CELL_SIZE = { w: 160, h: 33 };
 const LEAST_COLUMN = 24;
@@ -254,6 +258,21 @@ export class BoardEditor {
     this.step(() => restoreItems(this.doc, version));
   }
 
+  /** Chooses the colour of the next notes. */
+  setNoteColour(colour: string): void {
+    this.looks.set("note", { ...this.looks.get("note"), colour });
+    this.state.set({ noteColour: colour });
+  }
+
+  /** Adds one note for each line of a list, in rows. */
+  addNotes(list: string): void {
+    const colour = this.state.get().noteColour;
+    this.insert(notesFromText(list).map((note) => ({ ...note, colour, author: this.signature })));
+    this.setTool({ name: "select" });
+    this.zoomFit(this.selectedItems());
+    this.focus();
+  }
+
   setInk(tool: InkTool, look: Partial<InkLook>): void {
     const { ink } = this.state.get();
     this.state.set({ ink: { ...ink, [tool]: { ...ink[tool], ...look } } });
@@ -310,6 +329,7 @@ export class BoardEditor {
   style(patch: ItemPatch): void {
     const items = this.movable();
     for (const kind of new Set(items.map((item) => item.kind))) this.looks.set(kind, { ...this.looks.get(kind), ...patch });
+    if (typeof patch["colour"] === "string") this.state.set({ noteColour: patch["colour"] });
     this.step(() => updateItems(this.doc, new Map(items.map((item) => [item.id, patch]))));
     this.fitTexts(items.map((item) => item.id));
   }
@@ -544,7 +564,7 @@ export class BoardEditor {
       const sides = sidesOf(item);
       // A picture and a stamp keep their shape. A text block takes its height from its words.
       const scale = Math.max((item.w + dw) / item.w, sides[0] / item.w) * Math.max((item.h + dh) / item.h, sides[0] / item.h);
-      if (item.kind === "image" || item.kind === "stamp") return [item.id, { w: clamp(item.w * scale, sides), h: clamp(item.h * scale, sides) }];
+      if (item.kind === "image" || item.kind === "stamp" || item.kind === "icon") return [item.id, { w: clamp(item.w * scale, sides), h: clamp(item.h * scale, sides) }];
       return [item.id, { w: clamp(item.w + dw, sides), ...(item.kind === "text" ? {} : { h: clamp(item.h + dh, sides) }) }];
     });
     this.step(() => {
@@ -927,10 +947,10 @@ export class BoardEditor {
     else this.closeText(false);
   }
 
-  /** A text block is as tall as its text, and a table at least as tall. */
+  /** A text block is as tall as its text, and a table or a code block at least as tall. */
   private fitTexts(ids: readonly string[]): void {
     const patches = this.surface.items.flatMap((item): [string, ItemPatch][] => {
-      if ((item.kind !== "text" && item.kind !== "table") || !ids.includes(item.id)) return [];
+      if ((item.kind !== "text" && item.kind !== "table" && item.kind !== "code") || !ids.includes(item.id)) return [];
       return [[item.id, { h: Math.max(item.kind === "text" ? 8 : item.h, this.surface.textHeight(item)) }]];
     });
     if (patches.length) this.write(() => updateItems(this.doc, new Map(patches)));
@@ -1019,6 +1039,10 @@ export class BoardEditor {
       this.placeStamp(tool.stamp, world);
       return null;
     }
+    if (tool.name === "icon") {
+      this.placeIcon(tool.icon, world);
+      return null;
+    }
     if (tool.name === "comment") {
       this.setTool({ name: "select" });
       // The board takes the keyboard on a press, so the text field opens once the pointer lifts.
@@ -1031,7 +1055,15 @@ export class BoardEditor {
     return this.draw(tool, world);
   }
 
+  private placeIcon({ name, path }: { name: string; path: string }, { x, y }: Point): void {
+    this.add({ kind: "icon", ...this.looks.get("icon"), name: visibleName(name), path, x: x - ICON_SIZE / 2, y: y - ICON_SIZE / 2, w: ICON_SIZE, h: ICON_SIZE });
+    const ids = this.selected;
+    this.setTool({ name: "select" });
+    this.select(ids);
+  }
+
   private placeStamp(stamp: Stamp, { x, y }: Point): void {
+    if (!isEmoji(stamp)) return;
     this.step(() => addItem(this.doc, { kind: "stamp", stamp, x: x - STAMP_SIZE / 2, y: y - STAMP_SIZE / 2, w: STAMP_SIZE, h: STAMP_SIZE }));
   }
 
@@ -1040,11 +1072,14 @@ export class BoardEditor {
     const { tool } = this.state.get();
     const middle = this.viewMiddle();
     switch (tool.name) {
-      case "note": case "text": case "shape": case "frame": case "card": case "table":
+      case "note": case "text": case "shape": case "frame": case "card": case "table": case "code":
         this.draw(tool, middle).end?.();
         return true;
       case "stamp":
         this.placeStamp(tool.stamp, middle);
+        return true;
+      case "icon":
+        this.placeIcon(tool.icon, middle);
         return true;
       case "part":
         this.placePart(tool.part, middle);
@@ -1182,7 +1217,9 @@ export class BoardEditor {
         let [dx, dy] = [world.x - start.x, world.y - start.y];
         // Control or Command lets the items go anywhere.
         const free = event.ctrlKey || event.metaKey;
-        const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, free ? [] : others, SNAP_REACH / this.surface.camera.zoom);
+        const grid = gridChoice();
+        if (!free) [dx, dy] = [grid.place(box.x + dx) - box.x, grid.place(box.y + dy) - box.y];
+        const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, free || grid.state.get().snap ? [] : others, SNAP_REACH / this.surface.camera.zoom);
         [dx, dy] = [dx + snap.dx, dy + snap.dy];
         this.write(() => updateItems(this.doc, new Map(movers.map((item) => [item.id, movePatch(item, dx, dy)]))));
         this.surface.drawHelpers(snap.lines, null);
@@ -1203,9 +1240,11 @@ export class BoardEditor {
     this.undoer.stopCapturing();
     const corner = handle.length === 2;
     const min = Math.max(...movers.map((item) => (sidesOf(item)[0] * from.w) / item.w));
+    // An edge keeps to the grid as a whole object does.
+    const grow = (edge: number, by: number, { ctrlKey, metaKey }: PointerEvent) => (ctrlKey || metaKey ? by : gridChoice().place(edge + by) - edge);
     const move = (event: PointerEvent, world: Point) => {
-      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "image")) || (corner && movers.some((item) => item.kind === "text" || item.kind === "stamp"));
-      const to = resizeBox(from, handle, world.x - start.x, world.y - start.y, Math.min(min, from.w), whole);
+      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "image")) || (corner && movers.some((item) => ["text", "stamp", "icon"].includes(item.kind)));
+      const to = resizeBox(from, handle, grow(handle.includes("w") ? from.x : from.x + from.w, world.x - start.x, event), grow(handle.includes("n") ? from.y : from.y + from.h, world.y - start.y, event), Math.min(min, from.w), whole);
       const patches = movers.map((item): [string, ItemPatch] => {
         const next = scaleBox(item, from, to);
         const sides = sidesOf(item);
@@ -1226,7 +1265,7 @@ export class BoardEditor {
   }
 
   /** Draws a new item. A click without a drag places one of the usual size around the pointer. */
-  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" | "card" | "table" }>, start: Point): Gesture {
+  private draw(tool: Extract<Tool, { name: "note" | "text" | "shape" | "frame" | "card" | "table" | "code" }>, start: Point): Gesture {
     let box: Box | null = null;
     return {
       move: (e, world) => {
@@ -1237,13 +1276,15 @@ export class BoardEditor {
         this.surface.drawHelpers([], box);
       },
       end: () => {
-        const usual = NEW_SIZE[tool.name];
+        const isTape = tool.name === "shape" && tool.shape === "tape";
+        const usual = isTape ? TAPE : NEW_SIZE[tool.name];
+        const { place: onGrid } = gridChoice();
         const sides = sidesOf({ kind: tool.name });
         const place = box
-          ? { ...box, w: clamp(box.w, sides), h: tool.name === "text" ? usual.h : clamp(box.h, sides) }
-          : { ...usual, x: start.x - (tool.name === "text" ? 0 : usual.w / 2), y: start.y - usual.h / 2 };
+          ? { x: onGrid(box.x), y: onGrid(box.y), w: clamp(onGrid(box.w), sides), h: tool.name === "text" ? usual.h : clamp(onGrid(box.h), sides) }
+          : { w: usual.w, h: usual.h, x: onGrid(start.x - (tool.name === "text" ? 0 : usual.w / 2)), y: onGrid(start.y - usual.h / 2) };
         const count = (size: number, cell: number, most: number) => Math.max(1, Math.min(most, Math.round(size / cell)));
-        if (tool.name === "shape") this.create({ kind: "shape", shape: tool.shape, ...place });
+        if (tool.name === "shape") this.create({ kind: "shape", shape: tool.shape, ...place, ...(isTape ? TAPE.look : {}) });
         else if (tool.name === "table") {
           const row = "\t".repeat(count(place.w, CELL_SIZE.w, 20) - 1);
           this.create({ kind: "table", ...place, cells: Array.from({ length: count(place.h, CELL_SIZE.h, 100) }, () => row).join("\n") });

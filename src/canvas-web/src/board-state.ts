@@ -9,7 +9,7 @@ export interface InkLook {
 }
 
 /** What a press on the board does next. */
-export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" } | { name: "table" } | { name: "card" };
+export type Tool = { name: "select" } | { name: "hand" } | { name: "note" } | { name: "text" } | { name: "connector" } | { name: "frame" } | { name: "shape"; shape: ShapeName } | { name: "pen" } | { name: "highlighter" } | { name: "eraser" } | { name: "stamp"; stamp: Stamp } | { name: "part"; part: string } | { name: "comment" } | { name: "table" } | { name: "card" } | { name: "code" } | { name: "icon"; icon: { name: string; path: string } };
 export type ToolName = Tool["name"];
 
 /** What the bars around the board show. The editor replaces it whole, so React can compare it. */
@@ -24,6 +24,8 @@ export interface BoardState {
   cell: Cell | null;
   cellBox: Pick<EditorBox, "left" | "top" | "width" | "height"> | null;
   zoom: number;
+  /** The colour of the next note. */
+  noteColour: string;
   /** The next stroke of each drawing tool. */
   ink: Readonly<Record<InkTool, InkLook>>;
   canUndo: boolean;
@@ -44,6 +46,7 @@ export const START_STATE: BoardState = {
   cell: null,
   cellBox: null,
   zoom: 1,
+  noteColour: "#ffe58a",
   ink: { pen: { stroke: "#1f2328", strokeWidth: 4 }, highlighter: { stroke: "#ffd60a", strokeWidth: 20 } },
   canUndo: false,
   canRedo: false,

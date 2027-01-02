@@ -1,4 +1,4 @@
-import { CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle, type TextStyleOptions, type Texture } from "pixi.js";
+import { CanvasTextMetrics, Container, Graphics, GraphicsPath, Sprite, Text, TextStyle, type TextStyleOptions, type Texture } from "pixi.js";
 import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import { mostTextHeight } from "./board-sight.ts";
@@ -6,6 +6,8 @@ import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
 import { drawnInk, type InkItem } from "./ink-line.ts";
 import { drawRich, TextStack } from "./rich-draw.ts";
 import { layoutHeight, layoutText } from "./rich-layout.ts";
+import { CODE_FONT, CODE_PADDING, codeLayout, codeLook, type CodeItem } from "./code-layout.ts";
+import type { CodePart } from "./code-words.ts";
 import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem } from "./card-layout.ts";
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot, type NoteFoot } from "./note-foot.ts";
@@ -35,6 +37,8 @@ export function drawItem(item: BoardItem, resolution: number, pictureOf: Picture
   else if (item.kind === "table") container.addChild(...drawTable(item, resolution));
   else if (item.kind === "card") container.addChild(...drawCard(item, resolution));
   else if (item.kind === "stamp") container.addChild(...drawStamp(item, resolution));
+  else if (item.kind === "code") container.addChild(...drawCode(item, resolution));
+  else if (item.kind === "icon") container.addChild(drawIcon(item));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   if ("link" in item && item.link) container.addChild(new Graphics().circle(item.w, 0, 8).fill(LINK_COLOUR).stroke({ width: 1.5, color: 0xffffff }).poly([item.w - 3, 3, item.w + 3, -3, item.w - 1.5, -3, item.w + 3, -3, item.w + 3, 1.5], false).stroke({ width: 1.5, color: 0xffffff }));
   return container;
@@ -60,6 +64,34 @@ function drawInk(item: InkItem): Graphics {
 function drawStamp(item: ElementOf<"stamp">, resolution: number): Container[] {
   const text = new Text({ text: item.stamp, style: { fontSize: item.h * 0.8, fontFamily: `${FONT}, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji"` }, anchor: 0.5, x: item.w / 2, y: item.h / 2, resolution });
   return [new Graphics(), text];
+}
+
+/** The grid that the lines of an icon lie on, and how thick they are there. */
+const ICON = { grid: 24, line: 2 };
+
+function drawIcon(item: ElementOf<"icon">): Graphics {
+  const body = new Graphics().path(new GraphicsPath(item.path)).stroke({ width: ICON.line, color: item.stroke, join: "round", cap: "round" });
+  body.scale.set(item.w / ICON.grid, item.h / ICON.grid);
+  return body;
+}
+
+/** One picture of letters holds this many lines, so a long block stays under the largest size of a graphics card. */
+const LINES_PER_TEXT = 40;
+
+/** Draws code. Every letter is as wide as the next, so each colour is one text with gaps where the others go. */
+function drawCode(item: CodeItem, resolution: number): Container[] {
+  const { lines, step, height } = codeLayout(item);
+  const look = codeLook(item);
+  const body = new Graphics().roundRect(0, 0, item.w, Math.max(item.h, height), NOTE_RADIUS).fill(look.ground).stroke({ width: 1, color: look.edge, alignment: 1 });
+  const texts: Text[] = [];
+  for (let from = 0; from < lines.length; from += LINES_PER_TEXT) {
+    const some = lines.slice(from, from + LINES_PER_TEXT);
+    for (const part of new Set<CodePart>(some.flatMap((line) => line.map((run) => run.part)))) {
+      const text = some.map((line) => line.filter((run) => run.part === part).reduce((all, run) => all.padEnd(run.column) + run.text, "")).join("\n");
+      if (text.trim()) texts.push(new Text({ text, style: { fontSize: item.fontSize, fontFamily: CODE_FONT, fill: look[part], lineHeight: step }, x: CODE_PADDING, y: CODE_PADDING + from * step, resolution }));
+    }
+  }
+  return [body, new TextStack(texts)];
 }
 
 /** A picture, or a grey box with its description until the page has it. */
