@@ -7,6 +7,7 @@ import type { Digest, Sketch } from "board-model";
 import type { AgentAccess, AgentTokenRecord } from "./agent-tokens.ts";
 import type { BoardLink, LinkStore } from "./links.ts";
 import { canWrite, MAX_MEMBERS, MAX_OPEN_INVITES, MAX_OWNED_BOARDS, memberName, type BoardMember, type BoardRole, type GivenRole, type MembershipStore } from "./membership.ts";
+import { MAX_BOARD_MEDIA_BYTES, partSize, partsOf, type MediaStore } from "./media.ts";
 import { MAX_BOARD_PICTURE_BYTES, type PictureStore } from "./pictures.ts";
 import { listenForRevocations, REVOCATION_CHANNEL, type RevocationHandlers } from "./revocations.ts";
 import { MAX_OWNED_SPACES, MAX_SPACE_BOARDS, MAX_SPACE_MEMBERS, templateKey, type SpaceStore, type StarStore } from "./spaces.ts";
@@ -74,6 +75,8 @@ export interface BoardStore {
   links?: LinkStore;
   /** Recorded walks through each board (ADR-0146). Optional for stores that predate them. */
   walks?: WalkStore;
+  /** The video and sound files of each board (ADR-0153). Optional for stores that predate them. */
+  media?: MediaStore;
   /** Groups with shared boards (ADR-0147). Optional for stores that predate them. */
   spaces?: SpaceStore;
   stars?: StarStore;
@@ -826,6 +829,49 @@ function postgresWalks(pool: pg.Pool): WalkStore {
   };
 }
 
+function postgresMedia(pool: pg.Pool): MediaStore {
+  return {
+    begin: (board, id, size, authorId) =>
+      transact<"begun" | "full" | "taken">(pool, async (client) => {
+        // Parallel adds to one board count one at a time.
+        await lockKey(client, `media:${board}`);
+        const { rows } = await client.query<{ sum: string | null; taken: boolean | null }>("SELECT sum(size) AS sum, bool_or(id = $2) AS taken FROM board_media WHERE board = $1", [board, id]);
+        if (rows[0]?.taken) return { commit: false, result: "taken" };
+        if (Number(rows[0]?.sum ?? 0) + size > MAX_BOARD_MEDIA_BYTES) return { commit: false, result: "full" };
+        await client.query("INSERT INTO board_media (board, id, size, author_id) VALUES ($1, $2, $3, $4)", [board, id, size, authorId]);
+        return { commit: true, result: "begun" };
+      }),
+    addPart: (board, id, part, authorId, bytes, type) =>
+      transact<"more" | "done" | "wrong" | "not-found">(pool, async (client) => {
+        // The lock on the row lets the last of parallel parts see all the others.
+        const { rows } = await client.query<{ size: number }>("SELECT size FROM board_media WHERE board = $1 AND id = $2 AND author_id = $3 FOR UPDATE", [board, id, authorId]);
+        if (!rows[0]) return { commit: false, result: "not-found" };
+        const { size } = rows[0];
+        if (bytes.length === 0 || bytes.length !== partSize(size, part)) return { commit: false, result: "wrong" };
+        const added = await client.query("INSERT INTO board_media_parts (board, id, part, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [board, id, part, bytes]);
+        if (!added.rowCount) return { commit: false, result: "wrong" };
+        const count = await client.query<{ count: string }>("SELECT count(*) FROM board_media_parts WHERE board = $1 AND id = $2", [board, id]);
+        const done = Number(count.rows[0]?.count) === partsOf(size);
+        await client.query("UPDATE board_media SET type = COALESCE($3, type), done = $4 WHERE board = $1 AND id = $2", [board, id, type ?? null, done]);
+        return { commit: true, result: done ? "done" : "more" };
+      }),
+    async facts(board, id) {
+      const { rows } = await pool.query<{ size: number; type: string }>("SELECT size, type FROM board_media WHERE board = $1 AND id = $2 AND done", [board, id]);
+      return rows[0] ?? null;
+    },
+    async part(board, id, part) {
+      const { rows } = await pool.query<{ bytes: Buffer }>("SELECT bytes FROM board_media_parts p JOIN board_media m USING (board, id) WHERE board = $1 AND id = $2 AND part = $3 AND done", [board, id, part]);
+      return rows[0]?.bytes ?? null;
+    },
+    async cancel(board, id, authorId) {
+      return (await pool.query("DELETE FROM board_media WHERE board = $1 AND id = $2 AND author_id = $3 AND NOT done", [board, id, authorId])).rowCount === 1;
+    },
+    async sweep(before) {
+      return (await pool.query("DELETE FROM board_media WHERE NOT done AND created_at < $1", [before])).rowCount ?? 0;
+    },
+  };
+}
+
 function postgresTemplates(pool: pg.Pool): TemplateStore {
   return {
     async list(userId) {
@@ -975,6 +1021,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
         await client.query("DELETE FROM board_versions WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_notices WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_walks WHERE board = ANY($1)", [boards]);
+        await client.query("DELETE FROM board_media WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_followers WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_activity WHERE board = ANY($1)", [boards]);
         await client.query("DELETE FROM board_stars WHERE board = ANY($1)", [boards]);
@@ -993,6 +1040,7 @@ export async function openBoardStore(connectionString: string, logger: Logger): 
     templates: postgresTemplates(pool),
     links: postgresLinks(pool),
     walks: postgresWalks(pool),
+    media: postgresMedia(pool),
     spaces: postgresSpaces(pool),
     stars: postgresStars(pool),
     listen(handlers) {

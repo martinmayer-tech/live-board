@@ -57,6 +57,7 @@ Features: 0000001-shared-canvas-skeleton to 0000026-production-build-hardening.
 - The plan of a board as lanes, a table, and a timeline, and estimates in a poll (0000166).
 - Handles for bends, panels for lanes and layers, class boxes, and readers for draw.io and Visio files (0000167).
 - Rows of a file as notes, tasks, or a table, large PDF pages, replace, the command list, and a backup (0000168).
+- Cards of web pages, videos, sounds, voice notes, PDF pages, and the crop of a picture (0000169).
 
 ## Out of scope
 

@@ -1,3 +1,4 @@
+import type { BoardMedia } from "./board-media.ts";
 import { MAX_DOC_TEXT, addItem, deleteItems, updateItems, type ElementOf } from "board-model";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -293,7 +294,7 @@ describe("0000165 REQ-002 and REQ-003: a document to read, and its files", () =>
     const h = createHarness();
     const files = [new File(["\ufeff# A\r\nb"], "a.MD"), new File(["x".repeat(MAX_DOC_TEXT + 1)], "b.txt", { type: "text/plain" }), new File(["x"], "c.pdf")];
     expect(docFiles(files)).toHaveLength(2);
-    const pictures = { add: vi.fn(), tell: vi.fn() };
+    const pictures = { add: vi.fn(), tell: vi.fn(), media: {} as BoardMedia };
     await addFiles(files, pictures, h.editor, { x: 300, y: 300 });
     expect(h.items()).toMatchObject([{ kind: "doc", text: "# A\nb", x: 80 }, { kind: "doc", x: 104 }]);
     expect([pictures.add.mock.calls.length, pictures.tell.mock.calls]).toEqual([0, [["b.txt is too long for one document, so its end is missing."]]]);

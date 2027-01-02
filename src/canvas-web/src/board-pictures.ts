@@ -1,3 +1,4 @@
+import { BoardMedia } from "./board-media.ts";
 import { boardIdOf } from "./board-name.ts";
 import { Store } from "./board-state.ts";
 
@@ -64,6 +65,8 @@ export class BoardPictures {
   private readonly asked = new Set<string>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly base: string;
+  /** The videos and sounds of the board. */
+  readonly media: BoardMedia;
   private closed = false;
 
   constructor(
@@ -72,11 +75,14 @@ export class BoardPictures {
     private readonly token?: () => Promise<string>,
     private readonly parts: PictureParts = browserParts,
   ) {
-    this.base = `${apiBase}/api/v1/boards/${boardIdOf(boardName)}/pictures`;
+    const board = `${apiBase}/api/v1/boards/${boardIdOf(boardName)}`;
+    this.base = `${board}/pictures`;
+    this.media = new BoardMedia(board, () => this.headers(), (url, init) => this.parts.fetch(url, init));
   }
 
   destroy(): void {
     this.closed = true;
+    this.media.destroy();
     for (const timer of this.timers) clearTimeout(timer);
     for (const { address, bitmap } of this.have.values()) {
       this.parts.drop(address);

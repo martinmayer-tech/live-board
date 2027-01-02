@@ -28,7 +28,8 @@
     "overrides": {
       "@modelcontextprotocol/sdk>hono": "4.13.26",
       "typed-rest-client>qs": "6.17.2",
-      "@stryker-mutator/core>minimatch": "11.0.19"
+      "@stryker-mutator/core>minimatch": "11.0.19",
+      "pdfjs-dist>@napi-rs/canvas": "-"
     }
   }
 }

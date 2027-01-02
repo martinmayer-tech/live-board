@@ -3,6 +3,7 @@ import * as Y from "yjs";
 import { isBends } from "./bends.ts";
 import { isIconPath } from "./icon-path.ts";
 import { isLanes } from "./lanes.ts";
+import { CORNERS, MAX_LINK_ABOUT, MAX_LINK_TITLE, MAX_MEDIA_NAME, MAX_MEDIA_SECONDS, MEDIA_TYPES, isCrop, isLine, isWebAddress } from "./media.ts";
 import { MAX_TABLE_TEXT, isCells, isShares } from "./table-text.ts";
 import { MAX_EFFORT, MAX_STEPS_TEXT } from "./tasks.ts";
 import { visibleName } from "./visible-text.ts";
@@ -85,6 +86,9 @@ const reference: Rule<string> = {
   ok: (value) => value === "" || (typeof value === "string" && ID_PATTERN.test(value)),
   fallback: "",
 };
+/** The hash of a picture, or nothing. */
+const cover: Rule<string> = { ok: (value) => value === "" || (typeof value === "string" && PICTURE_PATTERN.test(value)), fallback: "" };
+const line = (most: number): Rule<string> => ({ ok: (value) => isLine(value, most), fallback: "" });
 const liveText: Rule<string> = { ok: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH, fallback: "", live: MAX_TEXT_LENGTH };
 
 /**
@@ -207,7 +211,28 @@ export const KINDS = {
     picture: { ok: (value) => typeof value === "string" && PICTURE_PATTERN.test(value) } as Rule<string>,
     // Says what the picture shows, for people who can't see it.
     alt: { ok: (value) => typeof value === "string" && value.length <= MAX_ALT_LENGTH, fallback: "" } as Rule<string>,
+    // The part that shows, and the shape of it (ADR-0153).
+    crop: { ok: isCrop, fallback: "" } as Rule<string>,
+    corners: oneOf(CORNERS, "square"),
     link: reference,
+  },
+  // A card for a web page, with what the server found there (ADR-0153).
+  web: {
+    ...BOX,
+    url: { ok: isWebAddress } as Rule<string>,
+    title: line(MAX_LINK_TITLE),
+    about: line(MAX_LINK_ABOUT),
+    site: line(MAX_LINK_TITLE),
+    cover,
+  },
+  // A video or a sound. `sync-server` keeps its bytes under `file`, apart from the board document (ADR-0153).
+  media: {
+    ...BOX,
+    file: { ok: (value) => typeof value === "string" && PICTURE_PATTERN.test(value) } as Rule<string>,
+    type: oneOf(MEDIA_TYPES, "video"),
+    name: line(MAX_MEDIA_NAME),
+    seconds: number(0, MAX_MEDIA_SECONDS, 0),
+    cover,
   },
   // Each end holds the id of its object, and the place it rests at without one (ADR-0114).
   connector: {
@@ -239,7 +264,7 @@ type ValueOf<R> = R extends Rule<infer T> ? T : never;
 type FieldsOf<K extends ElementKind> = { -readonly [F in keyof (typeof KINDS)[K]]: ValueOf<(typeof KINDS)[K][F]> };
 export type ElementOf<K extends ElementKind> = { id: string; kind: K } & FieldsOf<K>;
 export type BoardElement = { [K in ElementKind]: ElementOf<K> }[ElementKind];
-type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY" | "points" | "picture" | "path";
+type RequiredField = "x" | "y" | "w" | "h" | "fromX" | "fromY" | "toX" | "toY" | "points" | "picture" | "path" | "url" | "file";
 type NewOf<K extends ElementKind> = { kind: K; id?: string } & Pick<ElementOf<K>, RequiredField & keyof FieldsOf<K>> & Partial<FieldsOf<K>>;
 export type NewElement = { [K in ElementKind]: NewOf<K> }[ElementKind];
 

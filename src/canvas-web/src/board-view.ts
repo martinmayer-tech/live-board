@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Rectangle, Texture } from "pixi.js";
-import { ItemReader, listLayers, onLayers, type BoardItem } from "board-model";
+import { ItemReader, listLayers, onLayers, picturesOf, type BoardItem } from "board-model";
 import type * as Y from "yjs";
 import { BoardEditor, type Surface } from "./board-editor.ts";
 import { diffItems, gridLayout, sameLook, textResolution } from "./board-input.ts";
@@ -189,8 +189,7 @@ export class BoardView {
   setPictures(bitmapOf: (picture: string) => ImageBitmap | undefined): void {
     this.bitmapOf = bitmapOf;
     for (const item of this.items) {
-      if (item.kind !== "image" || this.textures.has(item.picture) || !this.textureOf(item.picture)) continue;
-      this.pictureCame.add(item.picture);
+      for (const id of picturesOf(item)) if (!this.textures.has(id) && this.textureOf(id)) this.pictureCame.add(id);
     }
     if (this.pictureCame.size) this.refreshItems();
     this.pictureCame.clear();
@@ -446,7 +445,7 @@ export class BoardView {
     const before = new Map(this.items.map((item) => [item.id, item]));
     const after = new Map(next.map((item) => [item.id, item]));
     // A move only shifts the container, so its text does not redraw (ADR-0092).
-    const waiting = next.filter((item) => item.kind === "image" && this.pictureCame.has(item.picture) && !added.includes(item.id) && !changed.includes(item.id)).map((item) => item.id);
+    const waiting = next.filter((item) => picturesOf(item).some((id) => this.pictureCame.has(id)) && !added.includes(item.id) && !changed.includes(item.id)).map((item) => item.id);
     const redrawn = [...waiting, ...changed.filter((id) => {
       const [old, item] = [before.get(id), after.get(id)];
       if (!old || !item || !sameLook(old, item)) return true;

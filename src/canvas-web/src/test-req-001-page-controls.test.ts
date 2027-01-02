@@ -27,7 +27,7 @@ const add = (item: Partial<NewItem> & { kind: BoardItem["kind"] }) => addItem(h.
 function fakePictures() {
   const state = new Store({ loaded: 0, busy: 0, notice: "" });
   const add = vi.fn(() => Promise.resolve({ id: "p".repeat(43), w: 10, h: 10 }));
-  const pictures = { state, add, blobOf: () => Promise.resolve(undefined), addressOf: () => undefined, bitmapOf: () => undefined, dismiss: vi.fn(() => state.set({ notice: "" })) };
+  const pictures = { state, media: { state: new Store({ adding: null }) }, add, blobOf: () => Promise.resolve(undefined), addressOf: () => undefined, bitmapOf: () => undefined, dismiss: vi.fn(() => state.set({ notice: "" })) };
   return { state, add, pictures: pictures as unknown as BoardPictures };
 }
 

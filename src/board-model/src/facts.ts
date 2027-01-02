@@ -21,6 +21,7 @@ const SIZES: Partial<Record<string, { w: number; h: number }>> = {
   icon: { w: 48, h: 48 },
   code: { w: 420, h: 180 },
   doc: { w: 440, h: 560 },
+  web: { w: 320, h: 120 },
 };
 const COLUMN = 160;
 const ROW = 36;
@@ -36,8 +37,9 @@ function sizeOf({ kind, cells }: ItemPatch): { w: number; h: number } | undefine
 const OWN = new Set(["by", "z", "named"]);
 /** An agent reads who wrote a note, and signs its own notes with its own name (ADR-0135). */
 const SIGNED = "author";
-/** A picture needs its bytes on the server, and only people add those (ADR-0120). */
-const CLOSED_KINDS = new Set(["image"]);
+/** A picture and a media file need their bytes on the server, and only people add those (ADR-0120). */
+export const CLOSED_KINDS = ["image", "media"] as const;
+const isClosed = (kind: string): boolean => (CLOSED_KINDS as readonly string[]).includes(kind);
 
 const rulesFor = (kind: string): ReadonlyMap<string, Rule<unknown>> => (isElementKind(kind) ? new Map(rulesOf(kind)) : NOTE_FIELDS);
 
@@ -107,7 +109,7 @@ export function addFacts(doc: Y.Doc, inputs: readonly ItemPatch[], author = ""):
   const ready = inputs.map((input, index) => {
     const { kind, ...given }: ItemPatch = { ...sizeOf(input), ...input };
     delete given.id;
-    if (typeof kind !== "string" || CLOSED_KINDS.has(kind) || (kind !== "note" && !isElementKind(kind))) return refuse(index, "kind is not valid");
+    if (typeof kind !== "string" || isClosed(kind) || (kind !== "note" && !isElementKind(kind))) return refuse(index, "kind is not valid");
     const id = ids[index] as string;
     if (typeof given.group === "string" && given.group && !groups.has(given.group)) groups.set(given.group, generateId());
     if (kind !== "connector") {
@@ -177,4 +179,4 @@ export function fieldsOfKind(kind: string): string[] {
 }
 
 /** The kinds that an agent adds. */
-export const AGENT_KINDS = ["note", ...Object.keys(KINDS).filter((kind) => !CLOSED_KINDS.has(kind))] as const;
+export const AGENT_KINDS = ["note", ...Object.keys(KINDS).filter((kind) => !isClosed(kind))] as const;

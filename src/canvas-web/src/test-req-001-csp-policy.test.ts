@@ -1,3 +1,4 @@
+import { PLAYER_ORIGINS } from "./known-players.ts";
 import { describe, expect, it } from "vitest";
 import { contentSecurityPolicy, requireTls } from "./csp.ts";
 
@@ -20,14 +21,14 @@ describe("req-001-csp-policy: the policy names known origins only", () => {
       }),
     );
     expect(policy.get("connect-src")).toEqual(["'self'", "wss://sync.example.com", "https://sync.example.com", "https://id.example.com"]);
-    expect(policy.get("frame-src")).toEqual(["'self'", "https://id.example.com"]);
+    expect(policy.get("frame-src")).toEqual(["'self'", "https://id.example.com", ...PLAYER_ORIGINS]);
     expect(policy.get("form-action")).toEqual(["'self'", "https://id.example.com"]);
     expect(policy.get("script-src")).toEqual(["'self'"]);
     expect(policy.get("default-src")).toEqual(["'self'"]);
   });
 
   it("AC-2: falls back to port 1234 on any host and no frames", () => {
-    const policy = directives(contentSecurityPolicy({}));
+    const policy = directives(contentSecurityPolicy({}, "off"));
     expect(policy.get("connect-src")).toEqual(["'self'", "ws://*:1234", "wss://*:1234", "http://*:1234", "https://*:1234"]);
     expect(policy.get("frame-src")).toEqual(["'none'"]);
     expect(policy.get("form-action")).toEqual(["'self'"]);

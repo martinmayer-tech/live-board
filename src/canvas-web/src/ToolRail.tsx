@@ -3,6 +3,7 @@ import { NoteListDialog, NoteTools } from "./NoteTools.tsx";
 import { ShapeChoices } from "./ShapeChoices.tsx";
 import { StampPanel } from "./StampPanel.tsx";
 import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import { readBoardFile } from "./board-export.ts";
@@ -18,6 +19,8 @@ import { SvgItems } from "./SvgItems.tsx";
 import { partItems, templateItems } from "./templates.ts";
 import { TemplateGallery } from "./TemplateGallery.tsx";
 import { DiagramDialog } from "./DiagramDialog.tsx";
+import { WebLinkDialog } from "./WebLinkDialog.tsx";
+import { VoiceNote } from "./VoiceNote.tsx";
 
 function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
   return (
@@ -44,7 +47,7 @@ function PartsPanel({ onPick }: { onPick: (part: string) => void }) {
 /** The tools at the left edge. A press on the board then uses the chosen one. */
 export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor; pictures: BoardPictures; templates?: TemplateClient | undefined }) {
   const { tool, noteColour, dialog } = useSyncExternalStore(editor.state.subscribe, editor.state.get);
-  const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | null>(null);
+  const [open, setOpen] = useState<"shapes" | "stamps" | "parts" | "files" | null>(null);
   const close = () => editor.showDialog(null);
   const choose = (next: Tool) => {
     setOpen(null);
@@ -56,7 +59,7 @@ export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor;
     void readBoardFile(file, pictures).then((found) => {
       if (found) editor.insertTemplate(found);
     });
-  const toggle = (panel: "shapes" | "stamps" | "parts") => {
+  const toggle = (panel: "shapes" | "stamps" | "parts" | "files") => {
     if (drawing) editor.setTool({ name: "select" });
     setOpen(open === panel ? null : panel);
   };
@@ -73,7 +76,7 @@ export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor;
       <button type="button" className="icon-button" data-testid="tool-pen" aria-label="Draw" aria-pressed={drawing !== null} aria-keyshortcuts="P" title="Draw (P, M, E)" onClick={() => choose({ name: "pen" })}>
         <Icon name="pen" />
       </button>
-      <PictureButton editor={editor} pictures={pictures} />
+      <PictureButton editor={editor} pictures={pictures} open={open === "files" && !drawing} onToggle={() => toggle("files")} />
       <button type="button" className="icon-button" data-testid="tool-stamps" aria-label="Stamps, emoji, and icons" aria-expanded={open === "stamps"} aria-pressed={tool.name === "stamp" || tool.name === "icon"} title="Stamps, emoji, and icons (S)" onClick={() => toggle("stamps")}>
         <Icon name="stamp" />
       </button>
@@ -86,6 +89,8 @@ export function ToolRail({ editor, pictures, templates }: { editor: BoardEditor;
       </button>
       {dialog === "gallery" && <TemplateGallery onPick={(template) => editor.insertTemplate(templateItems(template))} onClose={close} onDiagram={() => editor.showDialog("diagram")} own={templates && { client: templates, onPick: addOwn }} />}
       {dialog === "diagram" && <DiagramDialog onAdd={(items) => editor.insertTemplate(items)} onClose={close} />}
+      {dialog === "web" && <WebLinkDialog editor={editor} />}
+      {dialog === "voice" && createPortal(<VoiceNote editor={editor} pictures={pictures} />, document.querySelector(".board") ?? document.body)}
       {dialog === "list" && <NoteListDialog editor={editor} onClose={close} />}
       {tool.name === "note" && !open && <NoteTools editor={editor} colour={noteColour} onList={() => editor.showDialog("list")} />}
       {drawing && <InkPanel editor={editor} tool={drawing} />}

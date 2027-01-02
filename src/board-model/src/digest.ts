@@ -38,6 +38,8 @@ const GREY = "#aeb4bd";
 export function wordsOf(item: BoardItem | BoardElement): string {
   switch (item.kind) {
     case "image": return item.alt;
+    case "web": return `${item.title} ${item.about} ${item.url}`;
+    case "media":
     case "icon": return item.name;
     case "table": return cellsOf(item.cells).flat().map(plainText).join(" ");
     case "ink":
@@ -66,6 +68,8 @@ function markOf(item: BoardItem): Mark | undefined {
     case "table": return box(item.fill === NO_PAINT ? "outline" : "box", item.fill === NO_PAINT ? GREY : item.fill);
     case "card": return box("box", item.fill === NO_PAINT ? GREY : item.fill);
     case "code": return box("box", item.dark ? "#1f2328" : GREY);
+    case "web":
+    case "media":
     case "image": return box("box", GREY);
     case "icon":
     case "ink": return box("outline", item.stroke);

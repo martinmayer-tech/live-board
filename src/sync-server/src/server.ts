@@ -35,6 +35,9 @@ import { handlePictureRoute } from "./picture-routes.ts";
 import { createMemoryPictures } from "./pictures.ts";
 import { handleWalkRoute } from "./walk-routes.ts";
 import { createMemoryWalks } from "./walks.ts";
+import { createLinkPreviews, type LinkPreviews } from "./link-preview.ts";
+import { MEDIA_WAIT_MS, createMemoryMedia } from "./media.ts";
+import { handleMediaRoute } from "./media-routes.ts";
 import { handleShelfRoute } from "./shelf-routes.ts";
 import { handleSpaceRoute } from "./space-routes.ts";
 import { createMemorySpaces, createMemoryStars } from "./spaces.ts";
@@ -77,6 +80,8 @@ export interface SyncServerOptions {
   proximity?: ProximityClient | undefined;
   /** The mail server for news. Undefined sends none (ADR-0148). */
   mail?: MailSettings;
+  /** Reads what is behind web links. True reads the public internet, and unset reads nothing (ADR-0153). */
+  linkPreviews?: boolean | LinkPreviews;
   /** Gap between retries of failed board stores. Defaults to STORE_RETRY_MS. Tests set a short gap. */
   storeRetryMs?: number;
   /** How long a board rests before a store. Defaults to DEBOUNCE_MS. Tests set a short wait. */
@@ -181,6 +186,10 @@ const PICTURE_READS_PER_MINUTE = 1200;
 /** The sound of one walk can weigh 8 MB (ADR-0146). */
 const WALK_CHANGES_PER_MINUTE = 20;
 const WALK_READS_PER_MINUTE = 120;
+/** The parts of media files, of 2 MiB each, and the links that the server reads (ADR-0153). */
+const MEDIA_CHANGES_PER_MINUTE = 120;
+const MEDIA_READS_PER_MINUTE = 600;
+const PREVIEWS_PER_MINUTE = 30;
 /** Visits through one link, and passwords tried on it, in each minute (ADR-0143). */
 const VISITS_PER_MINUTE = 300;
 const PASSWORDS_PER_MINUTE = 60;
@@ -312,6 +321,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowSpaceTicket = createKeyRateCap(SPACE_TICKETS_PER_MINUTE, 60_000);
   const pictures = store?.pictures ?? createMemoryPictures();
   const walks = store ? store.walks : createMemoryWalks();
+  const media = store ? store.media : createMemoryMedia();
+  const previews = options.linkPreviews === true ? createLinkPreviews(pictures) : options.linkPreviews || undefined;
+  const allowMedia = { change: createKeyRateCap(MEDIA_CHANGES_PER_MINUTE, 60_000), read: createKeyRateCap(MEDIA_READS_PER_MINUTE, 60_000), preview: createKeyRateCap(PREVIEWS_PER_MINUTE, 60_000) };
   const allowWalkChange = createKeyRateCap(WALK_CHANGES_PER_MINUTE, 60_000);
   const allowWalkRead = createKeyRateCap(WALK_READS_PER_MINUTE, 60_000);
   const allowPictureAdd = createKeyRateCap(PICTURE_ADDS_PER_MINUTE, 60_000);
@@ -895,6 +907,8 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         logger,
       };
       if (walks && (await handleWalkRoute(request, response, { ...walkRoutes, walks }))) return responseSent();
+      const mediaRoutes = { ...walkRoutes, previews, allowRequest: (user: ConnectionUser, kind: "read" | "change" | "preview") => allowMedia[kind](kind === "read" ? user.userId : payerOf(user)) };
+      if (media && (await handleMediaRoute(request, response, { ...mediaRoutes, media }))) return responseSent();
       const versionRoutes = {
         versions,
         members,
@@ -1045,6 +1059,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       if (count) logger.info({ count }, "deleted boards erased");
       await notices?.expire(new Date(Date.now() - NOTICE_MS));
       await activity?.expire(new Date(Date.now() - ACTIVITY_MS));
+      await media?.sweep(new Date(Date.now() - MEDIA_WAIT_MS));
       await mail?.forget(new Date(Date.now() - ADDRESS_MS));
       const tokens = await agentTokens.forgetExpired(new Date(Date.now() - KEPT_TOKEN_MS));
       if (tokens) logger.info({ count: tokens }, "old token records erased");

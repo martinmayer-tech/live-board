@@ -1,7 +1,7 @@
 import {
   BOARD_ID_PATTERN,
-  BoardModelError, addItem, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, addLayer, bendsOf, changeLayer, connectorPoints, deleteLayer, encodeInk, joinBends, groupItems, hasText, isEmoji, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, readItem, reorderItems, restoreItems, sideToward, ungroupItems,
-  taskLinks, tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, LAYERS_ROOT, MAX_BENDS, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type Layer, type BoxItem, type ConnectorItem, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp, type Status,
+  BoardModelError, MAX_ALT_LENGTH, addItem, cutText, anchorOf, beginCellEdit, beginTextEdit, cellsOf, deleteColumn, deleteItems, deleteRow, addLayer, bendsOf, changeLayer, connectorPoints, cropOf, deleteLayer, encodeInk, joinBends, groupItems, hasText, isEmoji, isWebAddress, joinCrop, lineOf, MAX_LINK_ABOUT, MAX_LINK_TITLE, MAX_MEDIA_NAME, picturesOf, layOutBoxes, insertColumn, insertRow, itemsFromJson, itemsToJson, joinShares, joinTags, movePatch, pasteItems, readItem, reorderItems, restoreItems, sideToward, ungroupItems,
+  taskLinks, tagsOf, updateItems, visibleName, withGroups, ELEMENTS_ROOT, LAYERS_ROOT, MAX_BENDS, MAX_DIAGRAM_NODES, MAX_MENTIONS, NOTES_ROOT, NO_PAINT, type Author, type BoardItem, type Layer, type BoxItem, type ConnectorItem, type Crop, type DepthMove, type ItemPatch, type NewItem, type Side, type Stamp, type Status,
 } from "board-model";
 import * as Y from "yjs";
 import { START_STATE, Store, type BoardState, type InkLook, type InkTool, type Tool } from "./board-state.ts";
@@ -26,6 +26,11 @@ import { DOC_SIZE, docItem, itemsFromText, notesFromText } from "./paste-text.ts
 import { DocSource } from "./doc-source.ts";
 import { docHeight } from "./doc-layout.ts";
 import { namedIn } from "./mentions.ts";
+import { cropPatch, SOUND_SIZE, WEB_PICTURE_SIZE, WEB_SIZE } from "./media-card.ts";
+import { NO_PICTURE } from "./board-pictures.ts";
+import type { Preview } from "./board-media.ts";
+import type { MediaFacts } from "./read-media.ts";
+import { playerOf } from "./known-players.ts";
 import { gridChoice } from "./grid-choice.ts";
 import { canBranch, openTextEditor, type CellStep, type TextEditor } from "./text-editor.ts";
 
@@ -51,6 +56,11 @@ interface Gesture {
   move(e: PointerEvent, world: Point): void;
   end?(): void;
 }
+
+/** The space between the pages of a file. */
+const PAGE_GAP = 40;
+/** A stretch would spoil these. */
+const keepsShape = (item: BoardItem): boolean => ["image", "stamp", "icon"].includes(item.kind) || (item.kind === "media" && item.type === "video");
 
 /** Screen pixels that a pointer may drift before a press becomes a drag. */
 const DRAG_START = 3;
@@ -135,7 +145,9 @@ export class BoardEditor {
   /** The id of this board, which a copy carries along. */
   board = "";
   /** Brings the pictures of a copy from the board that it came from (ADR-0139). */
-  onForeign: ((from: string, ids: readonly string[]) => Promise<void>) | null = null;
+  onForeign: ((from: string, ids: readonly string[], media: readonly string[]) => Promise<void>) | null = null;
+  /** Asks the server what a new web link shows (ADR-0153). */
+  onWebLink: ((id: string, url: string) => void) | null = null;
   /** The members whom a text can name, or null without a sign-in (ADR-0148). */
   members: (() => Promise<readonly Author[]>) | null = null;
   /** The address of one object, or null for a guest. */
@@ -279,6 +291,17 @@ export class BoardEditor {
     if (!this.readOnly || !rows) this.state.set({ rows });
   }
 
+  /** Asks the person which pages of a PDF file go on the board (ADR-0153). */
+  showPdf(pdf: File | null): void {
+    if (!this.readOnly || !pdf) this.state.set({ pdf });
+  }
+
+  /** Plays an object beside the board, or stops. */
+  play(playing: string | null): void {
+    this.state.set({ playing });
+    if (!playing) this.focus();
+  }
+
   /** Opens a bar, or closes the open one and gives the board the keyboard back. */
   showPanel(panel: BoardState["panel"]): void {
     this.state.set({ panel });
@@ -396,6 +419,11 @@ export class BoardEditor {
   /** Nobody signs a note during private writing (ADR-0117). */
   private get signature(): string {
     return this.author ? "" : visibleName(this.writer);
+  }
+
+  /** The name of a new voice note. */
+  get voiceName(): string {
+    return this.signature ? `Voice note by ${this.signature}` : "Voice note";
   }
 
   /** Adds a tag to the selected notes and tasks, or takes it off. */
@@ -673,7 +701,7 @@ export class BoardEditor {
       const sides = sidesOf(item);
       // A picture and a stamp keep their shape. A text block takes its height from its words.
       const scale = Math.max((item.w + dw) / item.w, sides[0] / item.w) * Math.max((item.h + dh) / item.h, sides[0] / item.h);
-      if (item.kind === "image" || item.kind === "stamp" || item.kind === "icon") return [item.id, { w: clamp(item.w * scale, sides), h: clamp(item.h * scale, sides) }];
+      if (keepsShape(item)) return [item.id, { w: clamp(item.w * scale, sides), h: clamp(item.h * scale, sides) }];
       return [item.id, { w: clamp(item.w + dw, sides), ...(item.kind === "text" ? {} : { h: clamp(item.h + dh, sides) }) }];
     });
     this.step(() => {
@@ -707,14 +735,70 @@ export class BoardEditor {
 
   /** Adds a picture in the middle of the view, or around a place, at a size that leaves the board in sight. */
   insertPicture(picture: { id: string; w: number; h: number }, shift = 0, at = this.viewMiddle()): void {
-    const { w, h } = this.view;
-    const scale = Math.min(1 / this.surface.camera.zoom, (w * 0.6) / picture.w, (h * 0.6) / picture.h);
-    const size = { w: clamp(picture.w * scale, ELEMENT_SIDES), h: clamp(picture.h * scale, ELEMENT_SIDES) };
+    this.placeBox({ kind: "image", picture: picture.id }, this.sizeInView(picture), shift, at);
+  }
+
+  private sizeInView({ w, h }: { w: number; h: number }): { w: number; h: number } {
+    const { view } = this;
+    const scale = Math.min(1 / this.surface.camera.zoom, (view.w * 0.6) / w, (view.h * 0.6) / h);
+    return { w: clamp(w * scale, ELEMENT_SIDES), h: clamp(h * scale, ELEMENT_SIDES) };
+  }
+
+  /** Adds one object around a place, and selects it. */
+  private placeBox(item: ItemPatch & { kind: "image" | "media" | "web" }, { w, h }: { w: number; h: number }, shift: number, at: Point): string {
+    let id = "";
     this.step(() => {
-      const id = addItem(this.doc, { kind: "image", picture: picture.id, x: at.x - size.w / 2 + shift, y: at.y - size.h / 2 + shift, ...size, by: this.author });
+      id = addItem(this.doc, { ...item, x: at.x - w / 2 + shift, y: at.y - h / 2 + shift, w, h, by: this.author } as NewItem);
       this.setTool({ name: "select" });
       this.select([id]);
     });
+    return id;
+  }
+
+  /** Adds a video or a sound whose bytes are on the server. */
+  insertMedia({ type, seconds, w, h, ...rest }: MediaFacts & { file: string; name: string; coverId?: string }, shift = 0, at = this.viewMiddle()): void {
+    const size = type === "video" ? this.sizeInView({ w, h }) : SOUND_SIZE;
+    this.placeBox({ kind: "media", file: rest.file, type, name: lineOf(rest.name, MAX_MEDIA_NAME), seconds, cover: rest.coverId ?? "" }, size, shift, at);
+  }
+
+  /** Adds a card for a web address. False when the words are no address. */
+  insertWebLink(address: string, at = this.viewMiddle()): boolean {
+    const url = address.trim();
+    if (!isWebAddress(url) || this.readOnly) return false;
+    const id = this.placeBox({ kind: "web", url }, WEB_SIZE, 0, at);
+    this.onWebLink?.(id, url);
+    return true;
+  }
+
+  /** Writes on a card what the server found. An undo takes the card as a whole, so this is no step of its own. */
+  fillWebLink(id: string, { title, about, site, cover }: Preview): void {
+    const item = this.surface.items.find((entry) => entry.id === id);
+    if (this.closed || this.readOnly || item?.kind !== "web" || item.locked) return;
+    // A card that a person sized keeps its size.
+    const grow = cover && item.w === WEB_SIZE.w && item.h === WEB_SIZE.h ? WEB_PICTURE_SIZE : {};
+    const patch = { title: lineOf(title, MAX_LINK_TITLE), about: lineOf(about, MAX_LINK_ABOUT), site: lineOf(site, MAX_LINK_TITLE), cover, ...grow };
+    tryWrite(() => this.doc.transact(() => updateItems(this.doc, new Map([[id, patch]])), "web-link"));
+  }
+
+  /** Adds the pages of a PDF file in rows, as one step to undo. */
+  insertPages(name: string, pages: readonly { id: string; w: number; h: number; page: number }[]): void {
+    const columns = Math.ceil(Math.sqrt(pages.length));
+    const width = 480;
+    const tallest = Math.max(...pages.map(({ w, h }) => (width * h) / w));
+    this.insertTemplate(pages.map(({ id, w, h, page }, i): BoardItem => ({
+      id: `page${i}`, kind: "image", picture: id, alt: cutText(`${name}, page ${page}`, MAX_ALT_LENGTH), crop: "", corners: "square", link: "", z: i, group: "", locked: false, by: "", layer: "", named: "",
+      x: (i % columns) * (width + PAGE_GAP), y: Math.floor(i / columns) * (tallest + PAGE_GAP), w: width, h: clamp((width * h) / w, ELEMENT_SIDES),
+    })), undefined, this.author);
+  }
+
+  /** Shows a part of a picture, with other corners if need be (ADR-0153). */
+  crop(id: string, crop: Crop, corners: "square" | "round" | "circle"): void {
+    const item = this.surface.items.find((entry) => entry.id === id);
+    if (item?.kind !== "image" || item.locked) return;
+    // The box follows the steps that the picture stores, so the whole picture comes back at its old size.
+    const text = joinCrop(crop);
+    const box = cropPatch(item, cropOf(text));
+    this.change(new Map([[id, { x: box.x, y: box.y, w: clamp(box.w, ELEMENT_SIDES), h: clamp(box.h, ELEMENT_SIDES), crop: text, corners }]]));
   }
 
   /** Adds a document from a file, as a picture goes in. */
@@ -1034,12 +1118,14 @@ export class BoardEditor {
     const copied = copiedItems(data.getData("text/html"));
     if (copied?.items.length) {
       const { items, from } = copied;
-      const ids = items.flatMap((item) => (item.kind === "image" ? [item.picture] : []));
+      const ids = items.flatMap(picturesOf);
+      const media = items.flatMap((item) => (item.kind === "media" && item.file !== NO_PICTURE ? [item.file] : []));
       // Another board holds its own pictures. They come first, so the others on this board never miss them.
-      if (from && from !== this.board && ids.length && this.onForeign) void this.onForeign(from, ids).then(() => this.pasteCopied(items));
+      if (from && from !== this.board && ids.length + media.length && this.onForeign) void this.onForeign(from, ids, media).then(() => this.pasteCopied(items));
       else this.pasteCopied(items);
       return true;
     }
+    if (this.insertWebLink(data.getData("text/plain"))) return true;
     const added = itemsFromText(data.getData("text/plain")).map((item) => (item.kind === "note" ? { ...item, author: this.signature } : item));
     this.insert(added);
     return added.length > 0;
@@ -1083,7 +1169,15 @@ export class BoardEditor {
       this.select([id]);
       return this.state.set({ doc: id });
     }
+    if (item?.kind === "media" || item?.kind === "web") {
+      this.select([id]);
+      return this.openMedia(item);
+    }
     if (this.readOnly || !item || item.locked) return;
+    if (item.kind === "image") {
+      this.select([id]);
+      return this.showDialog("crop");
+    }
     if (item.kind === "table") return this.openCell(item, this.state.get().cell ?? { row: 0, column: 0 });
     if (!hasText(item)) return;
     this.undoer.stopCapturing();
@@ -1094,6 +1188,12 @@ export class BoardEditor {
     }, undefined, this.members ?? undefined);
     this.surface.coverText(item.kind === "note" ? null : id);
     this.refresh();
+  }
+
+  /** Plays what the page can play, and opens any other web page in a window of its own. */
+  openMedia(item: BoardItem): void {
+    if (item.kind === "media" ? item.file !== NO_PICTURE : item.kind === "web" && playerOf(item.url)) return this.play(item.id);
+    if (item.kind === "web" && item.url) window.open(item.url, "_blank", "noopener,noreferrer");
   }
 
   /** Opens one cell of a table. */
@@ -1485,7 +1585,7 @@ export class BoardEditor {
     // An edge keeps to the grid as a whole object does.
     const grow = (edge: number, by: number, { ctrlKey, metaKey }: PointerEvent) => (ctrlKey || metaKey ? by : gridChoice().place(edge + by) - edge);
     const move = (event: PointerEvent, world: Point) => {
-      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "image")) || (corner && movers.some((item) => ["text", "stamp", "icon"].includes(item.kind)));
+      const whole = event.shiftKey || (corner && movers.some((item) => item.kind === "text" || keepsShape(item)));
       const to = resizeBox(from, handle, grow(handle.includes("w") ? from.x : from.x + from.w, world.x - start.x, event), grow(handle.includes("n") ? from.y : from.y + from.h, world.y - start.y, event), Math.min(min, from.w), whole);
       const patches = movers.map((item): [string, ItemPatch] => {
         const next = scaleBox(item, from, to);

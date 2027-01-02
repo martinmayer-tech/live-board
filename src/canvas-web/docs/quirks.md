@@ -48,3 +48,5 @@ summary: "Behaviour that differs from what a reader might expect from the code."
 - The LiveKit chunk is larger than the common chunk limit. `bundle-report.ts` gives that one file its own limit.
 - The page needs a browser that knows `light-dark()`, from 2024 or later. The build must not rewrite it, because a rewrite gives the board the colours of the dark page (ADR-0140).
 - The dev server has no service worker. Use `vite preview` to try the page without a network.
+- The PDF reader uses its legacy build, since browsers from 2024 lack parts of the newest JavaScript. It draws without WebAssembly, because the policy allows none (ADR-0153).
+- The reader of PDF files needs the network the first time in each release. The offline copy leaves its files out.

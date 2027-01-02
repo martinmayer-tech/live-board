@@ -155,6 +155,37 @@ One row per picture of a board (ADR-0120).
 **Indexes:**
 - Primary key on `(board, id)`.
 
+### Table `board_media`
+
+One row per video or sound file of a board (ADR-0153).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board | text | no | none | a board name `board:{id}`, primary key with `id` |
+| id | text | no | none | 43 random characters that the page picks |
+| size | integer | no | none | at most 50 MiB |
+| type | text | yes | none | the type that the first part shows |
+| author_id | text | no | none | the account or the guest who adds the file |
+| done | boolean | no | `false` | true once every part is there |
+| created_at | timestamptz | no | `now()` | none |
+
+**Indexes:**
+- Primary key on `(board, id)`.
+- `board_media_open` on `created_at`, for rows that aren't done.
+
+### Table `board_media_parts`
+
+The bytes of each file, in parts of 2 MiB (ADR-0153).
+
+| Column | Type | Nullable | Default | Constraints |
+|--------|------|----------|---------|------------|
+| board, id | text | no | none | a row of `board_media`, which takes its parts along when it goes |
+| part | integer | no | none | from 0 |
+| bytes | bytea | no | none | at most 2 MiB |
+
+**Indexes:**
+- Primary key on `(board, id, part)`.
+
 ### Table `board_versions`
 
 One row per older state of a board (ADR-0133).
@@ -353,7 +384,8 @@ The person who deleted the board brings it back from their bin, while `purged_at
 - A board has one owner at most. The first signed-in person to open a board with no member becomes its owner.
 - An account owns at most 200 boards. A board holds at most 100 members and 20 open invites.
 - An invite admits one person, then the server deletes it. A removal deletes every open invite of the board.
-- The pictures of one board weigh at most 200 MiB.
+- The pictures of one board weigh at most 200 MiB, and its media files at most 500 MiB.
+- A media file whose parts didn't all come goes after 24 hours.
 - A store copies the row that it replaces to `board_versions`, unless the board has an automatic version from the last 5 minutes.
 - A board holds at most 32 automatic versions and 30 named ones.
 - A board holds at most 20 walks. Only the author gives a walk its sound, and only once.
@@ -364,7 +396,7 @@ The person who deleted the board brings it back from their bin, while `purged_at
 - An account owns at most 20 spaces. A space holds at most 200 people, 200 boards, and 20 open invites.
 - Nobody owns a board through a space.
 - Nobody opens or joins a board with a row in `board_deletions`. The row stays for good, unless the board comes back within 30 days.
-- A server erases the state, the archive, the pictures, the versions, and the walks of a board 30 days after its deletion.
+- A server erases the state, the archive, the pictures, the media files, the versions, and the walks of a board 30 days after its deletion.
 
 ## Migration History
 
@@ -385,3 +417,4 @@ The person who deleted the board brings it back from their bin, while `purged_at
 | M-013 | 0.13.0 | Create `board_walks` (migration `0012`) | applied | no |
 | M-014 | 0.14.0 | Create `spaces`, `space_members`, `space_invites`, `space_boards`, `board_stars`, and the view `board_access`. Add the digest to `board_documents`, and the people to `board_deletions` (migration `0013`) | applied | no |
 | M-015 | 0.15.0 | Create `mail_people`, `board_followers`, and `board_activity`. Add `mailed_at` and three kinds to `board_notices` (migration `0014`) | applied | no |
+| M-016 | 0.16.0 | Create `board_media` and `board_media_parts` (migration `0015`) | applied | no |

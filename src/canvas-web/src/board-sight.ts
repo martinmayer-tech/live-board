@@ -25,13 +25,13 @@ function spillOf(item: BoardItem): number {
   const line = "strokeWidth" in item ? item.strokeWidth * 6 : 0;
   // A note cuts its text, and nothing else does.
   if (item.kind === "note" || item.kind === "card" || item.kind === "doc" || item.kind === "ink" || item.kind === "stamp") return EDGE + line;
-  if (item.kind === "image" || item.kind === "icon") return EDGE;
+  if (["image", "icon", "web", "media"].includes(item.kind)) return EDGE;
   if (item.kind === "frame") return EDGE + item.text.length * FRAME_TITLE.fontSize;
   // An agent may give a table less height than its words need.
   if (item.kind === "table") return EDGE + mostTextHeight(item.cells.replaceAll("\t", "\n"), item.fontSize, item.w / 20);
   // Long lines of code break, and an agent may give a block less height than they need.
   if (item.kind === "code") return EDGE + mostTextHeight(item.text.replaceAll("\t", "  "), item.fontSize, item.w / 2) * 1.5;
-  if (!item.text) return EDGE + line;
+  if (!("text" in item) || !item.text) return EDGE + line;
   const width = item.kind === "connector" ? LABEL_WIDTH : item.w;
   return EDGE + line + width + mostTextHeight(item.text, item.fontSize, width - 2 * LABEL_PADDING);
 }

@@ -1,3 +1,4 @@
+import { addMedia, mediaFiles } from "./add-media.ts";
 import type { BoardEditor } from "./board-editor.ts";
 import type { BoardPictures } from "./board-pictures.ts";
 import type { Point } from "./camera.ts";
@@ -26,14 +27,16 @@ export const docFiles = (files: Iterable<File>): File[] => [...files].filter(({ 
 /** The files of rows among some files. */
 export const rowFiles = (files: Iterable<File>): File[] => [...files].filter(({ name, type }) => /\.(csv|tsv)$/i.test(name) || type === "text/csv");
 
+export const pdfFiles = (files: Iterable<File>): File[] => [...files].filter(({ name, type }) => type === "application/pdf" || /\.pdf$/i.test(name));
+
 /** Every file among some files that the board can take. */
 export const knownFiles = (files: Iterable<File>): File[] => {
   const all = [...files];
-  return [...new Set([...pictureFiles(all), ...docFiles(all), ...rowFiles(all), ...diagramFiles(all)])];
+  return [...new Set([...pictureFiles(all), ...docFiles(all), ...rowFiles(all), ...diagramFiles(all), ...mediaFiles(all), ...pdfFiles(all)])];
 };
 
-/** Puts pictures, documents, and diagrams on the board. A notice says what the page can't read, and that a document past the limit loses its end. */
-export async function addFiles(files: readonly File[], pictures: Pick<BoardPictures, "add" | "tell">, editor: Pick<BoardEditor, "insertPicture" | "insertDoc" | "insertTemplate" | "showRows">, at?: Point): Promise<void> {
+/** Puts files of every known kind on the board. A notice says what the page can't read, and that a document past the limit loses its end. */
+export async function addFiles(files: readonly File[], pictures: Pick<BoardPictures, "add" | "tell" | "media">, editor: Pick<BoardEditor, "insertPicture" | "insertDoc" | "insertTemplate" | "showRows" | "showPdf" | "insertMedia">, at?: Point): Promise<void> {
   let shift = 0;
   for (const file of docFiles(files)) {
     const text = (await file.text()).replace(/^\ufeff/, "");
@@ -48,6 +51,8 @@ export async function addFiles(files: readonly File[], pictures: Pick<BoardPictu
     if (rows.length) editor.showRows({ name: sheet.name, rows });
     else pictures.tell(`${sheet.name} didn't open: ${sheet.size > MAX_CSV_TEXT ? "it is over 5 MB" : "it holds no rows"}.`);
   }
+  const [pdf] = pdfFiles(files);
+  if (pdf) editor.showPdf(pdf);
   const diagrams = diagramFiles(files);
   for (const file of diagrams) {
     const read = await readDiagramFile(file);
@@ -55,6 +60,8 @@ export async function addFiles(files: readonly File[], pictures: Pick<BoardPictu
     else editor.insertTemplate(read.items, at);
   }
   await addPictures(pictureFiles(files).filter((file) => !diagrams.includes(file)), pictures, editor, at);
+  let moved = 0;
+  for (const file of mediaFiles(files)) if (await addMedia(file, pictures, editor, moved, at)) moved += STEP;
 }
 
 /** Takes the pictures, documents, and diagrams that a person drops on the board. Returns a remover. */

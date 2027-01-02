@@ -304,6 +304,8 @@ export class BoardSession {
     const { round, nameless } = this.state.get();
     if (!isPrivate(item, round, this.author)) return nameless && item.kind === "note" && item.author ? { ...item, author: "" } : item;
     if (item.kind === "image") return { ...item, picture: NO_PICTURE, alt: HIDDEN_TEXT, locked: true };
+    if (item.kind === "web") return { ...item, url: "", title: HIDDEN_TEXT, about: "", site: "", cover: "", locked: true };
+    if (item.kind === "media") return { ...item, file: NO_PICTURE, name: HIDDEN_TEXT, seconds: 0, cover: "", locked: true };
     if (item.kind === "table") return { ...item, cells: joinCells(cellsOf(item.cells).map((row) => row.map(() => ""))), locked: true };
     if (item.kind === "card") return { ...item, text: HIDDEN_TEXT, person: "", due: "", start: "", effort: 0, tags: "", steps: "", status: "todo", locked: true };
     if (!("text" in item) || item.text.trim() === "") return item.kind === "note" && item.tags ? { ...item, tags: "" } : item;

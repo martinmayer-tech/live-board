@@ -1,4 +1,5 @@
 import { apiBaseFrom } from "./agent-tokens.ts";
+import { PLAYER_ORIGINS, playersOn } from "./known-players.ts";
 
 /** Build-time settings the policy depends on (ADR-0017). */
 export interface PolicyInput {
@@ -11,6 +12,9 @@ export interface PolicyInput {
   /** `VITE_LIVEKIT_URL`. The page learns this address at run time, but the policy needs it at build time. */
   livekitUrl?: string;
 }
+
+/** `VITE_PLAYERS`. With `off`, the page shows no player of another site (ADR-0153). */
+export type PlayerSetting = string | undefined;
 
 /** The sync fallback in `sync.ts` is `ws://{host}:1234`, so any host on that port. The token panel calls it over HTTP (ADR-0061). */
 const SYNC_FALLBACK = ["ws://*:1234", "wss://*:1234", "http://*:1234", "https://*:1234"];
@@ -36,21 +40,24 @@ export function requireTls(input: PolicyInput): void {
  * Returns the Content-Security-Policy for the built page.
  * Scripts and styles come from the page's own origin only, and no source may use eval.
  */
-export function contentSecurityPolicy({ syncUrl, oidcAuthority, proximityUrl, livekitUrl }: PolicyInput): string {
+export function contentSecurityPolicy({ syncUrl, oidcAuthority, proximityUrl, livekitUrl }: PolicyInput, players?: PlayerSetting): string {
   const sync = syncUrl ? [new URL(syncUrl).origin, apiBaseFrom(syncUrl)] : SYNC_FALLBACK;
   const signIn = oidcAuthority ? [new URL(oidcAuthority).origin] : [];
   // LiveKit's client also asks over HTTP why a connection failed.
   const voice = [...(proximityUrl ? [socketOrigin(proximityUrl)] : []), ...(livekitUrl ? [socketOrigin(livekitUrl), apiBaseFrom(socketOrigin(livekitUrl))] : [])];
+  const frames = [...(signIn.length ? ["'self'", ...signIn] : []), ...(playersOn(players) ? PLAYER_ORIGINS : [])];
   const policy: [string, string[]][] = [
     ["default-src", ["'self'"]],
     ["script-src", ["'self'"]],
     ["style-src", ["'self'"]],
     // The player shows pictures that the page fetched itself (ADR-0120).
     ["img-src", ["'self'", "blob:"]],
+    // A video or a sound plays from bytes that the page fetched itself (ADR-0153).
+    ["media-src", ["'self'", "blob:"]],
     ["worker-src", ["'self'"]],
     ["connect-src", ["'self'", ...sync, ...signIn, ...voice]],
     // Silent renewal ends its iframe on the page's own origin (ADR-0050).
-    ["frame-src", signIn.length ? ["'self'", ...signIn] : ["'none'"]],
+    ["frame-src", frames.length ? frames : ["'none'"]],
     ["form-action", ["'self'", ...signIn]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],

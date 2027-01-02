@@ -32,6 +32,12 @@ OPEN_SIGN_UP=false
 # Other sites that may show a board inside their pages, such as https://wiki.example.com. Put spaces between them. Empty means none.
 EMBED_ORIGINS=
 
+# With on, the server reads the title and the picture of each page that a person links to. With off, a card shows the address alone.
+LINK_PREVIEWS=on
+
+# With on, people play YouTube, Vimeo, Loom, and Spotify beside the board. With off, each link opens in a window of its own.
+WEB_PLAYERS=on
+
 # Random secrets. The first start stores them, so a later change here breaks the stack.
 POSTGRES_PASSWORD=$(secret)
 BOARDS_DB_PASSWORD=$(secret)

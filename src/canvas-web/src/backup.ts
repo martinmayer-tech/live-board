@@ -1,6 +1,7 @@
-import { itemsFromJson } from "board-model";
+import { itemsFromJson, picturesOf, type BoardItem } from "board-model";
 import { createApiCall, TokenApiError, type FetchFn } from "./agent-tokens.ts";
-import { dataAddress } from "./board-export.ts";
+import { dataAddress, mediaBytes } from "./board-export.ts";
+import { BoardMedia } from "./board-media.ts";
 import { boardLabel, type BoardEntry } from "./board-list.ts";
 import { NO_PICTURE } from "./board-pictures.ts";
 import { openZip, ZipWriter } from "./unpack.ts";
@@ -52,15 +53,17 @@ export async function saveBackup(boards: readonly BoardEntry[], base: string, to
   let saved = 0;
   for (const [at, board] of boards.entries()) {
     try {
-      const contents = (await (await read(`${board.id}/file`)).json()) as { items: { kind?: unknown; picture?: unknown }[] };
-      const ids = new Set(contents.items.flatMap(({ kind, picture }) => (kind === "image" && typeof picture === "string" && picture !== NO_PICTURE ? [picture] : [])));
+      const contents = (await (await read(`${board.id}/file`)).json()) as { items: BoardItem[] };
+      const ids = new Set(contents.items.flatMap(picturesOf).filter((id) => id !== NO_PICTURE));
       const pictures: Record<string, string> = {};
       for (const id of ids) {
         // A board file without one picture is better than none.
         const found = await read(`${board.id}/pictures/${id}`).catch(() => undefined);
         if (found) pictures[id] = await dataAddress(await found.blob());
       }
-      await zip.add(fileName(at, boardLabel(board)), JSON.stringify({ ...contents, pictures }));
+      const files = new BoardMedia("", () => Promise.resolve({}), (url) => read(`${board.id}${url}`));
+      const { media } = await mediaBytes(contents.items, (id) => files.blobOf(id));
+      await zip.add(fileName(at, boardLabel(board)), JSON.stringify({ ...contents, pictures, media }));
       saved++;
     } catch (error) {
       if (signal?.aborted) throw error;

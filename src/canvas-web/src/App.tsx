@@ -60,6 +60,9 @@ import type { Stage } from "./Player.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { Palette } from "./Palette.tsx";
 import { RowsDialog } from "./RowsDialog.tsx";
+import { CropDialog } from "./CropDialog.tsx";
+import { PdfDialog } from "./PdfDialog.tsx";
+import { MediaPanel } from "./MediaPanel.tsx";
 import { saveBackup } from "./backup.ts";
 import type { Command } from "./commands.ts";
 import { centreOf, unionOf } from "./geometry.ts";
@@ -171,7 +174,12 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
       const { editor } = created;
       editor.onPick = session.vote;
       editor.board = boardIdOf(boardName);
-      editor.onForeign = (from, ids) => pictures.bring(from, ids);
+      editor.onForeign = async (from, ids, media) => {
+        await pictures.bring(from, ids);
+        const missed = await pictures.media.bring(from, media);
+        if (missed) pictures.tell(`${missed === 1 ? "One video or sound" : `${missed} videos or sounds`} didn't come along. Check that you can open the board that they are on.`);
+      };
+      editor.onWebLink = (id, url) => void pictures.media.preview(url).then((found) => found && editor.fillWebLink(id, found));
       session.onView = (seen) => created.follow(seen);
       session.onRoom = (id) => {
         const frame = session.item(id);
@@ -459,6 +467,9 @@ function Board({ sync, voice, reset, me, pictures, boardName, token, guestToken,
           <FindBar editor={tools.editor} />
           <Palette editor={tools.editor} more={commands} loadBoards={loadBoards} />
           <RowsDialog editor={tools.editor} />
+          {!viewOnly && <CropDialog editor={tools.editor} pictures={pictures} />}
+          {!viewOnly && <PdfDialog editor={tools.editor} pictures={pictures} />}
+          <MediaPanel editor={tools.editor} media={pictures.media} />
           <TalkBar editor={tools.editor} talk={tools.talk} />
           <PresentPanel editor={tools.editor} walks={tools.walks} />
           <LayersPanel editor={tools.editor} />

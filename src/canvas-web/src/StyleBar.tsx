@@ -14,6 +14,7 @@ import { TaskPanel } from "./TaskPanel.tsx";
 import { Swatches } from "./Swatches.tsx";
 import { ShapeChoices } from "./ShapeChoices.tsx";
 import { LANGUAGE_NAMES } from "./code-layout.ts";
+import { playerOf } from "./known-players.ts";
 
 interface ActionProps {
   icon: IconName;
@@ -281,17 +282,31 @@ function Bar({ editor, selected, selectionBox }: BarProps) {
           {!locked && <Action icon="tall" label="Show the whole text" testId="fit-doc" onClick={() => editor.fitDocs()} />}
         </>
       )}
+      {selected.length === 1 && selected[0] && <MediaActions item={selected[0]} editor={editor} locked={locked} />}
       <span className="bar-line" />
       <Action icon={locked ? "unlock" : "lock"} label={locked ? "Unlock" : "Lock"} testId="lock" onClick={() => editor.lock(!locked)} />
       {selected.length === 1 && selected[0] && editor.linkTo && <CopyLink link={editor.linkTo(selected[0].id)} />}
       <Action icon="copy" label="Duplicate (Ctrl+D)" testId="duplicate" onClick={() => editor.duplicate()} />
-      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0]?.kind === "image" ? "picture" : selected[0]?.kind === "card" ? "task" : selected[0]?.kind === "doc" ? "document" : selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
+      {!locked && <Action icon="trash" label={selected.length > 1 ? `Delete ${selected.length} items` : `Delete ${selected[0] && ({ image: "picture", card: "task", doc: "document", web: "web page", media: "file" } as Partial<Record<BoardItem["kind"], string>>)[selected[0].kind] || selected[0]?.kind}`} testId="note-delete" onClick={() => editor.deleteSelected()} />}
       {panel && (
         <div className="style-panel bar" data-testid={`panel-${panel}`}>
           <PanelBody panel={panel} items={selected} editor={editor} />
         </div>
       )}
     </div>
+  );
+}
+
+/** What a person can do with one picture, web page, video, or sound (ADR-0153). */
+function MediaActions({ item, editor, locked }: { item: BoardItem; editor: BoardEditor; locked: boolean }) {
+  if (item.kind === "image") return locked ? null : <Action icon="crop" label="Crop the picture" testId="crop" onClick={() => editor.showDialog("crop")} />;
+  const plays = item.kind === "media" || (item.kind === "web" && playerOf(item.url) !== undefined);
+  return (
+    <>
+      {plays && <Action icon="play" label="Play beside the board" testId="play-media" onClick={() => editor.openMedia(item)} />}
+      {item.kind === "web" && item.url && <a className="icon-button" data-testid="open-page" href={item.url} target="_blank" rel="noopener noreferrer" aria-label="Open the page" title={`Open ${item.url}`}><Icon name="web" size={18} /></a>}
+      {item.kind === "web" && !locked && <Action icon="history" label="Read the page again" testId="read-page" onClick={() => editor.onWebLink?.(item.id, item.url)} />}
+    </>
   );
 }
 

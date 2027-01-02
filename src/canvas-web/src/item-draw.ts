@@ -1,5 +1,5 @@
-import { CanvasTextMetrics, Container, Graphics, GraphicsPath, Sprite, Text, TextStyle, type TextStyleOptions, type Texture } from "pixi.js";
-import { NO_PAINT, connectorPoints, middleOf, type BoardItem, type ConnectorItem, type ElementOf, type NoteItem } from "board-model";
+import { CanvasTextMetrics, Container, Graphics, GraphicsPath, Rectangle, Sprite, Text, TextStyle, Texture, type TextStyleOptions } from "pixi.js";
+import { NO_PAINT, connectorPoints, cropOf, middleOf, type BoardItem, type ConnectorItem, type Crop, type ElementOf, type NoteItem } from "board-model";
 import { NOTE_PADDING } from "./board-input.ts";
 import { mostTextHeight } from "./board-sight.ts";
 import { LABEL_WIDTH, connectorDrawing } from "./connector-line.ts";
@@ -15,6 +15,8 @@ import { CARD_EDGE, LATE_COLOUR, cardFoot, type CardItem, CHIP_ALPHA } from "./c
 import { CELL_PADDING, HEAD_ALPHA, cellFrame, tableLayout, type TableItem } from "./table-layout.ts";
 import { CHIP_PADDING, FOOT_COLOUR, FOOT_SIZE, noteFoot, type NoteFoot } from "./note-foot.ts";
 import { FONT, FRAME_TITLE_COLOUR, LABEL_PADDING, LINE_HEIGHT, measureText, wrapText } from "./item-text.ts";
+import { cornersOf, fillPart, mediaCard, webCard, MEDIA_RADIUS, type MediaCard } from "./media-card.ts";
+import { playerOf } from "./known-players.ts";
 import { FRAME_TITLE, labelRoom, type FrameItem } from "./item-shape.ts";
 import { dashes, shapeDetails, shapeOutline } from "./shape-path.ts";
 
@@ -43,6 +45,8 @@ export function drawItem(item: BoardItem, resolution: number, pictureOf: Picture
   else if (item.kind === "code") container.addChild(...drawCode(item, resolution));
   else if (item.kind === "doc") container.addChild(...drawDoc(item, resolution));
   else if (item.kind === "icon") container.addChild(drawIcon(item));
+  else if (item.kind === "web") container.addChild(...drawMedia(item, webCard(item, measureText, playerOf(item.url) !== undefined), resolution, pictureOf));
+  else if (item.kind === "media") container.addChild(...drawMedia(item, mediaCard(item, measureText), resolution, pictureOf));
   else container.addChild(new Graphics(), drawLabel(item, resolution, false));
   if ("link" in item && item.link) container.addChild(new Graphics().circle(item.w, 0, 8).fill(LINK_COLOUR).stroke({ width: 1.5, color: 0xffffff }).poly([item.w - 3, 3, item.w + 3, -3, item.w - 1.5, -3, item.w + 3, -3, item.w + 3, 1.5], false).stroke({ width: 1.5, color: 0xffffff }));
   return container;
@@ -124,7 +128,49 @@ function drawPicture(item: ElementOf<"image">, resolution: number, texture: Text
   const label = { ...item, text: texture ? "" : item.alt || "Picture", textColour: "#5b616b", fontSize: 14, align: "center", bold: false } as const;
   const body = new Graphics();
   if (!texture) return [body.rect(0, 0, item.w, item.h).fill(0xe6e6e1), drawLabel(label, resolution, true)];
-  return [body, drawLabel(label, resolution, true), new Sprite({ texture, width: item.w, height: item.h })];
+  const all = [body, drawLabel(label, resolution, true), partSprite(texture, cropOf(item.crop), { x: 0, y: 0, w: item.w, h: item.h })];
+  const round = cornersOf(item);
+  if (!round) return all;
+  const mask = item.corners === "circle" ? new Graphics().ellipse(item.w / 2, item.h / 2, round.rx, round.ry) : new Graphics().roundRect(0, 0, item.w, item.h, round.rx);
+  return [...all, covering(all[2] as Sprite, mask.fill(0xffffff))];
+}
+
+const covering = (sprite: Sprite, mask: Graphics): Graphics => {
+  sprite.mask = mask;
+  return mask;
+};
+
+/** A part of a picture in a box. */
+function partSprite(texture: Texture, part: Crop, box: { x: number; y: number; w: number; h: number }): Sprite {
+  const place = { x: box.x, y: box.y, width: box.w, height: box.h };
+  if (part.w === 1 && part.h === 1) return new Sprite({ texture, ...place });
+  const { width, height } = texture.source;
+  const cut = new Texture({ source: texture.source, frame: new Rectangle(part.x * width, part.y * height, part.w * width, part.h * height) });
+  const sprite = new Sprite({ texture: cut, ...place });
+  // The cut goes with its sprite, and the picture itself stays for the next drawing.
+  sprite.once("destroyed", () => cut.destroy(false));
+  return sprite;
+}
+
+/** Draws a web link, a video, or a sound. */
+function drawMedia(item: { w: number; h: number; cover: string }, card: MediaCard, resolution: number, pictureOf: PictureOf): Container[] {
+  const { cover, strip, texts, play } = card;
+  const body = new Graphics().roundRect(0, 0, item.w, item.h, MEDIA_RADIUS).fill(card.ground).stroke({ width: 1, color: 0x1a1a1a, alpha: 0.25, alignment: 1 });
+  const over = new Graphics();
+  if (strip) over.rect(strip.x, strip.y, strip.w, strip.h).fill({ color: 0x000000, alpha: 0.6 });
+  if (play) {
+    const { x, y, r } = play;
+    over.circle(x, y, r).fill({ color: 0x1f2328, alpha: 0.8 }).stroke({ width: Math.max(1, r / 14), color: 0xffffff });
+    over.poly([x - r * 0.3, y - r * 0.45, x + r * 0.5, y, x - r * 0.3, y + r * 0.45]).fill(0xffffff);
+  }
+  const words = texts.map(({ text, x, y, size, bold, colour }) => new Text({ text, style: { fontSize: size, fontFamily: FONT, fontWeight: bold ? "700" : "400", fill: colour }, x, y, resolution }));
+  const texture = cover && item.cover ? pictureOf(item.cover) : undefined;
+  if (!cover || !texture) return [body, new TextStack(words, over)];
+  const sprite = partSprite(texture, fillPart({ w: texture.source.width, h: texture.source.height }, cover), cover);
+  const mask = covering(sprite, new Graphics().roundRect(0, 0, item.w, item.h, MEDIA_RADIUS).fill(0xffffff));
+  const ground = new Container();
+  ground.addChild(body, sprite, mask);
+  return [ground, new TextStack(words, over)];
 }
 
 function drawFrame(item: FrameItem, resolution: number): Container[] {

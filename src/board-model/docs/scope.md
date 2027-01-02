@@ -45,6 +45,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Tasks with steps, effort, and an order from connectors (0000166).
 - Bends, jumps, lanes, layers, and readers for Mermaid and PlantUML (0000167).
 - A reader and a writer of CSV (0000168).
+- Web pages, videos, sounds, and the crop of a picture (0000169).
 
 ## Deferred
 

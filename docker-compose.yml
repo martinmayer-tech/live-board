@@ -89,6 +89,8 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       PAGE_URL: http://localhost:5173
       API_URL: http://localhost:1234
+      # With off, the server reads no page behind a web link (ADR-0153).
+      LINK_PREVIEWS: ${LINK_PREVIEWS:-on}
       # Gets a space ticket for a member of a board, and ends the voice of a removed one (ADR-0103).
       PROXIMITY_URL: http://proximity-server:1300
       PROXIMITY_CLIENT_ID: live-board-backend
@@ -185,6 +187,8 @@ services:
         VITE_SYNC_URL: ${VITE_SYNC_URL:-ws://localhost:1234}
         # The sites that may show a board inside their pages (ADR-0143). Empty means none.
         VITE_EMBED_ORIGINS: ${VITE_EMBED_ORIGINS:-}
+        # With off, no video or sound of another site plays beside the board (ADR-0153).
+        VITE_PLAYERS: ${WEB_PLAYERS:-on}
     # Read-only root, no capabilities, and no privilege gain. Only /tmp stays writable (ADR-0086).
     read_only: true
     cap_drop: [ALL]

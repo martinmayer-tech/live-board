@@ -8,11 +8,11 @@ function frameSources(policy: string): string[] {
 
 describe("req-001-frame-self: silent renewal can finish on the page's own origin", () => {
   it("AC-1: sign-in allows own frames", () => {
-    const policy = contentSecurityPolicy({ syncUrl: "wss://sync.example.com", oidcAuthority: "https://id.example.com/realms/board" });
+    const policy = contentSecurityPolicy({ syncUrl: "wss://sync.example.com", oidcAuthority: "https://id.example.com/realms/board" }, "off");
     expect(frameSources(policy)).toEqual(["'self'", "https://id.example.com"]);
   });
 
   it("AC-2: no sign-in, no frames", () => {
-    expect(frameSources(contentSecurityPolicy({ syncUrl: "wss://sync.example.com" }))).toEqual(["'none'"]);
+    expect(frameSources(contentSecurityPolicy({ syncUrl: "wss://sync.example.com" }, "off"))).toEqual(["'none'"]);
   });
 });

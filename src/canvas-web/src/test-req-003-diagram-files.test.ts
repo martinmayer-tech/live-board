@@ -250,7 +250,7 @@ describe("req-003-diagram-files: what the page can't read", () => {
 
   it("AC-4: a file that doesn't open leaves a notice, and the next one still lands where a person dropped it", async () => {
     const pictures = { tell: vi.fn(), add: vi.fn() } as unknown as BoardPictures & { tell: ReturnType<typeof vi.fn> };
-    const editor = { insertPicture: vi.fn(), insertDoc: vi.fn(), insertTemplate: vi.fn(), showRows: vi.fn() };
+    const editor = { insertPicture: vi.fn(), insertDoc: vi.fn(), insertTemplate: vi.fn(), showRows: vi.fn(), showPdf: vi.fn(), insertMedia: vi.fn() };
     await addFiles([new File(["?"], "bad.mmd"), new File(["a --> b"], "good.mmd")], pictures, editor, { x: 5, y: 6 });
     expect(pictures.tell.mock.calls).toEqual([["bad.mmd didn't open: line 1 is not a box or a link."]]);
     expect(editor.insertTemplate.mock.calls).toEqual([[expect.arrayContaining([expect.objectContaining({ kind: "connector" })]), { x: 5, y: 6 }]]);
