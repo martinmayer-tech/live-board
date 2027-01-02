@@ -6,7 +6,7 @@ summary: "The unit test count and what the suite covers for board-model."
 
 ## Mutation score
 
-`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. The App CI `mutation` job runs it on each pull request.
+`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. App CI runs it on each pull request, in three `mutation-model-part` jobs. The job `mutation-model-score` gives one score for all of them (ADR-0126).
 
 | Measured on 2026-12-28 | Break threshold |
 |------------------------|-----------------|

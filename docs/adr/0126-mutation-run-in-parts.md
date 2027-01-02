@@ -23,6 +23,10 @@ ADR-0082 gives each mutation job 30 minutes. The run of `canvas-web` reached the
 - It also fails when a report is missing, empty, unfinished, or holds a file of another part.
 - `pnpm run mutation` still runs the whole package on one machine.
 
+### Later change
+
+On 2027-01-02, one part of `canvas-web` reached the limit again, and `board-model` took 28 minutes. App CI now runs six parts of `canvas-web` and three of `board-model`. The jobs `mutation-model-part` and `mutation-model-score` hold the second package. The floors stay the same.
+
 ## Alternatives Considered
 
 | Alternative | Pros | Cons | Why Rejected |

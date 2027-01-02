@@ -6,7 +6,7 @@ summary: "Unit and end-to-end test counts, the commands that produce them, and t
 
 ## Mutation score
 
-`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. App CI runs it on each pull request, in three `mutation-part` jobs. The job `mutation-score` gives one score for all of them (ADR-0126).
+`pnpm run mutation` runs Stryker on `src/` (ADR-0082). It fails below the break threshold. App CI runs it on each pull request, in six `mutation-part` jobs. The job `mutation-score` gives one score for all of them (ADR-0126).
 
 | Measured on 2026-12-31 | Break threshold |
 |------------------------|-----------------|
