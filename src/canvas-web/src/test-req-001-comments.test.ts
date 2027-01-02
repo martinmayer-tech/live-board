@@ -20,7 +20,7 @@ describe("req-001-comments: threads on a board (ADR-0119)", () => {
     expect(ada.send("Why?", 1)).toBe(true);
     const { open, draft, threads } = ada.state.get();
     expect([open, draft]).toEqual([threads[0]!.id, null]);
-    ada.send("Hello?", 2);
+    void ada.send("Hello?", 2);
     expect(texts()).toEqual([["Why?", "Hello?"]]);
     ada.close();
     expect(ada.state.get().open).toBe("");
@@ -35,7 +35,7 @@ describe("req-001-comments: threads on a board (ADR-0119)", () => {
     h.drag([[120, 130]]);
     expect(comments.state.get().draft).toEqual({ x: 20, y: 30, on: id });
     expect(h.editor.state.get().tool.name).toBe("select");
-    comments.send("Here", 1);
+    void comments.send("Here", 1);
     h.editor.select([id]);
     h.key("ArrowRight", { shiftKey: true });
     expect(pinned(comments.state.get().threads, h.items(), false, "")[0]!.at).toEqual({ x: 130, y: 130 });
@@ -45,7 +45,7 @@ describe("req-001-comments: threads on a board (ADR-0119)", () => {
 
   it("hides resolved threads, apart from the open one", () => {
     ada.begin({ x: 0, y: 0 }, undefined);
-    ada.send("Why?", 1);
+    void ada.send("Why?", 1);
     const { open: id } = ada.state.get();
     const shown = (all: boolean, open = "") => pinned(ada.state.get().threads, [], all, open).length;
     ada.resolve(id, true);
@@ -57,8 +57,8 @@ describe("req-001-comments: threads on a board (ADR-0119)", () => {
 
   it("closes a thread that someone removes", () => {
     ada.begin({ x: 0, y: 0 }, undefined);
-    ada.send("one", 1);
-    ada.send("two", 2);
+    void ada.send("one", 1);
+    void ada.send("two", 2);
     const { open: id, threads } = ada.state.get();
     ada.removeMessage(id, threads[0]!.messages[0]!.id);
     expect([texts(), ada.state.get().open]).toEqual([[["two"]], id]);
@@ -66,7 +66,7 @@ describe("req-001-comments: threads on a board (ADR-0119)", () => {
     expect([texts(), ada.state.get().open]).toEqual([[], ""]);
     ada.destroy();
     ada.begin({ x: 0, y: 0 }, undefined);
-    ada.send("after", 3);
+    void ada.send("after", 3);
     expect([texts(), listThreads(doc).length]).toEqual([[], 1]);
   });
 

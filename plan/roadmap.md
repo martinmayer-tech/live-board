@@ -135,6 +135,20 @@ Status takes `planned`, `active`, `shipped`, or `dropped`. The agent picks the f
 | 121 | 0000156-comfort | Comfort | A dark theme, and an app that installs. | shipped | [#37](https://github.com/martinmayer-tech/live-board/pull/37) |
 | 122 | 0000157-quiet-upkeep | Quiet upkeep | The page has tests for its gaps (0000102), and old tokens go (0000106). | shipped | [#38](https://github.com/martinmayer-tech/live-board/pull/38) |
 | 123 | 0000158-one-address | One address | The proxy of a server can take one address, and CI uses it. | shipped | [#39](https://github.com/martinmayer-tech/live-board/pull/39) |
+| 124 | 0000159-open-links | Open links | A link opens a board to look, comment, or edit, with an end date. A guest needs no account. Members can hold a comment-only role, and other sites can show a board. | active | pending |
+| 125 | 0000160-more-to-place | More to place | Shapes for flowcharts, BPMN, UML, and networks. Code blocks, link cards, tape, icons, and any emoji. Many notes from a list, and a grid. | planned | pending |
+| 126 | 0000161-workshop-activities | Workshop activities | Polls, estimates, a person picker, breakout areas, music, hidden names, hidden cursors, and high fives. | planned | pending |
+| 127 | 0000162-present-and-record | Present and record | Frames play as slides with speaker notes, and a person records a walk through the board with their voice. | planned | pending |
+| 128 | 0000163-boards-in-order | Boards in order | Spaces for a group with shared boards and templates, stars, sorting, pictures of boards, a bin, and a search over all boards. | planned | pending |
+| 129 | 0000164-mail-and-activity | Mail and activity | A mention reaches a person by mail, a board text can name a person, and a board shows who did what. | planned | pending |
+| 130 | 0000165-documents | Documents | A document on the board with headings, lists, tasks, and tables, which opens in a wide view and reads Markdown. | planned | pending |
+| 131 | 0000166-planning | Planning | Cards with tags, estimates, subtasks, and links between them, shown as a board with lanes, a table, or a timeline. | planned | pending |
+| 132 | 0000167-diagrams-pro | Diagrams pro | Swimlanes, layers, bends in connectors, and jumps over lines. Files from Mermaid, PlantUML, draw.io, and Visio. | planned | pending |
+| 133 | 0000168-in-and-out | In and out | CSV in and out, the whole board as PDF, a backup of all boards, find and replace, and a command palette. | planned | pending |
+| 134 | 0000169-media | Media | PDF pages, video, sound, and picture cropping on the board. | planned | pending |
+| 135 | 0000170-extensions | Extensions | Small apps from other makers run in a closed frame on the board, and webhooks tell other systems about changes. | planned | pending |
+| 136 | 0000171-administration | Administration | An operator page with accounts, boards, rules for sharing, and a log of who did what. | planned | pending |
+| 137 | 0000172-assistant | Assistant | Sorts notes into themes, sums up a board, and drafts diagrams, with a model that the operator connects. | planned | pending |
 
 ## Change log
 
@@ -403,3 +417,5 @@ One line per change to the table after the first commit: `{ISO-8601 time}: {chan
 - 2027-01-01T02:18:47Z: 0000157-quiet-upkeep set to active (first planned row).
 - 2027-01-01T02:42:00Z: 0000157-quiet-upkeep set to shipped (PR 38).
 - 2027-01-01T06:06:37Z: row 123 added and shipped, after the `compose` job failed on `main` (PR 39).
+- 2027-01-02T06:59:08Z: rows 124 to 137 added for the fourteenth goal, every feature of Miro and FigJam that fits this product (ADR-0142).
+- 2027-01-02T06:59:08Z: 0000159-open-links set to active (first planned row).

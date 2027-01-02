@@ -32,6 +32,10 @@ function fakeClient(role: BoardRole = "owner") {
       members = members.filter((member) => member.userId !== userId);
       return Promise.resolve();
     }),
+    link: vi.fn(() => Promise.resolve(null)),
+    saveLink: vi.fn(() => Promise.reject(new Error("unused"))),
+    closeLink: vi.fn(() => Promise.resolve()),
+    access: vi.fn(() => Promise.resolve(role)),
   } satisfies MemberClient;
   return client;
 }

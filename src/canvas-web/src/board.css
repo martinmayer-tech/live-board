@@ -914,6 +914,20 @@ textarea:focus-visible {
   cursor: pointer;
 }
 
+.comments-add {
+  position: absolute;
+  right: 12px;
+  bottom: 120px;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.comments:has(.thread-list) .comments-add {
+  right: 360px;
+}
+
 .thread-list {
   right: 12px;
   bottom: 120px;

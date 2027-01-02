@@ -29,6 +29,9 @@ SMTP_PASSWORD=
 # With true, anyone with an email address can register. With false, you add each account.
 OPEN_SIGN_UP=false
 
+# Other sites that may show a board inside their pages, such as https://wiki.example.com. Put spaces between them. Empty means none.
+EMBED_ORIGINS=
+
 # Random secrets. The first start stores them, so a later change here breaks the stack.
 POSTGRES_PASSWORD=$(secret)
 BOARDS_DB_PASSWORD=$(secret)

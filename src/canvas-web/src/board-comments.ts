@@ -3,6 +3,7 @@ import type * as Y from "yjs";
 import { Store } from "./board-state.ts";
 import type { NoticeClient } from "./board-notices.ts";
 import { namedIn } from "./mentions.ts";
+import type { ThreadClient } from "./thread-client.ts";
 import type { Point } from "./camera.ts";
 import { isBox } from "./item-shape.ts";
 
@@ -15,6 +16,10 @@ export interface CommentsView {
   listOpen: boolean;
   /** True while resolved threads show as well. */
   all: boolean;
+  /** True when the server writes the comments, for a person who can't change the board. */
+  through: boolean;
+  /** True after the server didn't take the last words. */
+  failed: boolean;
   /** The threads with words that name or answer this person, and that they haven't opened since. */
   fresh: ReadonlySet<string>;
 }
@@ -52,6 +57,7 @@ export class BoardComments {
     this.showWanted();
   };
 
+  private server: ThreadClient | null = null;
   private known: ReadonlySet<string> | undefined;
   private wanted: { thread: string; onFound: (thread: Thread) => void } | undefined;
   private people: Promise<Author[]> | undefined;
@@ -62,7 +68,7 @@ export class BoardComments {
     readonly me: Author,
     private readonly links?: CommentLinks,
   ) {
-    this.state = new Store<CommentsView>({ threads: listThreads(doc), open: "", draft: null, listOpen: false, all: false, fresh: NOBODY });
+    this.state = new Store<CommentsView>({ threads: listThreads(doc), open: "", draft: null, listOpen: false, all: false, through: false, failed: false, fresh: NOBODY });
     doc.getMap(COMMENTS_ROOT).observeDeep(this.read);
   }
 
@@ -70,6 +76,12 @@ export class BoardComments {
     this.doc.getMap(COMMENTS_ROOT).unobserveDeep(this.read);
     this.timers.forEach(clearTimeout);
     this.wanted = undefined;
+  }
+
+  /** Sends the next comments to the server, or writes them on the board again with null (ADR-0143). */
+  writeThrough(server: ThreadClient | null): void {
+    this.server = server;
+    this.state.set({ through: server !== null });
   }
 
   /** Runs once the board holds its comments. Later ones are new, and the server names the older ones. */
@@ -130,17 +142,17 @@ export class BoardComments {
   /** Opens a place for a new thread. On an object, the thread then moves with it. */
   readonly begin = (at: Point, item: BoardItem | undefined): void => {
     const draft = item && isBox(item) ? { x: at.x - item.x, y: at.y - item.y, on: item.id } : { ...at, on: "" };
-    this.state.set({ draft, open: "" });
+    this.state.set({ draft, open: "", failed: false });
   };
 
   open(id: string): void {
-    this.state.set({ open: id, draft: null });
+    this.state.set({ open: id, draft: null, failed: false });
     if (!this.state.get().fresh.has(id)) return;
     this.mark([...this.state.get().fresh]);
   }
 
   close(): void {
-    this.state.set({ open: "", draft: null });
+    this.state.set({ open: "", draft: null, failed: false });
   }
 
   showList(listOpen: boolean): void {
@@ -152,22 +164,33 @@ export class BoardComments {
   }
 
   /** Sends the words of a draft or an answer. Returns false when there is nothing to send. */
-  send(text: string, now = Date.now(), chosen: readonly Author[] = []): boolean {
+  send(text: string, now = Date.now(), chosen: readonly Author[] = []): boolean | Promise<boolean> {
     const to = namedIn(text, chosen);
     const { draft, open } = this.state.get();
+    if (this.server) return text.trim() !== "" && this.attempt(draft ? this.server.start(draft, text, to).then((id) => this.want(id, () => undefined)) : this.server.answer(open, text, to));
     if (!draft) return open !== "" && reply(this.doc, open, this.me, text, now, to);
     const id = startThread(this.doc, draft, this.me, text, now, to);
     if (id) this.open(id);
     return id !== "";
   }
 
+  /** Waits for the server. The words stay in the field when it didn't take them. */
+  private attempt(work: Promise<void>): Promise<boolean> {
+    return work.then(() => true, () => false).then((done) => {
+      this.state.set({ failed: !done });
+      return done;
+    });
+  }
+
   resolve(id: string, resolved: boolean): void {
-    resolveThread(this.doc, id, resolved);
+    if (this.server) void this.attempt(this.server.resolve(id, resolved));
+    else resolveThread(this.doc, id, resolved);
     if (resolved) this.close();
   }
 
   removeMessage(id: string, message: string): void {
-    deleteMessage(this.doc, id, message);
+    if (this.server) void this.attempt(this.server.remove(id, message));
+    else deleteMessage(this.doc, id, message);
   }
 
   remove(id: string): void {

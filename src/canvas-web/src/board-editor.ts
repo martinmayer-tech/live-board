@@ -126,6 +126,8 @@ export class BoardEditor {
   private picked = false;
   /** The items as this page shows them. */
   readonly shown = new Store<{ items: readonly BoardItem[]; camera: Camera }>({ items: [], camera: { x: 0, y: 0, zoom: 1 } });
+  /** True for a person who may comment on a board that they can't change (ADR-0143). */
+  mayComment = false;
   /** Takes the place of a new comment, and the object there. */
   onComment: ((at: Point, item: BoardItem | undefined) => void) | null = null;
   readonly state = new Store<BoardState>(START_STATE);
@@ -214,7 +216,7 @@ export class BoardEditor {
   // Commands
 
   setTool(tool: Tool): void {
-    if (this.readOnly && tool.name !== "select" && tool.name !== "hand") return;
+    if (this.readOnly && !["select", "hand", this.mayComment ? "comment" : ""].includes(tool.name)) return;
     this.closeText(true);
     if (tool.name !== "select") this.select([]);
     this.state.set({ tool });

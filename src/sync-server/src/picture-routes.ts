@@ -2,22 +2,23 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Logger } from "pino";
 import { BOARD_ID } from "board-model";
 import { isAgentToken } from "./agent-tokens.ts";
-import { AuthUnavailable, type TokenCheck } from "./auth.ts";
+import { AuthUnavailable, type ConnectionUser, type TokenCheck } from "./auth.ts";
 import { tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, readBody, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
-import type { MembershipStore } from "./membership.ts";
+import { canWrite, type BoardRole } from "./membership.ts";
 import { MAX_PICTURE_BYTES, pictureId, pictureType, type PictureStore } from "./pictures.ts";
 
 const PATH = new RegExp(`^/api/v1/boards/(${BOARD_ID})/pictures(?:/([A-Za-z0-9_-]{43}))?$`);
 
 export interface PictureRouteOptions {
   pictures: PictureStore;
+  /** Takes the token of a person or a guest. */
+  checkVisitor: TokenCheck;
   /** Undefined with auth off. Then everyone may read and add, as they may on the board itself. */
-  members: MembershipStore | undefined;
-  checkPerson: TokenCheck;
+  roleOf: ((documentName: string, user: ConnectionUser) => Promise<BoardRole | null>) | undefined;
   allowedOrigins: ReadonlySet<string>;
   /** False for a person past their cap of requests. */
-  allowRequest(userId: string, method: "GET" | "POST"): boolean;
+  allowRequest(user: ConnectionUser, method: "GET" | "POST"): boolean;
   logger: Logger;
 }
 
@@ -29,7 +30,7 @@ export async function handlePictureRoute(request: IncomingMessage, response: Ser
   const match = PATH.exec(pathOf(request));
   if (!match) return false;
   const [documentName, id] = [`board:${match[1]}`, match[2]];
-  const { members, pictures } = options;
+  const { pictures } = options;
   try {
     allowPage(request, response, options.allowedOrigins);
     if (request.method === "OPTIONS") {
@@ -40,13 +41,13 @@ export async function handlePictureRoute(request: IncomingMessage, response: Ser
     if (request.method !== method) throw new RouteError(405, "method-not-allowed");
     const token = bearer(request);
     if (isAgentToken(token)) throw new RouteError(401, "unauthorised");
-    const { userId } = await options.checkPerson(token).catch(refuseCheck);
-    if (members) {
-      if (!options.allowRequest(userId, method)) throw tooManyRequests();
+    const user = await options.checkVisitor(token).catch(refuseCheck);
+    if (options.roleOf) {
+      if (!options.allowRequest(user, method)) throw tooManyRequests();
       // It never claims a board. Only an open page does.
-      const role = await stored(members.role(documentName, userId));
+      const role = await stored(options.roleOf(documentName, user));
       if (role === null) throw new RouteError(403, "not-a-member");
-      if (role === "viewer" && method === "POST") throw new RouteError(403, "read-only");
+      if (!canWrite(role) && method === "POST") throw new RouteError(403, "read-only");
     }
     if (id === undefined) {
       const bytes = await readBody(request, MAX_PICTURE_BYTES, 2 * MAX_PICTURE_BYTES);

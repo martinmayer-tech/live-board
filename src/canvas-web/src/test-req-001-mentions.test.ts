@@ -115,9 +115,9 @@ describe("0000153 REQ-003: what is new on a board", () => {
   it("AC-1: sends the chosen people along with the words", () => {
     const { doc, old, comments } = setup();
     comments.open(old);
-    comments.send("@Bo please", 5, [BO, BOB]);
+    void comments.send("@Bo please", 5, [BO, BOB]);
     comments.begin({ x: 1, y: 1 }, undefined);
-    comments.send("new @Bo", 6, [BO]);
+    void comments.send("new @Bo", 6, [BO]);
     expect(listThreads(doc).flatMap(({ messages }) => messages.map(({ to }) => to))).toEqual([undefined, [BO], [BO]]);
   });
 

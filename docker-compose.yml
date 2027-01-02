@@ -176,6 +176,8 @@ services:
         VITE_LIVEKIT_URL: ws://localhost:7880
         # The image build refuses an empty sync URL (ADR-0086).
         VITE_SYNC_URL: ${VITE_SYNC_URL:-ws://localhost:1234}
+        # The sites that may show a board inside their pages (ADR-0143). Empty means none.
+        VITE_EMBED_ORIGINS: ${VITE_EMBED_ORIGINS:-}
     # Read-only root, no capabilities, and no privilege gain. Only /tmp stays writable (ADR-0086).
     read_only: true
     cap_drop: [ALL]

@@ -12,6 +12,7 @@ summary: "Inputs, outputs, cursors, voice, test identifiers, and the test hooks 
 - An empty hash shows the home page (ADR-0121). `#lobby` opens `board:lobby`.
 
 - `#team-a?invite={code}` names the same board and carries an invite code (ADR-0093).
+- `#team-a?link={code}` carries an open link (ADR-0143). With `&embed` after it, another site shows the board inside its page.
 
 A `hashchange` event remounts the board with the new name.
 
@@ -19,10 +20,19 @@ A `hashchange` event remounts the board with the new name.
 
 - With sign-in on, an invite link joins the board before it opens. The code leaves the address once the server answers. If no answer comes, the code stays, so a reload tries again.
 - The code sits in the address fragment, so no request line and no server log holds it.
-- **Members** opens a panel with the member list. The owner also gets **Create invite link**, **Cancel open invites**, and a role and a **Remove** button per member.
+- **Share** opens a panel with the member list. The owner also gets **Create invite link**, **Cancel open invites**, and a role and a **Remove** button per member.
 - The server sends each new code once, so the panel shows the link until the panel closes, a removal, or a cancel.
 - A person who may not open the board sees the refused page in place of the board. It names the cause and offers **Start a new board**, which opens a random board id.
 - The refused page draws no note from the offline copy. The copy stays in the browser until sign-out.
+
+## Open links
+
+- **Share** holds the form for the open link, for the owner. It sets the role, the end, and a password.
+- A visitor gives a name, and the password if the link has one. The page then opens the board with a guest token.
+- The browser keeps the token until it ends, so a reload asks for nothing. On a shared computer, it keeps it for the tab only.
+- A signed-in member enters as themselves, and the link leaves the address. Another signed-in person enters as a guest with their own name.
+- The page of a guest keeps no offline copy. It hides history, templates of one's own, people, and voice.
+- The page of a commenter sends comments to the server, and shows **Comment** in place of the tools.
 
 ## Sync URL
 
@@ -53,6 +63,7 @@ The build writes the policy into `index.html` as a `<meta http-equiv="Content-Se
 - nginx also sends `nosniff`, `Referrer-Policy: same-origin`, and a `Permissions-Policy` that leaves only the microphone. The browser asks for the page each time, and keeps the files under `/assets/` (ADR-0134).
 - A build stops when an address of another computer has no TLS.
 - nginx sends `Content-Security-Policy: frame-ancestors 'none'` on every response, because a meta tag can't carry that directive.
+- `VITE_EMBED_ORIGINS` names the sites that may frame the page, with spaces between them. `frame-rule.ts` writes them into the nginx settings during the image build, and a bad value stops it (ADR-0143).
 
 ## Build output
 
@@ -192,6 +203,9 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `note-selection` | Outline around the selection | An item is selected and not in edit mode |
 | `ink-pen`, `ink-highlighter`, `ink-eraser` | Drawing tools | A drawing tool is in use |
 | `stamp-{name}` | One stamp | The stamp panel is open |
+| `guest-door`, `guest-name`, `guest-password`, `guest-enter` | The questions to a visitor of an open link | The link is in the address, and no guest token is |
+| `link-panel`, `open-link`, `save-link`, `close-link`, `copy-link`, `copy-embed` | The form for the open link | The owner opens **Share**. The embed code needs `VITE_EMBED_ORIGINS` |
+| `link-days`, `link-locked`, `link-password` | The end and password of the link | With the form |
 | `session-toggle`, `session-panel` | Session menu and its button | The board draws. The panel shows when open |
 | `people` | The other people. A press follows one | Someone else is on the board |
 | `timer`, `private-note`, `vote-note`, `following-note` | What the group does now | It goes on |
@@ -232,11 +246,11 @@ The SDK places each voice and decides who hears whom. The distances of the board
 | `started-elsewhere` | Text that points back to the first tab | This tab got the answer to another tab's sign-in |
 | `user-name` | The signed-in person's name | The person has a session |
 | `sign-out` | **Sign out** button | The person has a session |
-| `account-bar` | Name, **Members**, **Agent tokens**, and **Sign out** | The person has a session and a board is open |
-| `members-toggle` | **Members** button with `aria-expanded` | The account bar shows |
+| `account-bar` | Name, **Share**, **Agent tokens**, and **Sign out** | The person has a session and a board is open |
+| `members-toggle` | **Share** button with `aria-expanded` | The account bar shows |
 | `shared-computer` | The choice that other people use this computer too | Signed out |
 | `hand-over` | The question before a board gets a new owner | The owner chose **Make owner** |
-| `members-panel` | Member list, and the owner's invite buttons | The person opened **Members** |
+| `members-panel` | Member list, and the owner's invite buttons | The person opened **Share** |
 | `invite-link` | The new invite link | The owner created an invite |
 | `refused-page` | Alert with the refusal sentence | The server refused the person, or refused their invite |
 | `new-board` | **Start a new board** button | The refused page shows |

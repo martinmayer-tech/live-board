@@ -6,14 +6,14 @@ import { isAgentToken } from "./agent-tokens.ts";
 import { AuthUnavailable, type TokenCheck } from "./auth.ts";
 import { tooManyRequests } from "./board-routes.ts";
 import { allowPage, bearer, pathOf, readJson, refuseCheck, RouteError, send, sendError, sendPreflight } from "./http.ts";
-import { hashInvite, INVITE_MS, newInviteCode, type BoardRole, type MembershipStore } from "./membership.ts";
+import { canWrite, hashInvite, INVITE_MS, newInviteCode, type BoardRole, type MembershipStore } from "./membership.ts";
 
 const PATH = new RegExp(`^/api/v1/boards/(${BOARD_ID})(?:/(?:(members)(?:/([^/]+))?|(invites)))?$`);
 const MAX_BODY_BYTES = 4096;
 
-const givenRole = z.enum(["member", "viewer"]);
+const givenRole = z.enum(["member", "commenter", "viewer"]);
 const inviteRequest = z.object({ role: givenRole }).strict();
-const roleRequest = z.object({ role: z.enum(["owner", "member", "viewer"]) }).strict();
+const roleRequest = z.object({ role: z.enum(["owner", "member", "commenter", "viewer"]) }).strict();
 const joinRequest = z.object({ invite: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 
 export interface MemberRouteOptions {
@@ -26,6 +26,8 @@ export interface MemberRouteOptions {
   logger: Logger;
   /** Runs after a removal, so the server can close the person's open connections to the board. A repeated removal runs it again. */
   onRemove(documentName: string, userId: string): void;
+  /** Runs after the owner deleted the board. */
+  onDelete(documentName: string): Promise<void>;
   /** Runs after a member got another role, so their open pages join again with it. */
   onRoleChange(documentName: string, userId: string): void;
 }
@@ -101,8 +103,8 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
         if (before === "not-found") throw new RouteError(404, before);
         if (before === "too-many-boards") throw new RouteError(409, before);
         log("transfer", route.userId);
-        // A viewer's open pages can't write yet, so they join again. The others can write before and after.
-        if (before === "viewer") options.onRoleChange(documentName, route.userId);
+        // The open pages of a viewer or commenter can't write yet, so they join again. The others can write before and after.
+        if (!canWrite(before)) options.onRoleChange(documentName, route.userId);
         send(response, 204);
         return true;
       }
@@ -116,6 +118,7 @@ export async function handleMemberRoute(request: IncomingMessage, response: Serv
       // Another tab of the owner was first.
       if (!former) throw new RouteError(403, "not-a-member");
       log("delete-board");
+      await options.onDelete(documentName);
       for (const userId of former) options.onRemove(documentName, userId);
       send(response, 204);
     } else if (route.kind === "member" && request.method === "DELETE") {

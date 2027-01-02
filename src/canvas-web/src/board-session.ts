@@ -246,4 +246,4 @@ export function guestId(open: () => Pick<Storage, "getItem" | "setItem">, random
 }
 
 /** The letters of a name for its circle. */
-export const initials = (name: string): string => name.split(/\s+/).slice(0, 2).map((word) => [...word][0] ?? "").join("").toUpperCase() || "?";
+export const initials = (name: string): string => name.replace(/ \(guest\)$/, "").split(/\s+/).slice(0, 2).map((word) => [...word][0] ?? "").join("").toUpperCase() || "?";

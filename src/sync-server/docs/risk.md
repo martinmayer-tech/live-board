@@ -36,6 +36,8 @@ Rows come from the risk registers of 0000001-shared-canvas-skeleton and later fe
 | P149-R-001 | operational | Versions fill the disk of a server with many large boards | medium | medium | At most 62 versions of up to 8 MiB per board, 60 requests a minute per person, and an erase 30 days after a board is deleted (ADR-0133) | open |
 | P155-R-001 | operational | Templates fill the disk | low | medium | 30 templates of up to 5 MiB per person, and 120 requests a minute (ADR-0139) | mitigated |
 | P155-R-002 | operational | A size check near the 8 MiB cap holds up other boards for a moment | low | medium | The server measures only a board near its cap. A higher cap needs a new measure first (ADR-0139) | open |
+| P159-R-001 | security | A leaked open link lets strangers in | medium | medium | The link ends after 30 days unless the owner picks another end. One click closes it and every visit. Guests share one budget of changes (ADR-0143) | accepted |
+| P159-R-002 | security | Someone guesses the password of a link | low | medium | 60 tries a minute per link, and scrypt for each try | mitigated |
 | P150-R-001 | operational | A server is lost with every board on it | low | high | `deploy/production/backup.sh` saves both databases. Only the operator can copy them to another computer (ADR-0134) | open |
 | P150-R-002 | security | A person on a shared computer unticks the choice, and enters with the Keycloak session of the last person | low | medium | The page asks people to sign out. The session ends when the browser closes | accepted |
 

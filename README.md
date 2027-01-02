@@ -33,6 +33,8 @@ You need Docker Compose.
 
 3. Open `http://localhost:5173`, and register an account. The confirmation mail arrives at `http://localhost:8025`.
 
+For agent tokens and links for guests, also export an `AGENT_TOKEN_SECRET` of at least 32 characters.
+
 ## Run it on a server
 
 See [Run Live Board on a server](deploy/production/README.md). It adds HTTPS, passwords, limits, and backups.

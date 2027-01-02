@@ -65,6 +65,25 @@ summary: "Lists the WebSocket protocol, agent tokens, presence, the HTTP routes,
 - An agent token gets 401. A person past 120 requests a minute gets 429. With auth off, the routes answer 503 `membership-off`.
 - The server keeps the file as text. The page checks it when it reads it, as with any board file.
 
+## Open links and guests
+
+The owner of a board opens it to everyone with a link (ADR-0143). The routes need `AGENT_TOKEN_SECRET`, and answer 503 `links-off` without it.
+
+- `GET`, `POST`, and `DELETE /api/v1/boards/{id}/link` read, save, and close the link, for the owner alone. `POST` takes `{ role, expiresInDays, password }`. No `password` keeps the present one, and `null` takes it away.
+- `POST /api/v1/guests` takes `{ code, name, password }` and gives a guest token for 7 days at most. It answers 403 `link-closed`, `password-needed`, or `password-wrong`. It takes 300 visits a minute, and 60 passwords a minute for each link.
+- A guest token opens the WebSocket, the pictures, the role, and the comments of its board. Every other route refuses it.
+- A closed link or a new password ends the visits with reason `role-changed`, and the token then fails as `unauthorised`. A new role applies to open visits at once. A passed end date closes with `token-expired`.
+- The guests of one link share one budget of changes, and at most 200 connections.
+- `GET /api/v1/boards/{id}/access` gives the role of a person or guest.
+
+## Comments through the server
+
+A person with the role `commenter` has a read-only connection, so the server writes their comments.
+
+- `POST /api/v1/boards/{id}/threads` starts a thread. `POST …/threads/{threadId}` resolves it or opens it again.
+- `POST …/threads/{threadId}/messages` answers. `DELETE …/messages/{messageId}` removes a message of one's own, and refuses others with 403 `not-yours`.
+- The author is always the account or guest of the token. A viewer gets 403 `read-only`. A person past 60 comments a minute gets 429.
+
 ## Board members
 
 Each board has one owner and up to 99 other members (ADR-0093). The routes take a Keycloak access token. `openapi.yaml` describes each body and status.

@@ -1,6 +1,6 @@
 ---
 title: "North Star"
-status: "achieved"
+status: "active"
 speed: "standard"
 ---
 # North Star
@@ -145,6 +145,16 @@ Close the clearest gaps to FigJam and Miro. On 2026-12-31, the human asked the a
 - **Mentions:** a comment names a member, and the home page shows them what is new.
 - **Reuse and output:** people save their own templates, export frames as PDF, and paste pictures from board to board. A board holds more than 4 MiB.
 - **Comfort:** a dark theme, and an app that installs on a phone or a computer.
+
+### Fourteenth goal (2027-01-02)
+
+Have all the features of Miro and FigJam. The human set this goal on 2027-01-02, and asked the agent to loop until then. ADR-0142 lists the gaps and their order.
+
+- **Sharing:** anyone with a link can join, and groups keep their boards in spaces.
+- **Canvas:** every kind of object that those products place, from shape packs to documents and media.
+- **Workshops:** polls, estimates, breakout areas, music, slides, and recorded walks.
+- **Work:** planning views, activity, mail, and professional diagrams.
+- **Platform:** small apps from other makers, webhooks, an operator page, and an assistant.
 
 ## Quality bar
 

@@ -147,6 +147,8 @@
 | [ADR-0139](adr/0139-own-templates-pdf-and-larger-boards.md) | Own templates, a PDF of frames, and larger boards | |
 | [ADR-0140](adr/0140-a-dark-page-around-a-light-board.md) | A dark page around a light board, and an app that opens offline | |
 | [ADR-0141](adr/0141-old-token-records-go.md) | The record of an agent token goes 30 days after its last day | |
+| [ADR-0142](adr/0142-every-feature-of-the-two.md) | Every feature of Miro and FigJam | |
+| [ADR-0143](adr/0143-open-links-and-guests.md) | A link lets anyone in, with a signed guest token | |
 
 ## Status key
 

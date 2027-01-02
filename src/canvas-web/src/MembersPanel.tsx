@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardMember, BoardRole, GivenRole, MemberClient } from "./board-members.ts";
 import { inviteLink } from "./board-name.ts";
+import { LinkPanel } from "./LinkPanel.tsx";
+import { RoleChoice, roleLabel } from "./RoleChoice.tsx";
 import { refusalText } from "./TokenPanel.tsx";
 
 /** The sentence the panel shows for each server refusal. */
@@ -13,16 +15,6 @@ const REFUSALS: Record<string, string> = {
   "auth-unavailable": "The membership check is unavailable. Try again soon.",
   unauthorised: "Your sign-in has expired. Sign in again.",
 };
-
-const GIVEN: [GivenRole, string][] = [["member", "Can edit"], ["viewer", "View only"]];
-
-function RoleChoice({ label, value, onChange }: { label: string; value: GivenRole; onChange: (role: GivenRole) => void }) {
-  return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as GivenRole)}>
-      {GIVEN.map(([role, name]) => <option key={role} value={role}>{name}</option>)}
-    </select>
-  );
-}
 
 interface MemberListProps {
   role: BoardRole;
@@ -40,7 +32,7 @@ export function MemberList({ role, members, onRemove, onRole, onHandOver }: Memb
         <li key={member.userId}>
           {member.name || member.userId}
           {member.role === "owner" && " (owner)"}
-          {role !== "owner" && member.role === "viewer" && " (view only)"}{" "}
+          {role !== "owner" && (member.role === "viewer" || member.role === "commenter") && ` (${roleLabel(member.role).toLowerCase()})`}{" "}
           {role === "owner" && member.role !== "owner" && (
             <>
               <RoleChoice label={`Role of ${member.name || member.userId}`} value={member.role} onChange={(next) => onRole(member.userId, next)} />{" "}
@@ -138,6 +130,7 @@ export function MembersPanel({ client, boardName }: { client: MemberClient; boar
           </button>
         </div>
       )}
+      {board?.role === "owner" && <LinkPanel client={client} boardName={boardName} canEmbed={Boolean(import.meta.env.VITE_EMBED_ORIGINS)} />}
     </section>
   );
 }

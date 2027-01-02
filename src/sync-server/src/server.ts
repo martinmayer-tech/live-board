@@ -6,7 +6,7 @@ import type { Logger } from "pino";
 import pino from "pino";
 import { BOARD_ID, holdsRetired, readTitle } from "board-model";
 import * as Y from "yjs";
-import { allowsBoard, isAgentToken, verifyAgentToken } from "./agent-tokens.ts";
+import { allowsBoard, isAgentToken, isGuestToken, verifyAgentToken } from "./agent-tokens.ts";
 import { createKeyRateCap } from "./board-api.ts";
 import { createEventStreams, followUnlessResetting } from "./board-events.ts";
 import { createHistoryReset, DEFAULT_HISTORY, type HistorySettings } from "./history.ts";
@@ -16,7 +16,9 @@ import { pathOf, refuseUpgrade, RouteError, sendError } from "./http.ts";
 import { applyAgentEdit, createBoardCopies } from "./agent-edit.ts";
 import { ANONYMOUS, AuthUnavailable, createTokenCheck, Unauthorised, type AuthSettings, type ConnectionUser } from "./auth.ts";
 import { createByteBudget, createConnectionCount, createSizeCap, createSyncRequestCheck, createWarnOnce, MAX_BOARD_BYTES } from "./limits.ts";
-import { BoardRefused, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
+import { handleLinkRoute } from "./link-routes.ts";
+import { createMemoryLinks, isOpen, verifyGuest, type BoardLink } from "./links.ts";
+import { BoardRefused, canWrite, createMemoryMembership, type BoardRole, type MembershipStore } from "./membership.ts";
 import { handleBoardListRoute } from "./board-list-route.ts";
 import { handleMemberRoute } from "./member-routes.ts";
 import { handleTemplateRoute } from "./template-routes.ts";
@@ -31,6 +33,7 @@ import { handleVersionRoute } from "./version-routes.ts";
 import { createMemoryVersions, type MemoryVersions } from "./versions.ts";
 import { handleSpaceTicketRoute } from "./space-ticket-route.ts";
 import type { BoardStore, BoardSummary } from "./storage.ts";
+import { handleThreadRoute } from "./thread-routes.ts";
 import { handleTokenRoute } from "./token-routes.ts";
 import { createTokenSession, type TokenSession } from "./token-session.ts";
 import { createMemoryTokenStore, KEPT_TOKEN_MS } from "./token-store.ts";
@@ -153,6 +156,14 @@ const NOTICE_REQUESTS_PER_MINUTE = 120;
 /** The requests for pictures of one person. A page that opens a board asks for all of its pictures at once (ADR-0120). */
 const PICTURE_ADDS_PER_MINUTE = 60;
 const PICTURE_READS_PER_MINUTE = 1200;
+/** Visits through one link, and passwords tried on it, in each minute (ADR-0143). */
+const VISITS_PER_MINUTE = 300;
+const PASSWORDS_PER_MINUTE = 60;
+/** The board connections of all guests of one link. */
+const MAX_GUEST_CONNECTIONS = 200;
+/** A page asks for its role each time it joins. */
+const ACCESS_CHECKS_PER_MINUTE = 120;
+const COMMENTS_PER_MINUTE = 60;
 /** Each read of a version can carry a board at its cap (ADR-0133). */
 const VERSION_REQUESTS_PER_MINUTE = 60;
 
@@ -210,6 +221,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   });
   const socketConnections = createConnectionCount(MAX_CONNECTIONS_PER_SOCKET);
   const personConnections = createConnectionCount(MAX_CONNECTIONS_PER_PERSON);
+  const guestConnections = createConnectionCount(MAX_GUEST_CONNECTIONS);
   // Without PostgreSQL, token records live in memory, so a restart voids every agent token.
   const agentTokens = store?.agentTokens ?? createMemoryTokenStore();
   // With auth off, every client is one anonymous user, so nobody owns a board (ADR-0093).
@@ -221,6 +233,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const notices = store ? store.notices : createMemoryNotices();
   const watch = members && notices && createNoticeWatch({ store: notices, members, logger });
   const versions = store ? store.versions : memoryVersions;
+  const links = members && (store ? store.links : createMemoryLinks());
   // Boards whose last store failed. They stay loaded until a store works (ADR-0038).
   const unstored = new Set<string>();
   let stopping = false;
@@ -247,6 +260,10 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   const allowNoticeRequest = createKeyRateCap(NOTICE_REQUESTS_PER_MINUTE, 60_000);
   const allowTemplateRequest = createKeyRateCap(TEMPLATE_REQUESTS_PER_MINUTE, 60_000);
   const allowMemberChange = createKeyRateCap(MEMBER_CHANGES_PER_MINUTE, 60_000);
+  const allowVisit = createKeyRateCap(VISITS_PER_MINUTE, 60_000);
+  const allowPassword = createKeyRateCap(PASSWORDS_PER_MINUTE, 60_000);
+  const allowAccess = createKeyRateCap(ACCESS_CHECKS_PER_MINUTE, 60_000);
+  const allowComment = createKeyRateCap(COMMENTS_PER_MINUTE, 60_000);
   const ownerBytes = createByteBudget(OWNER_BYTES_PER_SECOND);
   const syncBytes = createByteBudget(options.syncBytes ?? SYNC_BYTES_PER_PERSON, SYNC_REQUEST_WINDOW_MS);
   const copies = createBoardCopies();
@@ -354,6 +371,30 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     return result;
   }
 
+  /** Takes the token of a person, or of a guest whose link the caller still checks (ADR-0143). */
+  const checkVisitor = (token: string | undefined): Promise<ConnectionUser> => (isGuestToken(token) ? verifyGuest(options.agentTokenSecret, token) : checkToken(token));
+
+  /** The open link behind a guest, or null once it closed, ended, or got another password. */
+  async function linkOfGuest(documentName: string, user: ConnectionUser): Promise<BoardLink | null> {
+    const link = (await links?.get(documentName)) ?? null;
+    return link && link.id === user.link?.id && link.epoch === user.link.epoch && isOpen(link) ? link : null;
+  }
+
+  /** The role of a person or a guest now, or null. Never claims a board. */
+  async function roleOf(documentName: string, user: ConnectionUser): Promise<BoardRole | null> {
+    if (user.link) return (await linkOfGuest(documentName, user))?.role ?? null;
+    return members ? members.role(documentName, user.userId) : "member";
+  }
+
+  async function authoriseGuest(token: string, documentName: string): Promise<{ user: ConnectionUser; readOnly: boolean }> {
+    const user = await checkVisitor(token);
+    const link = await linkOfGuest(documentName, user).catch(() => {
+      throw new AuthUnavailable();
+    });
+    if (!link) throw new Unauthorised();
+    return { user: { ...user, expiresAt: Math.min(user.expiresAt ?? Infinity, link.expiresAt?.getTime() ?? Infinity) }, readOnly: !canWrite(link.role) };
+  }
+
   /** The person's role on each board of the list that they belong to. Throws AuthUnavailable. */
   function boardsOfPerson(from: MembershipStore, userId: string, documentNames: readonly string[]): Promise<Map<string, BoardRole>> {
     return from.rolesOf(userId, documentNames).catch(() => {
@@ -374,14 +415,15 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     const agent = await identifyAgent(token);
     if (!allowsBoard(agent.record, documentName)) throw new Unauthorised();
     const roles = await checkMember(agent.record.ownerId, [documentName]);
-    return { user: agentUser(agent), readOnly: agent.record.access === "read" || roles.get(documentName) === "viewer" };
+    return { user: agentUser(agent), readOnly: agent.record.access === "read" || (members !== undefined && !canWrite(roles.get(documentName))) };
   }
 
   /** Checks a person or agent token for one board. New and renewed tokens share it. */
   async function authorise(token: string, documentName: string): Promise<{ user: ConnectionUser; readOnly: boolean }> {
     if (isAgentToken(token)) return checkAgent(token, documentName);
+    if (isGuestToken(token)) return authoriseGuest(token, documentName);
     const user = await checkToken(token);
-    return { user, readOnly: (await openAsPerson(user, documentName)) === "viewer" };
+    return { user, readOnly: !canWrite(await openAsPerson(user, documentName)) };
   }
 
   const sessions = new WeakMap<Connection, TokenSession>();
@@ -431,7 +473,13 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   async function recheck(connection: Connection, user: ConnectionUser, retries = RECHECK_RETRY_MS): Promise<void> {
     let close = TOKEN_REVOKED;
     try {
-      if (user.agentTokenId === undefined || (await liveRecord(user.agentTokenId))) {
+      if (user.link) {
+        const role = await roleOf(connection.document.name, user).catch(() => {
+          throw new AuthUnavailable();
+        });
+        if (role !== null && canWrite(role) !== connection.readOnly) return;
+        close = ROLE_CHANGED;
+      } else if (user.agentTokenId === undefined || (await liveRecord(user.agentTokenId))) {
         const roles = await checkMember(user.ownerId ?? user.userId, [connection.document.name]);
         if (!holdsOldRole(connection, user, roles.get(connection.document.name))) return;
         close = ROLE_CHANGED;
@@ -452,10 +500,10 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     else closeAgent(connection, close);
   }
 
-  /** True for a viewer who can write, or a person who can't though they may. An agent token may be read-only by itself. */
+  /** True for a viewer or commenter who can write, or a person who can't though they may. An agent token may be read-only by itself. */
   function holdsOldRole(connection: Connection, user: ConnectionUser, role: BoardRole | undefined): boolean {
     if (role === undefined) return false;
-    return role === "viewer" ? !connection.readOnly : connection.readOnly && user.agentTokenId === undefined;
+    return canWrite(role) ? connection.readOnly && user.agentTokenId === undefined : !connection.readOnly;
   }
 
   /** Closes the connections of a person whose role changed, and those of their agents. Each joins again with the new one. */
@@ -464,6 +512,19 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const user = (connection.context as { user?: ConnectionUser }).user;
       if (user && (user.ownerId ?? user.userId) === userId && stale(connection, user)) connection.close(ROLE_CHANGED);
     }
+  }
+
+  /** Closes the connections of guests after their link changed. Each page enters again, if the link still lets it (ADR-0143). */
+  function closeGuests(documentName: string): void {
+    for (const connection of hocuspocus.hocuspocus.documents.get(documentName)?.getConnections() ?? []) {
+      if ((connection.context as { user?: ConnectionUser }).user?.link) connection.close(ROLE_CHANGED);
+    }
+  }
+
+  /** Closes the link of a deleted board. PostgreSQL did it with the board already. */
+  async function closeLink(documentName: string): Promise<void> {
+    await links?.close(documentName).catch(() => logger.error({ documentName }, "link of a deleted board stays"));
+    closeGuests(documentName);
   }
 
   /** Closes a former member's connections to one board, and those of their agent tokens (ADR-0093). */
@@ -517,26 +578,37 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         doc.destroy();
       }
     },
-    async edit(documentName, agent, change) {
-      if (history.resetting.has(documentName)) throw new RouteError(409, BOARD_RESET.reason);
-      // An edit past the budget doesn't load the board either.
-      checkBytes(agent);
-      const connection = await hocuspocus.hocuspocus.openDirectConnection(documentName, { user: agentUser(agent) });
-      try {
-        return await applyAgentEdit(copies, change, {
-          isResetting: () => history.resetting.has(documentName),
-          beforeCopy: () => checkBytes(agent),
-          onCost: (bytes) => ownerBytes.charge(agent.record.ownerId, bytes),
-          allowsSize,
-          transact: (apply) => connection.transact(apply),
-          onTooLarge: () => logger.warn({ documentName, reason: BOARD_TOO_LARGE.reason }, "refused"),
-        });
-      } finally {
-        // The board stays loaded until its store ran, as after a person's edit. More edits then share one store (ADR-0129).
-        await connection.disconnect({ unloadImmediately: false });
-      }
-    },
+    edit: (documentName, agent, change) => editAs(documentName, agentUser(agent), change),
   };
+
+  /** Who pays for the work of a connection: the owner of an agent, the link of a guest, or the person. */
+  const payerOf = (user: ConnectionUser): string => (user.link ? `link:${user.link.id}` : (user.ownerId ?? user.userId));
+
+  /** Changes a board in the name of a person, a guest, or an agent. */
+  async function editAs<T>(documentName: string, user: ConnectionUser, change: (doc: Y.Doc) => T): Promise<T> {
+    const payer = payerOf(user);
+    const checkPayer = () => {
+      // With auth off, everyone shares one id, so the limits of a person stay out (ADR-0090).
+      if (payer !== ANONYMOUS.userId && !ownerBytes.open(payer)) throw tooManyRequests();
+    };
+    if (history.resetting.has(documentName)) throw new RouteError(409, BOARD_RESET.reason);
+    // An edit past the budget doesn't load the board either.
+    checkPayer();
+    const connection = await hocuspocus.hocuspocus.openDirectConnection(documentName, { user });
+    try {
+      return await applyAgentEdit(copies, change, {
+        isResetting: () => history.resetting.has(documentName),
+        beforeCopy: checkPayer,
+        onCost: (bytes) => ownerBytes.charge(payer, bytes),
+        allowsSize,
+        transact: (apply) => connection.transact(apply),
+        onTooLarge: () => logger.warn({ documentName, reason: BOARD_TOO_LARGE.reason }, "refused"),
+      });
+    } finally {
+      // The board stays loaded until its store ran, as after a person's edit. More edits then share one store (ADR-0129).
+      await connection.disconnect({ unloadImmediately: false });
+    }
+  }
 
   /** Closes every open connection and event stream of a revoked agent token. */
   function closeAgentConnections(tokenId: string): void {
@@ -564,11 +636,21 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     for (const document of hocuspocus.hocuspocus.documents.values()) {
       for (const connection of document.getConnections()) {
         const user = (connection.context as { user?: ConnectionUser }).user;
-        if (user) add(document.name, user.ownerId ?? user.userId, user.agentTokenId);
+        if (user && !user.link) add(document.name, user.ownerId ?? user.userId, user.agentTokenId);
       }
     }
     for (const tokenId of tokenIds) if (!(await liveRecord(tokenId))) closeAgentConnections(tokenId);
     if (!members) return;
+    for (const document of hocuspocus.hocuspocus.documents.values()) {
+      for (const connection of document.getConnections()) {
+        const user = (connection.context as { user?: ConnectionUser }).user;
+        if (!user?.link) continue;
+        const role = await roleOf(document.name, user).catch(() => {
+          throw new AuthUnavailable();
+        });
+        if (role === null || canWrite(role) === connection.readOnly) connection.close(ROLE_CHANGED);
+      }
+    }
     for (const [userId, names] of boardsOf) {
       const roles = await boardsOfPerson(members, userId, [...names]);
       for (const name of names) {
@@ -582,7 +664,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     allowedOrigins,
     logger,
     identify: identifyAgent,
-    checkOwner: async (agent, documentName) => (await checkMember(agent.record.ownerId, [documentName])).get(documentName) !== "viewer",
+    checkOwner: async (agent, documentName) => !members || canWrite((await checkMember(agent.record.ownerId, [documentName])).get(documentName)),
     allowRequest: ({ record }) =>
       allowAgentRequest(record.id) && (record.ownerId === ANONYMOUS.userId || allowOwnerRequest(record.ownerId)),
     boards: boardAccess,
@@ -674,18 +756,23 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
         onRevoke: closeAgentConnections,
       });
       if (handled) return responseSent();
-      const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember, onRoleChange: closeForRole };
+      const memberRoutes = { members, checkPerson: checkToken, allowedOrigins, allowChange: allowMemberChange, logger, onRemove: removeMember, onRoleChange: closeForRole, onDelete: closeLink };
       const listRoute = { members, checkPerson: checkToken, allowedOrigins, allowRequest: allowBoardList, logger, summaries: boardSummaries };
       if (await handleBoardListRoute(request, response, listRoute)) return responseSent();
       if (notices && (await handleNoticeRoute(request, response, { ...listRoute, allowRequest: allowNoticeRequest, notices }))) return responseSent();
       if (templates && (await handleTemplateRoute(request, response, { ...listRoute, allowRequest: allowTemplateRequest, templates }))) return responseSent();
       if (await handleMemberRoute(request, response, memberRoutes)) return responseSent();
+      const visitorRoutes = { checkVisitor, roleOf, allowedOrigins, logger };
+      const linkRoutes = { ...visitorRoutes, links, secret: options.agentTokenSecret, allowChange: allowMemberChange, allowAccess, allowVisit, allowPassword, onChange: closeGuests };
+      if (await handleLinkRoute(request, response, linkRoutes)) return responseSent();
+      if (await handleThreadRoute(request, response, { ...visitorRoutes, allowRequest: allowComment, edit: editAs })) return responseSent();
       const pictureRoutes = {
         pictures,
-        members,
-        checkPerson: checkToken,
+        checkVisitor,
+        roleOf: members && roleOf,
         allowedOrigins,
-        allowRequest: (userId: string, method: string) => (method === "POST" ? allowPictureAdd : allowPictureRead)(userId),
+        // The guests of one link share the room for new pictures.
+        allowRequest: (user: ConnectionUser, method: string) => (method === "POST" ? allowPictureAdd(payerOf(user)) : allowPictureRead(user.userId)),
         logger,
       };
       if (await handlePictureRoute(request, response, pictureRoutes)) return responseSent();
@@ -774,7 +861,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       if (type !== SYNC_STEP_2 && type !== SYNC_UPDATE) return Promise.resolve();
       // Each update costs time even when the board refuses it or holds it already (ADR-0130).
       const sender = (context as { user?: ConnectionUser } | undefined)?.user ?? ANONYMOUS;
-      const senderId = sender.ownerId ?? sender.userId;
+      const senderId = payerOf(sender);
       if (senderId !== ANONYMOUS.userId) {
         if (!syncBytes.open(senderId)) {
           warnOnce(connection, "refused", { documentName, reason: "sync-rate-limited" });
@@ -805,11 +892,13 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       const person = user === undefined || user.userId === ANONYMOUS.userId ? undefined : (user.ownerId ?? user.userId);
       const socketFits = socketConnections.open(socketId);
       const personFits = person === undefined || personConnections.open(person);
+      const guestFits = !user?.link || guestConnections.open(user.link.id);
       connection.onClose(() => {
         socketConnections.close(socketId);
         if (person !== undefined) personConnections.close(person);
+        if (user?.link) guestConnections.close(user.link.id);
       });
-      if (!socketFits || !personFits) {
+      if (!socketFits || !personFits || !guestFits) {
         logger.warn({ documentName, socketId, reason: "too-many-connections" }, "refused");
         connection.close({ code: RATE_LIMITED_CODE, reason: "too-many-connections" });
         return Promise.resolve();
@@ -852,7 +941,7 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
     },
     async listen() {
       // Revokes and removals of other servers on the same database (ADR-0099).
-      stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, onRoleChange: closeForRole, checkAll });
+      stopListening = await store?.listen?.({ onRevoke: closeAgentConnections, onRemove: closeMember, onRoleChange: closeForRole, onLinkChange: closeGuests, checkAll });
       await hocuspocus.listen();
       await purge();
     },

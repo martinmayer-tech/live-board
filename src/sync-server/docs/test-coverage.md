@@ -141,3 +141,5 @@ For 0000155, `test/test-req-001-own-templates.test.ts` covers both stores of tem
 For 0000157, `test/test-req-001-old-tokens.test.ts` and `test/test-req-002-token-store.test.ts` cover the end of old token records.
 
 For 0000158, `test/test-req-001-production-stack.test.ts` covers the address of the proxy.
+
+For 0000159, `test/test-req-001-open-links.test.ts` covers links, guests, and the comments of people who can't edit. Its PostgreSQL tests need `TEST_DATABASE_URL`.

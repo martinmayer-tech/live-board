@@ -7,6 +7,8 @@ import { Unauthorised } from "./auth.ts";
 /** Agent tokens carry these claims, so a Keycloak token can never pass as one (ADR-0022). */
 export const AGENT_TOKEN_ISSUER = "sync-server";
 export const AGENT_TOKEN_AUDIENCE = "agent";
+/** The header `typ` of a guest token, which the same secret signs (ADR-0143). */
+export const GUEST_TOKEN_TYPE = "guest+jwt";
 /** A shorter secret is too easy to guess. `main.ts` refuses to start with one. */
 export const MIN_SECRET_LENGTH = 32;
 export const MAX_BOARDS_PER_TOKEN = 20;
@@ -107,14 +109,22 @@ export async function verifyAgentToken(secret: string, token: string): Promise<A
   }
 }
 
-/** True for a token signed with HS256. Keycloak signs with RS256, so the header tells the two apart. */
-export function isAgentToken(token: string | undefined): boolean {
-  if (!token || token.length > MAX_TOKEN_LENGTH) return false;
+/** The type of a token that this server signed with HS256. Keycloak signs with RS256, so the header tells the two apart. */
+function ownTokenType(token: string | undefined): string | undefined {
+  if (!token || token.length > MAX_TOKEN_LENGTH) return undefined;
   try {
-    return decodeProtectedHeader(token).alg === "HS256";
+    const { alg, typ } = decodeProtectedHeader(token);
+    return alg === "HS256" ? (typ ?? "") : undefined;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+export const isGuestToken = (token: string | undefined): token is string => ownTokenType(token) === GUEST_TOKEN_TYPE;
+
+/** True for every other token of this server, also one of an unknown type. */
+export function isAgentToken(token: string | undefined): boolean {
+  return ownTokenType(token) !== undefined && !isGuestToken(token);
 }
 
 export function allowsBoard(grant: Pick<AgentGrant, "boards">, documentName: string): boolean {
