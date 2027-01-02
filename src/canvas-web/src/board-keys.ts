@@ -4,7 +4,7 @@ import type { Tool } from "./board-state.ts";
 
 /** What a key press on the board asks for (ADR-0113). */
 export type KeyCommand =
-  | { do: "undo" | "redo" | "selectAll" | "duplicate" | "group" | "ungroup" | "delete" | "clear" | "edit" | "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" | "zoomSelection" | "find" | "talk" | "map" }
+  | { do: "undo" | "redo" | "selectAll" | "duplicate" | "group" | "ungroup" | "delete" | "clear" | "edit" | "zoomIn" | "zoomOut" | "zoomReset" | "zoomFit" | "zoomSelection" | "find" | "commands" | "talk" | "map" }
   | { do: "tool"; tool: Tool }
   | { do: "order"; move: DepthMove }
   | { do: "nudge"; dx: number; dy: number }
@@ -55,6 +55,7 @@ function withControl(key: string, shift: boolean): KeyCommand | null {
   if (key === "y") return { do: "redo" };
   if (key === "a") return { do: "selectAll" };
   if (key === "f") return { do: "find" };
+  if (key === "k") return { do: "commands" };
   if (key === "d") return { do: "duplicate" };
   if (key === "g") return { do: shift ? "ungroup" : "group" };
   if (key === "]") return { do: "order", move: "forward" };
@@ -111,7 +112,7 @@ export const keyHelp = (): readonly { title: string; keys: readonly (readonly [k
   },
   {
     title: "Find and select",
-    keys: [["Ctrl + F", "Find words"], ["Enter", "Select the nearest object"], ["Tab", "Next object"], ["Shift + Tab", "Previous object"], ["Ctrl + A", "Select everything"], ["Escape", "Select nothing"]],
+    keys: [["Ctrl + K", "Find an action, an object, or a board"], ["Ctrl + F", "Find words"], ["Enter", "Select the nearest object"], ["Tab", "Next object"], ["Shift + Tab", "Previous object"], ["Ctrl + A", "Select everything"], ["Escape", "Select nothing"]],
   },
   {
     title: "Change",

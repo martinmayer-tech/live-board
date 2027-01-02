@@ -228,6 +228,15 @@ The routes under `/api/v1/boards/{id}/walks` hold recorded walks through a board
 - People and guests who can't edit only play, and get 403 `read-only` for the rest.
 - A board past 20 walks gets 409 `too-many-walks`. A person past 20 changes or 120 reads a minute gets 429.
 
+## Contents
+
+`GET /api/v1/boards/{id}/file` gives what a board holds, for a backup (ADR-0152).
+
+- It answers `{ title, format, version, items }`, the parts of a board file without its pictures.
+- Every member reads it, a viewer too. Others get 403 `not-a-member`, and an agent token gets 401.
+- Private writing stays out. So do the accounts that a text names.
+- A person past 60 reads a minute gets 429. A failed database gives 503.
+
 ## Configuration
 
 - A blank value counts as unset for every setting (ADR-0035).

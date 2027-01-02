@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { jpegOf, pdfFile } from "./pdf-file.ts";
 
-const page = (w: number, h: number) => ({ jpeg: Uint8Array.of(0xff, 0xd8, 0x0a, 0x80, 0xff, 0xd9), pixels: { w: 2 * w, h: 2 * h }, size: { w, h } });
+const picture = (x: number, y: number, w: number, h: number) => ({ jpeg: Uint8Array.of(0xff, 0xd8, 0x0a, 0x80, 0xff, 0xd9), pixels: { w: 2 * w, h: 2 * h }, at: { x, y, w, h } });
+const page = (w: number, h: number) => ({ size: { w, h }, pictures: [picture(0, 0, w, h)] });
 const latin = async (blob: Blob) => Buffer.from(await blob.arrayBuffer()).toString("latin1");
 
 describe("0000155 REQ-002: a PDF with a page for each frame", () => {

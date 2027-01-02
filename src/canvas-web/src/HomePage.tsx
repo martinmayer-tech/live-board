@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BackupPanel, type BackupProps } from "./BackupPanel.tsx";
 import { boardLabel, type BoardEntry } from "./board-list.ts";
 import { BoardShelf, type Remove } from "./BoardShelf.tsx";
 import type { HomeClient } from "./home-client.ts";
@@ -70,10 +71,12 @@ interface HomePageProps {
   home?: HomeClient | undefined;
   /** The space that shows first. */
   space?: string | undefined;
+  /** Packs all boards into one file. Undefined without a sign-in. */
+  backup?: BackupProps["save"];
 }
 
 /** Where a person starts: a new board, a template, or one of their boards (ADR-0121). */
-export function HomePage({ load, remove, notices, templates, home, space }: HomePageProps) {
+export function HomePage({ load, remove, notices, templates, home, space, backup }: HomePageProps) {
   const [boards, setBoards] = useState<BoardEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -118,6 +121,7 @@ export function HomePage({ load, remove, notices, templates, home, space }: Home
           {!failed && boards && <BoardShelf boards={boards} onBoards={setBoards} onRemove={remove} onReload={again} home={home} templates={templates} space={space} />}
         </section>
         {notices && <MailChoice client={notices} />}
+        <BackupPanel boards={boards ?? []} save={backup} />
         <section aria-label="This app">
           <h2>This app</h2>
           <AppSettings />

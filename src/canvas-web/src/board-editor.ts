@@ -13,6 +13,7 @@ import {
   alignBoxes, boxOf, centreOf, resizeBox, scaleBox, holds, snapBox, spreadBoxes, tidyBoxes, unionOf, overlaps, segmentDistance, type Box, type Edge, type GuideLine, type Handle, type Moves,
 } from "./geometry.ts";
 import { hitItem, isBox, itemAt, itemsIn, withBentLines, withContents, withStamps } from "./item-shape.ts";
+import { replaceIn } from "./find-items.ts";
 import { simplifyLine, smoothLine } from "./ink-line.ts";
 import { columnPlace, columnStatus, newPlace, type CardItem } from "./card-layout.ts";
 import type { PlanView } from "./plan-view.ts";
@@ -250,12 +251,35 @@ export class BoardEditor {
     if (!help) this.focus();
   }
 
-  /** Opens a bar, or closes the open one and gives the board the keyboard back. */
   /** Writes some fields of objects by their ids, as one step to undo. */
   change(patches: ReadonlyMap<string, ItemPatch>): void {
     if (patches.size) this.step(() => updateItems(this.doc, patches));
   }
 
+  /** Puts other words in place of the found ones, as one step to undo. Returns the number of objects that changed (ADR-0152). */
+  replace(ids: readonly string[], words: string, next: string): number {
+    this.closeText(true);
+    const wanted = new Set(ids);
+    const patches = new Map(this.surface.items.flatMap((item): [string, ItemPatch][] => {
+      const patch = wanted.has(item.id) ? replaceIn(item, words, next) : undefined;
+      return patch ? [[item.id, patch]] : [];
+    }));
+    if (this.readOnly) return 0;
+    this.change(patches);
+    this.fitTexts([...patches.keys()]);
+    return patches.size;
+  }
+
+  showDialog(dialog: BoardState["dialog"]): void {
+    this.state.set({ dialog });
+  }
+
+  /** Asks the person what the rows of a file become, or forgets them (ADR-0152). */
+  showRows(rows: BoardState["rows"]): void {
+    if (!this.readOnly || !rows) this.state.set({ rows });
+  }
+
+  /** Opens a bar, or closes the open one and gives the board the keyboard back. */
   showPanel(panel: BoardState["panel"]): void {
     this.state.set({ panel });
     if (!panel) this.focus();
@@ -721,17 +745,22 @@ export class BoardEditor {
   }
 
   /** Adds a ready board beside what is there, and shows it whole. */
-  insertTemplate(items: readonly BoardItem[], at?: Point): void {
+  insertTemplate(items: readonly BoardItem[], at?: Point, author = ""): void {
     const box = unionOf(items);
     if (!box) return;
     const board = unionOf(this.surface.items);
-    if (at) this.paste(items, Math.round(at.x - box.x - box.w / 2), Math.round(at.y - box.y - box.h / 2), "");
-    else if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y, "");
-    else this.insert(items, "");
+    if (at) this.paste(items, Math.round(at.x - box.x - box.w / 2), Math.round(at.y - box.y - box.h / 2), author);
+    else if (board) this.paste(items, board.x + board.w + TEMPLATE_GAP - box.x, board.y - box.y, author);
+    else this.insert(items, author);
     this.setTool({ name: "select" });
     this.zoomFit(this.selectedItems());
     this.select([]);
     this.focus();
+  }
+
+  /** Adds the rows of a file, which count as what this person wrote (ADR-0152). */
+  insertRows(items: readonly BoardItem[]): void {
+    this.insertTemplate(items, undefined, this.author);
   }
 
   /** Moves the board so that a place is in the middle. */
@@ -1538,6 +1567,7 @@ export class BoardEditor {
       case "size": return this.sizeBy(command.dw, command.dh);
       case "help": return this.showHelp(true);
       case "find":
+      case "commands":
       case "talk": return this.showPanel(command.do);
       case "map": return this.showMap(!this.state.get().map);
       case "grow": return this.grow(command.side);

@@ -34,7 +34,11 @@ export interface BoardState {
   /** True while the list of keys shows. */
   help: boolean;
   /** The bar that is open at the top or the bottom. */
-  panel: "find" | "talk" | "present" | "layers" | null;
+  panel: "find" | "talk" | "present" | "layers" | "share" | "commands" | null;
+  /** The window over the board that is open. */
+  dialog: "gallery" | "diagram" | "list" | "play" | null;
+  /** The rows of a file that wait for a person to say what they become (ADR-0152). */
+  rows: { name: string; rows: readonly (readonly string[])[] } | null;
   /** True while the small map shows. */
   map: boolean;
   /** The document that the wide view shows (ADR-0149). */
@@ -59,6 +63,8 @@ export const START_STATE: BoardState = {
   canRedo: false,
   help: false,
   panel: null,
+  dialog: null,
+  rows: null,
   map: false,
   doc: null,
   plan: null,

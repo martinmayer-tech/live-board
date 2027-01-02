@@ -152,10 +152,10 @@ function readPage(content: XmlNode, masters: ReadonlyMap<string, Master>, height
 }
 
 /** The pages of a Visio file. It throws with a reason for a file that it can't read. */
-export async function readVisio(file: Uint8Array): Promise<DrawnPage[]> {
-  const open = openZip(file);
+export async function readVisio(file: Blob): Promise<DrawnPage[]> {
+  const open = await openZip(file);
   const xml = async (path: string): Promise<XmlNode | undefined> => {
-    const text = await open?.(path);
+    const text = await open?.read(path);
     return text === undefined ? undefined : parseXml(text.replace(/^\ufeff/, ""));
   };
   /** The parts that a part names, by the id of each link. */

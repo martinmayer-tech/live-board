@@ -9,7 +9,8 @@ const NAMES: Readonly<Record<ItemKind, string>> = {
 const MAX_WORDS = 120;
 
 const short = (words: string): string => (words.length > MAX_WORDS ? `${words.slice(0, MAX_WORDS)}...` : words);
-const kindOf = (item: BoardItem): string => (item.kind === "shape" ? SHAPE_LABELS[item.shape] : NAMES[item.kind]);
+/** What a person calls an object. */
+export const kindOf = (item: BoardItem): string => (item.kind === "shape" ? SHAPE_LABELS[item.shape] : NAMES[item.kind]);
 
 function wordsOf(item: BoardItem): string {
   if (item.kind === "table") return short(cellsOf(item.cells).map((row) => row.map(plainText).join(", ")).join(". "));

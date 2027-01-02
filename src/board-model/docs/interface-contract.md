@@ -180,6 +180,12 @@ A connector stores no box. `from` and `to` hold an object id, or `""` for a loos
 - `changeFacts` refuses a change of an object in a locked layer, unless the change moves it to another one.
 - `diagramFromText(text)` reads Mermaid and PlantUML. `moveDiagram(items, dx, dy)` moves the result.
 
+## Rows (ADR-0152)
+
+- `readCsv(text)` gives the rows of CSV text. It finds out whether commas, semicolons, or tabs part the cells. It reads 5,000 rows at most.
+- `writeCsv(rows)` writes CSV. A cell that a spreadsheet would run gets a mark in front.
+- `boardFileOf(items)` gives the parts of a board file, which `itemsToJson(items)` writes as text.
+
 ## Items (ADR-0112)
 
 An item is a note with `kind` set to `note`, or an element. Each write runs in one transaction.

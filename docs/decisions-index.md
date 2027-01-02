@@ -155,6 +155,7 @@
 | [ADR-0149](adr/0149-documents.md) | Documents in live Markdown | |
 | [ADR-0150](adr/0150-planning.md) | Plan from cards and arrows | |
 | [ADR-0151](adr/0151-diagrams-in-depth.md) | Diagrams in depth | |
+| [ADR-0152](adr/0152-work-in-and-out.md) | Work in and out | |
 
 ## Status key
 

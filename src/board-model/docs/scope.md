@@ -44,6 +44,7 @@ summary: "The work board-model covers, and the work it defers or excludes."
 - Documents of Markdown, and the reader of their blocks (0000165).
 - Tasks with steps, effort, and an order from connectors (0000166).
 - Bends, jumps, lanes, layers, and readers for Mermaid and PlantUML (0000167).
+- A reader and a writer of CSV (0000168).
 
 ## Deferred
 

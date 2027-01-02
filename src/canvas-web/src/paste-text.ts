@@ -1,7 +1,8 @@
-import { LANGUAGES, MAX_CODE_LENGTH, MAX_DOC_TEXT, MAX_TABLE_ROWS, MAX_TABLE_TEXT, MAX_TEXT_LENGTH, cellsOf, cutText, isDiagramText, joinCells, joinShares, noteItem, parseDoc, type BoardItem, type Language, type NoteItem } from "board-model";
+import { LANGUAGES, MAX_CODE_LENGTH, MAX_DOC_TEXT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_TABLE_TEXT, MAX_TEXT_LENGTH, cellsOf, cutText, isDiagramText, joinCells, joinShares, noteItem, parseDoc, type BoardItem, type Language, type NoteItem } from "board-model";
 import { CODE_PADDING, codeLayout, type CodeItem } from "./code-layout.ts";
 import { layoutDoc, type DocItem } from "./doc-layout.ts";
 import { measureText } from "./item-text.ts";
+import type { TableItem } from "./table-layout.ts";
 import { diagramItems } from "./diagram-items.ts";
 
 export const MAX_LINES = 200;
@@ -10,18 +11,24 @@ const COLUMNS = 5;
 
 const LETTER_WIDTH = 8;
 
-/** Cells from a spreadsheet, which puts a tab between them. */
-function tableOf(text: string): BoardItem | undefined {
-  const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
-  if (!lines.every((line) => line.includes("\t"))) return undefined;
-  const rows = cellsOf(lines.join("\n")).map((row) => row.map((cell) => cell.trim()));
+/** Rows as a table whose columns fit their words. Undefined for more than a table holds. */
+export function tableItem(rows: readonly (readonly string[])[]): TableItem | undefined {
+  const first = rows[0];
   const cells = joinCells(rows);
-  if (lines.length > MAX_TABLE_ROWS || cells.length > MAX_TABLE_TEXT) return undefined;
-  const widths = (rows[0] as string[]).map((_, i) => Math.min(280, Math.max(80, 24 + LETTER_WIDTH * Math.max(...rows.map((row) => (row[i] as string).length)))));
+  if (!first || rows.length > MAX_TABLE_ROWS || first.length > MAX_TABLE_COLUMNS || cells.length > MAX_TABLE_TEXT) return undefined;
+  const longest = (at: number) => rows.reduce((most, row) => Math.max(most, ...(row[at] ?? "").split("\n").map((line) => line.length)), 0);
+  const widths = first.map((_, i) => Math.min(280, Math.max(80, 24 + LETTER_WIDTH * longest(i))));
   return {
     id: "table", kind: "table", x: 0, y: 0, w: widths.reduce((sum, width) => sum + width, 0), h: rows.length * 33, z: 0, group: "", locked: false, by: "", layer: "", named: "",
     cells, columns: joinShares(widths), header: rows.length > 1, textColour: "#1f2328", fontSize: 14, fill: "#ffffff", stroke: "#c9c9c2",
   };
+}
+
+/** Cells from a spreadsheet, which puts a tab between them. */
+function tableOf(text: string): BoardItem | undefined {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  if (lines.length > MAX_TABLE_ROWS || !lines.every((line) => line.includes("\t"))) return undefined;
+  return tableItem(cellsOf(lines.join("\n")).map((row) => row.map((cell) => cell.trim())));
 }
 
 /** The names that people write after the three marks of a code block. */
